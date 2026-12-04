@@ -1,0 +1,108 @@
+# Guía del proyecto (documento vivo)
+
+> Última actualización: 2026-12-04. Si cambias algo, actualiza este documento y `docs/CHANGELOG.md`.
+
+## 1. Objetivo
+Recolectar, normalizar y guardar **datos históricos de puntos de recarga de vehículos eléctricos** (España y Europa) para:
+1. **Estudio académico publicable**: disponibilidad y ocupación (horas, días, estacionalidad), precios y horas baratas,
+   cobertura territorial, fiabilidad por operador, cruce con precio de la electricidad y clima.
+2. **Base para productos futuros**: mapas, recomendador de dónde/cuándo cargar, predicción de ocupación.
+
+El propietario (usuario de GitHub `POLiMAITE`) quiere que funcione **sin tener el PC encendido**, gratis y sin tarjeta.
+
+## 2. Arquitectura (resumen)
+```
+Fuentes abiertas (NL, IE, CH, ES, FR)        GitHub Actions (cron)             Hugging Face (dataset privado)
+  OCPI / OICP / DATEX II / CSV   ─────►  jobs/run.py  (dynamic / static /  ─────►  Parquet ZSTD
+                                          tariffs / compact)                      dynamic/ static/ tariffs/ meta/
+                                          jobs/build_site.py  ─────►  GitHub Pages (web con mapa y gráficas)
+```
+- `connectors/<fuente>/`: un conector por fuente, interfaz común en `connectors/base.py`. Los de OCPI comparten
+  `connectors/ocpi_common.py`. Cada uno tiene un `mapping.yaml` con el diccionario código-original → estado normalizado.
+- `core/`: `http.py` (reintentos, backoff, limitador por hora), `storage.py` (local / Hugging Face / S3), `cdc.py`
+  (captura de cambios), `schemas.py` (esquemas Parquet y estados), `runlog.py` (`ingestion_runs`).
+- `jobs/`: `run.py` (capturas), `compact.py` (compactación diaria), `check.py` (comprobar almacén), `build_site.py` (web).
+- `site/index.html`: web estática (MapLibre + SVG). `site_out/` es la salida generada (no se versiona).
+- `.github/workflows/`: `dynamic.yml` (cada 15 min), `daily.yml` (03:30 UTC: estático, tarifas, compactación),
+  `site.yml` (cada 30 min: genera y publica la web).
+- `probes/`: scripts de inspección usados al descubrir fuentes (histórico del proceso; la salida va a `probes/out/`, ignorada).
+
+## 3. Modelo de datos (ver `DATA_DICTIONARY.md` para el detalle)
+- **Estados normalizados:** UNKNOWN 0, AVAILABLE 1, OCCUPIED 2, OUT_OF_ORDER 3, RESERVED 4, **CHARGING 5**. Siempre se guarda
+  también `status_raw`.
+- **Dinámico = CDC (cambios) + keyframe diario.** Primer ciclo de cada día UTC: `keyframe.parquet` (estado completo). Resto:
+  `events_HHMMSS.parquet` solo con EVSE que cambiaron; la compactación nocturna los une en `events.parquet`.
+  Un hueco solo significa «sin cambios» si `ingestion_runs` muestra una ejecución correcta en esa ventana.
+- **Estático y tarifas:** se escriben solo cuando cambia el contenido (hash). `first_seen/last_seen` se derivan comparando capturas.
+- **Calidad:** `meta/ingestion_runs/…` con latencia, HTTP, registros, % nulos/UNKNOWN, errores.
+
+## 4. Fuentes y estado (detalle en `docs/COUNTRIES.md`)
+| Fuente | Integrada | Capas | CHARGING |
+|---|---|---|---|
+| Países Bajos (NDW/DOT-NL, OCPI) | sí | dinámico + estático + tarifas | sí |
+| Irlanda (TII/ZEVI, OCPI 2.2.1) | sí | dinámico + estático + tarifas | sí |
+| Suiza (BFE ich-tanke-strom.ch, OICP) | sí | dinámico + estático | **no** (solo Occupied) |
+| España (NAP DGT, DATEX II) | sí | solo estático (sin estado ni precios) | — |
+| Francia (IRVE data.gouv.fr) | sí | solo estático | — |
+| Finlandia, Lituania | **pendiente** (verificadas, abiertas, con CHARGING) | | sí |
+| REVE (España) | **pendiente de acceso** (solicitado por el propietario) | probable estado+precio OCPI | por ver |
+Sin registro/clave: Austria (E-Control), Alemania dinámico (Mobilithek), Noruega/Suecia (NOBIL), Polonia, Eslovenia, etc.
+**No existe histórico público de estado en ningún país**: hay que acumularlo desde ahora o pedirlo (ver `docs/EMAILS.md`).
+
+REVE: API interna de su web `https://www.mapareve.es/api/public/v1` (rutas vistas en el JS: `/stats` funciona;
+`/locations`, `/markers`, `/cpos`, `/facilities`, `/connector_types`…). `GET /locations` dio 404 (probablemente POST con filtro).
+**Límite 5 peticiones/hora**; no sondear sin necesidad. Esperar al acceso oficial.
+
+## 5. Decisiones y por qué
+| Decisión | Motivo |
+|---|---|
+| Parquet + DuckDB | portátil, rápido, análisis en cualquier entorno |
+| CDC + keyframe en vez de snapshots | ~4× menos espacio; `ingestion_runs` cubre la ambigüedad «sin cambios / sin captura» |
+| **Hugging Face (dataset privado, 100 GB gratis)** | sin tarjeta, hecho para datasets. Descartados: **Google Drive** (sin API S3, tokens OAuth que caducan a 7 días en modo pruebas, cuota de service accounts), **Cloudflare R2** (exige tarjeta) |
+| No guardar fichero de «último estado» | en HF cada versión cuenta para la cuota; el estado se reconstruye de keyframe + eventos del día |
+| Escrituras agrupadas en 1 commit por ejecución | límites de API de HF (recomienda 50-100 ficheros/commit) |
+| GitHub Actions para el cron | gratis en repo público; **puede retrasar/saltar ejecuciones** (queda en `ingestion_runs`) y desactiva crons tras 60 días sin actividad |
+| Fallar en rojo en CI si no hay almacén remoto | un bug real: sin secretos caía a disco efímero y terminaba «en verde» sin guardar nada |
+| Estado `CHARGING` añadido a los cinco pedidos | las fuentes OCPI lo distinguen y es clave para contar coches cargando |
+
+## 6. Estado actual (actualizar)
+- ✅ Conectores NL, IE, CH, ES, FR; 10 tests pasan (`python -m pytest -q tests`).
+- ✅ Nube funcionando: `dynamic-15min` y `daily-static-and-compact` en verde escribiendo en Hugging Face.
+- ✅ Web generada y probada en local con datos reales (`jobs/build_site.py`, `site/index.html`, workflow `site.yml`).
+- ⏳ **Falta activar GitHub Pages** (Settings → Pages → Source: *GitHub Actions*) y lanzar `publish-site`.
+- ⏳ Acceso a REVE solicitado por formulario; sin respuesta.
+- ⏳ Emails de petición de histórico preparados (`docs/EMAILS.md`), **no enviados**.
+- ⚠️ Claves de Cloudflare (`cfat_…`, `cfk_…`, access key de R2) y un token pegados en chat: **deben revocarse** (ya no se usan).
+
+## 7. Pendientes / backlog (prioridad aproximada)
+1. Activar Pages y verificar la web pública.
+2. Conectores Finlandia (Digitraffic AFIR, OCPI-like, paginado) y Lituania (DATEX II XML).
+3. Alerta si el logger lleva >1 h sin capturas.
+4. REVE cuando haya acceso (respetar 5 req/h; ver §4).
+5. Contexto: ESIOS (precio PVPC/spot, necesita token), ENTSO-E, Open-Meteo (clima), festivos.
+6. Estimación de kW/consumo y combustible ahorrado: **estimación, no medida** (CHARGING × potencia × factor de utilización
+   calibrado con datos de sesiones, p. ej. ElaadNL). Documentar el error.
+7. Al tener permisos de administrador: instalar `gh` para automatizar secretos, workflows y `git push`.
+8. Dinamarca (Spirii, abierto), Austria y Alemania (requieren registro gratuito), confirmar licencias (NL, FI).
+9. Carpeta `samples/` con muestras pequeñas y notebook/consultas DuckDB de ejemplo.
+
+## 8. Cómo añadir un conector (receta)
+1. Sondea la fuente en `probes/` (¿abierta? ¿estático/dinámico/tarifas? ¿distingue CHARGING? ¿licencia? ¿límites?).
+2. Crea `connectors/<id>/connector.py` (+ `__init__.py`, `mapping.yaml`) heredando de `Connector` (o `OcpiConnector`).
+   Implementa `fetch_dynamic` / `fetch_static` / `fetch_tariffs` devolviendo `Fetched`. Mapea estados en `mapping.yaml`.
+3. Regístralo en `REGISTRY` (`jobs/run.py`) y en `SOURCES` (`jobs/build_site.py`).
+4. Pruébalo en local: `python -m jobs.run dynamic --sources <id>` con `DATA_DIR=./data`.
+5. Añade tests, actualiza `docs/COUNTRIES.md`, `GUIDE.md`, `DATA_DICTIONARY.md` y `docs/CHANGELOG.md`.
+
+## 9. Operación y diagnóstico
+- Local: `.env` con `HF_REPO` y `HF_TOKEN` (no se versiona). `python -m jobs.check` valida el almacén.
+- Nube: secretos de GitHub `HF_REPO` (ej. `usuario/dataset`) y `HF_TOKEN`: **dos secretos separados**, solo el valor.
+- Si un workflow sale rojo con «Almacenamiento remoto no configurado», faltan o están vacíos los secretos.
+- Ver datos: `duckdb.sql("select * from read_parquet('data/dynamic/**/*.parquet', hive_partitioning=true)")` tras descargar
+  el dataset, o usar `huggingface_hub`.
+- Trampas conocidas: Windows necesita `tzdata` (ya en `requirements.txt`); `python -I` ignora `PYTHONIOENCODING` (usar `-X utf8`);
+  `load_dotenv()` no funciona desde stdin (usar `dotenv_values(ruta)`); el nombre de bucket S3 mínimo 3 caracteres.
+
+## 7bis. Glosario
+EVSE = punto de recarga individual; estación/ubicación = conjunto de EVSE en un sitio; OCPI/OICP = protocolos de intercambio
+entre operadores; NAP = Punto de Acceso Nacional (reglamento AFIR de la UE); CDC = captura de cambios; keyframe = estado completo del día.

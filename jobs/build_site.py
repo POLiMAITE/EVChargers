@@ -1,0 +1,205 @@
+"""Genera los datos de la web (site_out/data/*.json) a partir del almacen y copia site/index.html.
+
+python -m jobs.build_site [--out site_out]
+
+Produce:
+  summary.json  KPIs y salud por fuente + hora de generacion
+  series.json   evolucion ultimas 24 h (% por estado) por fuente
+  points.json   estaciones agrupadas para el mapa (arrays compactos)
+"""
+import argparse
+import io
+import json
+import shutil
+from bisect import bisect_right
+from collections import defaultdict
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import pyarrow as pa
+import pyarrow.parquet as pq
+from dotenv import load_dotenv
+
+from core import schemas as S
+from core.storage import get_storage
+
+NON_OPERATIONAL_RAW = {"REMOVED", "PLANNED", "EvseNotFound"}  # no cuentan como cargador operativo
+SOURCES = {  # nombre mostrado, pais, tiene_estado_en_vivo, distingue_CHARGING
+    "nl_ndw": ("Países Bajos", "NL", True, True),
+    "ie_tii": ("Irlanda", "IE", True, True),
+    "ch_ichtanke": ("Suiza", "CH", True, False),
+    "es_nap": ("España", "ES", False, False),
+    "fr_irve": ("Francia", "FR", False, False),
+}
+ST = S.STATUS
+
+
+def _read(storage, key):
+    b = storage.get(key)
+    return pq.read_table(io.BytesIO(b)) if b else None
+
+
+def _day_tables(storage, source, day):
+    tag = f"year={day:%Y}/month={day:%m}/day={day:%d}/"
+    tabs = []
+    for k in storage.list(f"dynamic/source={source}/"):
+        name = k.rsplit("/", 1)[-1]
+        if tag in k and (name == "keyframe.parquet" or name.startswith("events")):
+            t = _read(storage, k)
+            if t is not None:
+                tabs.append(t.select(["evse_id", "ts_utc", "status", "status_raw"]))
+    return tabs
+
+
+def _run_times(storage, source, days):
+    """Instantes de ejecuciones dinamicas correctas (muestras honestas para la serie) y ultimo detalle."""
+    rows = []
+    for d in days:
+        for k in storage.list(f"meta/ingestion_runs/date={d:%Y-%m-%d}/"):
+            t = _read(storage, k)
+            if t is not None:
+                rows += [r for r in t.to_pylist() if r["source"] == source and r["layer"] == "dynamic"]
+    return sorted(rows, key=lambda r: r["ts_utc"])
+
+
+def replay(tables, sample_ts):
+    """Reproduce eventos en orden temporal. Devuelve (estado_final, [(ts, {status:count})] en sample_ts)."""
+    if not tables:
+        return {}, []
+    t = pa.concat_tables(tables).sort_by("ts_utc")
+    ids, ts, stat, raw = (t.column(c).to_pylist() for c in ("evse_id", "ts_utc", "status", "status_raw"))
+    state, counts, series, i, n = {}, defaultdict(int), [], 0, len(ids)
+    for s in sorted(sample_ts):
+        while i < n and ts[i] <= s:
+            old = state.get(ids[i])
+            if old is not None:
+                counts[old[0]] -= 1
+            new = (None, None) if raw[i] in NON_OPERATIONAL_RAW else (stat[i], raw[i])
+            if new[0] is None:
+                state.pop(ids[i], None)
+            else:
+                state[ids[i]] = new
+                counts[new[0]] += 1
+            i += 1
+        series.append((s, dict(counts)))
+    while i < n:  # resto de eventos tras la ultima muestra
+        old = state.get(ids[i])
+        if old is not None:
+            counts[old[0]] -= 1
+        if raw[i] in NON_OPERATIONAL_RAW:
+            state.pop(ids[i], None)
+        else:
+            state[ids[i]] = (stat[i], raw[i])
+            counts[stat[i]] += 1
+        i += 1
+    return state, series
+
+
+def _pct(counts, key):
+    tot = sum(counts.values()) or 1
+    return round(100 * counts.get(key, 0) / tot, 2)
+
+
+def latest_static(storage, source):
+    keys = [k for k in storage.list(f"static/source={source}/") if k.endswith("static.parquet")]
+    if not keys:
+        return None, None
+    k = max(keys)
+    t = _read(storage, k)
+    date = k.split("capture_date=")[1].split("/")[0]
+    return t.select(["evse_id", "lat", "lon", "max_power_kw"]).to_pylist(), date
+
+
+def build(storage, out: Path, now: datetime | None = None):
+    now = now or datetime.now(timezone.utc)
+    days = [(now - timedelta(days=1)).date(), now.date()]
+    days = [datetime(d.year, d.month, d.day, tzinfo=timezone.utc) for d in days]
+    since = now - timedelta(hours=24)
+    summary, series, points, src_list = {"sources": []}, {}, [], []
+
+    for idx, (src, (label, cc, live, has_charging)) in enumerate(SOURCES.items()):
+        entry = dict(id=src, name=label, country=cc, live=live, has_charging=has_charging)
+        state = {}
+        if live:
+            tabs = [t for d in days for t in _day_tables(storage, src, d)]
+            runs = _run_times(storage, src, days)
+            ok_runs = [r for r in runs if r["ok"]]
+            samples = [r["ts_utc"] for r in ok_runs if r["ts_utc"] >= since]
+            state, ser = replay(tabs, samples)
+            counts = defaultdict(int)
+            for v in state.values():
+                counts[v[0]] += 1
+            tot = sum(counts.values())
+            last = ok_runs[-1] if ok_runs else None
+            last24 = [r for r in runs if r["ts_utc"] >= since]
+            entry.update(
+                evse_total=tot,
+                counts={S.STATUS_NAME[k].lower(): v for k, v in counts.items()},
+                pct_available=_pct(counts, ST["AVAILABLE"]), pct_charging=_pct(counts, ST["CHARGING"]),
+                pct_occupied=_pct(counts, ST["OCCUPIED"]) + _pct(counts, ST["RESERVED"]),
+                pct_out_of_order=_pct(counts, ST["OUT_OF_ORDER"]), pct_unknown=_pct(counts, ST["UNKNOWN"]),
+                last_capture_utc=last["ts_utc"].isoformat() if last else None,
+                last_latency_ms=last["latency_ms"] if last else None,
+                runs_24h=len(last24), runs_ok_24h=sum(1 for r in last24 if r["ok"]),
+                last_error=next((r["error"] for r in reversed(runs) if not r["ok"]), None))
+            series[src] = [dict(t=s.isoformat(),
+                                available=_pct(c, ST["AVAILABLE"]), charging=_pct(c, ST["CHARGING"]),
+                                occupied=_pct(c, ST["OCCUPIED"]) + _pct(c, ST["RESERVED"]),
+                                out_of_order=_pct(c, ST["OUT_OF_ORDER"])) for s, c in ser]
+        rows, sdate = latest_static(storage, src)
+        entry["static_date"] = sdate
+        if rows is None and not live:
+            entry["evse_total"] = 0
+        # agrupar EVSE en estaciones por posicion (~10 m)
+        grp = {}
+        for r in rows or []:
+            if r["lat"] is None or r["lon"] is None:
+                continue
+            key = (round(r["lat"], 4), round(r["lon"], 4))
+            g = grp.setdefault(key, [r["lat"], r["lon"], 0, 0, 0, 0, 0, 0, 0.0])  # tot,av,chg,occ,ooo,unk,kw
+            st = state.get(r["evse_id"])
+            if live and st is None:
+                continue  # EVSE retirado/no operativo
+            g[2] += 1
+            if st:
+                s = st[0]
+                if s == ST["AVAILABLE"]: g[3] += 1
+                elif s == ST["CHARGING"]: g[4] += 1
+                elif s in (ST["OCCUPIED"], ST["RESERVED"]): g[5] += 1
+                elif s == ST["OUT_OF_ORDER"]: g[6] += 1
+                else: g[7] += 1
+            g[8] = max(g[8], r["max_power_kw"] or 0)
+        for g in grp.values():
+            if g[2]:
+                points.append([round(g[0], 5), round(g[1], 5), idx, g[2], g[3], g[4], g[5], g[6], g[7],
+                               round(g[8], 1), 1 if live else 0])
+        if not live:
+            entry["evse_total"] = sum(g[2] for g in grp.values())
+        entry["stations"] = sum(1 for g in grp.values() if g[2])
+        summary["sources"].append(entry)
+
+    summary["generated_utc"] = now.isoformat()
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "data").mkdir(exist_ok=True)
+    (out / "data" / "summary.json").write_text(json.dumps(summary, ensure_ascii=False), encoding="utf-8")
+    (out / "data" / "series.json").write_text(json.dumps(series), encoding="utf-8")
+    (out / "data" / "points.json").write_text(json.dumps(points, separators=(",", ":")), encoding="utf-8")
+    page = Path(__file__).resolve().parent.parent / "site" / "index.html"
+    shutil.copy(page, out / "index.html")
+    (out / ".nojekyll").write_text("")
+    return summary
+
+
+def main():
+    load_dotenv()
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", default="site_out")
+    a = ap.parse_args()
+    s = build(get_storage(), Path(a.out))
+    for e in s["sources"]:
+        print(f"[site] {e['id']}: evse={e.get('evse_total')} estaciones={e.get('stations')} "
+              f"ultima={e.get('last_capture_utc')}")
+
+
+if __name__ == "__main__":
+    main()

@@ -51,3 +51,18 @@ def test_ci_without_remote_storage_fails(monkeypatch):
     monkeypatch.setenv("GITHUB_ACTIONS", "true")
     with pytest.raises(RuntimeError):
         get_storage()
+
+
+def test_replay_counts_and_nonoperational():
+    from datetime import datetime, timezone
+    import pyarrow as pa
+    from jobs.build_site import replay
+    from core import schemas as S
+    t = lambda m: datetime(2026, 12, 4, 0, m, tzinfo=timezone.utc)
+    rows = [dict(evse_id="a", ts_utc=t(0), status=1, status_raw="AVAILABLE", run_id="r"),
+            dict(evse_id="b", ts_utc=t(0), status=0, status_raw="REMOVED", run_id="r"),
+            dict(evse_id="a", ts_utc=t(15), status=5, status_raw="CHARGING", run_id="r")]
+    tab = pa.Table.from_pylist(rows, schema=S.EVENTS)
+    state, series = replay([tab], [t(0), t(15)])
+    assert state == {"a": (5, "CHARGING")}            # REMOVED no cuenta
+    assert series[0][1] == {1: 1} and series[1][1][5] == 1 and series[1][1][1] == 0

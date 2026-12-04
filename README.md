@@ -1,5 +1,7 @@
 # EV charging datalogger (Europa)
 
+> **Documentación completa y viva: [`GUIDE.md`](GUIDE.md)** (para personas e IAs; empieza por [`AGENTS.md`](AGENTS.md)).
+
 Captura autónoma, en la nube, de estado y precios de puntos de recarga. Sin servidor propio:
 **GitHub Actions** ejecuta los conectores y escribe **Parquet (ZSTD)** en un dataset privado de **Hugging Face**.
 
