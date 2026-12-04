@@ -1,5 +1,12 @@
 # Changelog (más reciente arriba)
 
+## 2026-12-04 (ampliación)
+- **Alemania** (`de_mobidata`, MobiData BW): conector parcial con paginación, pausas y reintentos ante 429; workflows `dynamic-slow` (3 h) y `static-slow` (semanal). Conectores marcados `slow` quedan fuera de los ciclos por defecto.
+- **Rendimiento:** los eventos del día se fusionan en un solo fichero al llegar a 8 (acota las lecturas por ciclo; antes crecían sin límite).
+- **Contexto:** `jobs/context.py` (precio mayorista y clima) y `jobs/profiles.py` (perfil horario diario) dentro de `daily.yml`.
+- **Web:** patrón semanal (mapa de calor) y panel de calidad de datos (capturas correctas/esperadas por día).
+- **CI:** `keepalive.yml`; `docs/EXTERNAL_TRIGGER.md` (el cron de GitHub se salta la mayoría de ejecuciones).
+
 ## 2026-12-04 (coordenadas)
 - Fix: puntos con coordenadas absurdas en la fuente (p. ej. NL en EE. UU., (0,0)) se anulan en la limpieza (`core/clean.coord_ok`, cajas por país) y se filtran también en el mapa con datos antiguos.
 

@@ -31,3 +31,13 @@ jobs:
         env:
           HF_REPO: ${{ secrets.HF_REPO }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
+      - run: python -m jobs.profiles --days 2   # perfil horario de los ultimos 2 dias completos (patron semanal de la web)
+        if: ${{ !cancelled() }}
+        env:
+          HF_REPO: ${{ secrets.HF_REPO }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+      - run: python -m jobs.context   # precio mayorista y clima
+        if: ${{ !cancelled() }}
+        env:
+          HF_REPO: ${{ secrets.HF_REPO }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}

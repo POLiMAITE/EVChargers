@@ -1,0 +1,64 @@
+"""Alemania: MobiData BW (NVBW) OCPDB, OCPI 2.2 abierto, agregador de feeds con estado en tiempo real.
+
+La API tiene limite de uso estricto (429 con limit>=500, ~4 s por peticion) y 112k ubicaciones, la mayoria del registro
+de la Bundesnetzagentur SIN estado en vivo. Por eso solo se piden las fuentes con tiempo real (LIVE_SOURCES), con
+paginacion limit=400 y pausas, y se ejecuta cada 3 horas (workflow propio; ~125 peticiones y ~40 min por captura). Se excluye opendata_swiss (duplica CH).
+Licencias de las fuentes: CC0 / CC BY 4.0 (algunas sin licencia declarada): atribuir a MobiData BW y a cada operador.
+"""
+import json
+import time
+
+import httpx
+from pathlib import Path
+
+from connectors.ocpi_common import OcpiConnector
+from core import http
+
+BASE = "https://api.mobidata-bw.de/ocpdb/api/public/ocpi/2.2/locations"
+LIVE_SOURCES = ("datex2_chargecloud", "datex2_e_clearing_net", "datex2_ecomovement", "datex2_enbw", "datex2_eulektro",
+                "datex2_ewe", "datex2_inergia", "datex2_midorion", "datex2_smatrics", "datex2_taubert",
+                "datex2_tesla", "datex2_wirelane", "eaaze_pbw", "ochp_albwerk")
+PAGE = 400
+PAUSE_S = 8.0  # medido: con pausas cortas la API devuelve 429 (ventana de uso muy estricta, respuestas de 3-11 s)
+RETRY_429 = 8   # reintentos por pagina ante 429, con espera creciente (30 s, 60 s...)
+MAX_PAGES_PER_SOURCE = 200  # tope de seguridad (80k ubicaciones por fuente)
+
+
+class DeMobidata(OcpiConnector):
+    def _page(self, uid, offset):
+        for attempt in range(RETRY_429 + 1):
+            try:
+                return http.get(BASE, params={"source_uid": uid, "limit": PAGE, "offset": offset},
+                                headers={"Accept-Encoding": "gzip"}, timeout=120)
+            except httpx.HTTPStatusError as e:
+                if e.response.status_code != 429 or attempt == RETRY_429:
+                    raise
+                time.sleep(30 * (attempt + 1))
+
+
+    name = "de_mobidata"
+    country = "DE"
+    layers = ("dynamic", "static")
+    slow = True  # cadencia propia (3 h dinamico, semanal estatico): fuera de los ciclos por defecto
+    mapping_file = Path(__file__).parent.parent / "nl_ndw" / "mapping.yaml"  # vocabulario OCPI
+
+    def _load(self, kind):
+        items, total_bytes, lat, last = [], 0, 0, None
+        for uid in LIVE_SOURCES:
+            offset = 0
+            for _ in range(MAX_PAGES_PER_SOURCE):
+                r = self._page(uid, offset)
+                doc = json.loads(r.content)
+                items += doc.get("items") or []
+                total_bytes += len(r.content)
+                lat += r.latency_ms
+                last = r
+                nxt = doc.get("next_offset")
+                if not nxt or nxt <= offset or not doc.get("items"):
+                    break
+                offset = nxt
+                time.sleep(PAUSE_S)
+            time.sleep(PAUSE_S)
+        last.content = b"x" * total_bytes  # el llamador solo usa len(content): bytes totales descargados
+        last.latency_ms = lat
+        return items, last

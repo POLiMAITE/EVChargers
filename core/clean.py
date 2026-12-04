@@ -3,7 +3,8 @@
 # Cajas geograficas generosas (lat_min, lat_max, lon_min, lon_max) para descartar coordenadas absurdas de la fuente
 # (p. ej. puntos neerlandeses en EE. UU., (0,0) o (90,135)). Francia y Espana no se acotan: tienen territorios de ultramar.
 BBOX = {"NL": (50.7, 53.7, 3.2, 7.3), "IE": (51.2, 55.5, -10.8, -5.3), "FI": (59.5, 70.2, 19.0, 32.0),
-        "LT": (53.8, 56.5, 20.8, 26.9), "CH": (45.7, 47.9, 5.9, 10.6)}
+        "LT": (53.8, 56.5, 20.8, 26.9), "DE": (46.3, 55.2, 5.5, 17.2),  # DE incluye algun operador austriaco
+         "CH": (45.7, 47.9, 5.9, 10.6)}
 
 
 def coord_ok(country, lat, lon) -> bool:

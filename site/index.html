@@ -75,13 +75,26 @@ details summary{cursor:pointer;color:var(--ink2)}footer{padding:10px 16px 40px;c
     <section class="card cw"><h2>Puntos ocupados — Suiza (últimas 24 h)</h2><div id="c2"></div><div class="tip" id="t2"></div></section>
   </div>
 
-  <section class="card"><details><summary>Ver como tabla</summary><div id="table" style="overflow:auto;margin-top:10px"></div></details></section>
+  <section class="card" id="weeklyCard">
+    <h2>Patrón semanal</h2>
+    <p class="sub" style="margin-bottom:10px">Porcentaje medio de puntos cargando (ocupados, en Suiza) por día de la semana y hora (UTC). Se va completando con los días que se acumulan.</p>
+    <div class="controls" id="wSrc" role="group" aria-label="Fuente del patrón semanal"></div>
+    <div id="wGrid" style="overflow-x:auto"></div><div class="sub" id="wNote" style="margin-top:8px;font-size:13px"></div>
+  </section>
+
+  <section class="card" id="qualityCard" style="margin-top:16px">
+    <h2>Calidad de los datos</h2>
+    <p class="sub" style="margin-bottom:10px">Capturas correctas frente a las esperadas por día (últimos 7 días). Un día con pocas capturas significa que GitHub retrasó o se saltó ejecuciones; los datos de ese día tienen menos resolución temporal.</p>
+    <div id="qTable" style="overflow-x:auto"></div>
+  </section>
+
+  <section class="card" style="margin-top:16px"><details><summary>Ver como tabla</summary><div id="table" style="overflow:auto;margin-top:10px"></div></details></section>
 </main>
 <footer>
   <ul>
     <li><b>Definiciones.</b> «Cargando» solo existe en fuentes que lo distinguen (Países Bajos, Irlanda). Suiza solo informa «ocupado», que incluye coches cargando y aparcados. Los puntos retirados o planificados no se cuentan.</li>
-    <li><b>Frecuencia.</b> Captura nominal cada 15 min; GitHub puede retrasarla. La página se regenera cada ~30 min y muestra siempre la hora de la última captura correcta de cada fuente.</li>
-    <li><b>Datos de terceros.</b> Países Bajos: NDW/DOT-NL (<b>licencia en confirmación con NDW</b>). Irlanda: TII/ZEVI (CC BY 4.0). Finlandia: Fintraffic/Digitraffic (licencia a confirmar). Lituania: Via Lietuva (CC BY 4.0, según su documentación). Suiza: © Bundesamt für Energie BFE, <a href="https://www.ich-tanke-strom.ch">ich-tanke-strom.ch</a> (uso con indicación de la fuente). España: DGT NAP, <a href="https://creativecommons.org/licenses/by/4.0/deed.es">CC BY 4.0</a>. Francia: Base nationale des IRVE, <a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence/">Licence Ouverte</a>. Datos agregados por ubicación; el catálogo de España y Francia se actualiza a diario.</li>
+    <li><b>Frecuencia.</b> Captura nominal cada 15 min (Alemania, cada 3 horas); GitHub puede retrasarla. La página se regenera cada ~30 min y muestra siempre la hora de la última captura correcta de cada fuente.</li>
+    <li><b>Datos de terceros.</b> Países Bajos: NDW/DOT-NL (<b>licencia en confirmación con NDW</b>). Irlanda: TII/ZEVI (CC BY 4.0). Finlandia: Fintraffic/Digitraffic (licencia a confirmar). Lituania: Via Lietuva (CC BY 4.0, según su documentación). Alemania: <a href="https://mobidata-bw.de">MobiData BW / NVBW</a> (agregador OCPDB; datos de operadores bajo CC0 o CC BY 4.0, p. ej. EnBW, EWE, Tesla, Chargecloud, e-clearing.net, EcoMovement, Wirelane; algunos sin licencia declarada). Cobertura parcial: solo las fuentes con estado en vivo (~50 000 ubicaciones). Suiza: © Bundesamt für Energie BFE, <a href="https://www.ich-tanke-strom.ch">ich-tanke-strom.ch</a> (uso con indicación de la fuente). España: DGT NAP, <a href="https://creativecommons.org/licenses/by/4.0/deed.es">CC BY 4.0</a>. Francia: Base nationale des IRVE, <a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence/">Licence Ouverte</a>. Datos agregados por ubicación; el catálogo de España y Francia se actualiza a diario.</li>
     <li><b>Fuentes.</b> NDW / DOT-NL (Países Bajos), TII / ZEVI (Irlanda), BFE – ich-tanke-strom.ch (Suiza, atribución obligatoria), DGT NAP (España, CC BY), Base nationale des IRVE (Francia, Licence Ouverte). Mapa © colaboradores de <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>.</li>
     <li>Código y metodología: <a href="https://github.com/POLiMAITE/EVChargers">github.com/POLiMAITE/EVChargers</a>.</li>
   </ul>
@@ -98,7 +111,7 @@ let SUM,SER,PTS,activeCountry="ALL",activeStates=new Set(["free","busy","ooo","n
 
 const el=(t,a={},...ch)=>{const e=document.createElement(t);for(const[k,v]of Object.entries(a))k==="text"?e.textContent=v:e.setAttribute(k,v);ch.forEach(c=>e.append(c));return e};
 const ago=iso=>{if(!iso)return null;const m=Math.round((Date.now()-new Date(iso))/60000);return m<1?"hace menos de 1 min":m<60?`hace ${m} min`:m<1440?`hace ${Math.floor(m/60)} h ${m%60} min`:`hace ${Math.floor(m/1440)} d`};
-const health=iso=>{if(!iso)return["✕","Sin datos"];const m=(Date.now()-new Date(iso))/60000;return m<=45?["✓","Al día"]:m<=180?["!","Retrasado"]:["✕","Sin captura reciente"]};
+const health=(iso,cad=15)=>{if(!iso)return["✕","Sin datos"];const m=(Date.now()-new Date(iso))/60000;return m<=cad*3?["✓","Al día"]:m<=Math.max(180,cad*4)?["!","Retrasado"]:["✕","Sin captura reciente"]};
 
 async function load(){
   try{
@@ -107,18 +120,18 @@ async function load(){
     const k=document.getElementById("kpis");k.textContent="";const b=el("button",{class:"chip",type:"button",text:"Reintentar"});b.onclick=()=>location.reload();
     k.append(el("div",{class:"card"},el("p",{class:"err",text:"Error al cargar los datos ("+e.message+"). Puede ser un fallo temporal."}),b));return}
   document.getElementById("kpis").textContent="";
-  header();hero();kpis();filters();initMap();charts();table();
+  header();hero();kpis();filters();initMap();charts();weekly();quality();table();
 }
 function hero(){const box=document.getElementById("hero");box.textContent="";
-  const live=SUM.sources.filter(s=>s.live),chS=live.filter(s=>s.has_charging);
+  const live=SUM.sources.filter(s=>s.live&&s.evse_total),chS=live.filter(s=>s.has_charging);
   const sum=(a,f)=>a.reduce((t,s)=>t+f(s),0);
   const chg=sum(chS,s=>(s.counts.charging||0)),avail=sum(live,s=>(s.counts.available||0)),tot=sum(live,s=>s.evse_total);
   let mw=0;for(const p of PTS){if(p[10]&&SUM.sources[p[2]].has_charging)mw+=p[5]*p[9]}mw/=1000;
-  const ok=live.filter(s=>s.stale_minutes!=null&&s.stale_minutes<=45).length;
+  const ok=live.filter(s=>s.stale_minutes!=null&&s.stale_minutes<=(s.cadence_min||15)*3).length;
   [[fmt.format(chg),"puntos cargando ahora","en "+chS.map(s=>s.country).join(", ")+" (fuentes que lo distinguen)"],
    [fmt.format(avail),"puntos libres","de "+fmt.format(tot)+" monitorizados en "+live.length+" países"],
    [fmt.format(Math.round(mw))+" MW","potencia nominal de los puntos cargando","Techo teórico (kW máx. × puntos), no medida: el consumo real es menor"],
-   [ok+"/"+live.length,"fuentes al día","Última captura hace ≤ 45 min"]].forEach(([n,t,note])=>{
+   [ok+"/"+live.length,"fuentes al día","Última captura dentro de 3 ciclos"]].forEach(([n,t,note])=>{
     const c=el("div",{class:"card"});c.append(el("div",{class:"t",text:t}),el("div",{class:"n",text:n}),el("div",{class:"note",text:note}));box.append(c)})}
 function themeInit(){const r=document.documentElement,btn=document.getElementById("theme");
   const cur=()=>r.dataset.theme||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");
@@ -135,7 +148,8 @@ function header(){const g=SUM.generated_utc;if(!g)return;const[i,t]=health(g);
 function kpis(){const box=document.getElementById("kpis");
   SUM.sources.forEach(s=>{const c=el("div",{class:"card kpi"});
     c.append(el("h3",{text:s.name}));
-    if(s.live){const[i,t]=health(s.last_capture_utc);
+    if(s.live&&!s.evse_total){c.append(el("div",{class:"lbl",text:"Fuente en preparación"}));c.append(el("div",{class:"big",text:"Sin capturas aún"}));c.append(el("div",{class:"lbl",text:"Aparecerá tras la primera captura correcta"}))}
+    else if(s.live){const[i,t]=health(s.last_capture_utc,s.cadence_min);
       c.append(el("div",{class:"lbl",text:`${i} ${t} · última captura ${ago(s.last_capture_utc)||"—"}`}));
       c.append(el("div",{class:"big",text:s.has_charging?`${s.pct_charging.toFixed(1)} % cargando`:`${(s.pct_occupied).toFixed(1)} % ocupados`}));
       c.append(el("div",{class:"lbl",text:`de ${fmt.format(s.evse_total)} puntos`}));
@@ -225,6 +239,31 @@ function charts(){
   const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
   lineChart("c1","t1",[{id:"nl_ndw",name:"Países Bajos",color:css("--s1")},{id:"ie_tii",name:"Irlanda",color:css("--s2")}],"charging");
   lineChart("c2","t2",[{id:"ch_ichtanke",name:"Suiza",color:css("--s1")}],"occupied")}
+const DOW=["Lun","Mar","Mié","Jue","Vie","Sáb","Dom"];
+function weekly(){const W=SUM.weekly||{},ids=Object.keys(W),chips=document.getElementById("wSrc"),grid=document.getElementById("wGrid"),note=document.getElementById("wNote");
+  chips.textContent="";grid.textContent="";note.textContent="";
+  if(!ids.length){grid.append(el("p",{class:"sub",text:"Aún no hay un día completo acumulado. El primer perfil aparece tras la compactación nocturna (03:30 UTC)."}));return}
+  const draw=id=>{const w=W[id],src=SUM.sources.find(x=>x.id===id);grid.textContent="";
+    const vals=w.grid.flat().filter(v=>v!=null),max=Math.max(1,...vals);
+    const t=el("table",{role:"img","aria-label":"Patrón semanal de "+src.name});t.style.cssText="border-collapse:separate;border-spacing:2px;font-size:11px;min-width:640px";
+    const h=el("tr");h.append(el("th"));for(let i=0;i<24;i++)h.append(el("th",{text:String(i).padStart(2,"0"),style:"text-align:center;font-weight:400;padding:0 2px;color:var(--ink2)"}));t.append(h);
+    w.grid.forEach((row,d)=>{const tr=el("tr");tr.append(el("td",{text:DOW[d],style:"text-align:left;padding-right:6px;color:var(--ink2)"}));
+      row.forEach((v,hh)=>{const td=el("td",{title:v==null?`${DOW[d]} ${hh}:00 UTC — sin datos`:`${DOW[d]} ${String(hh).padStart(2,"0")}:00 UTC — ${v.toFixed(1)} %`});
+        td.style.cssText=`height:22px;min-width:22px;border-radius:3px;background:${v==null?"var(--grid)":`color-mix(in srgb,var(--s1) ${Math.round(12+88*v/max)}%,var(--surface))`}`;tr.append(td)});t.append(tr)});
+    grid.append(t);
+    const lo=Math.min(...vals),hi=Math.max(...vals);
+    note.textContent=`${w.days} ${w.days===1?"día":"días"} de histórico · mínimo ${lo.toFixed(1)} %, máximo ${hi.toFixed(1)} %`+(w.days<7?" · con menos de 7 días el patrón aún no es representativo":"");};
+  const btns=[];ids.forEach((id,i)=>{const src=SUM.sources.find(x=>x.id===id);const b=el("button",{class:"chip",type:"button","aria-pressed":i===0,text:src?src.name:id});
+    b.onclick=()=>{btns.forEach(x=>x.setAttribute("aria-pressed",x===b));draw(id)};btns.push(b);chips.append(b)});draw(ids[0])}
+function quality(){const Q=SUM.quality||{},box=document.getElementById("qTable");box.textContent="";
+  const t=el("table"),h=el("tr");["Fuente","Día","Correctas / esperadas","Cobertura"].forEach(x=>h.append(el("th",{text:x})));t.append(h);
+  let any=false;
+  Object.entries(Q).forEach(([id,rows])=>{const src=SUM.sources.find(x=>x.id===id);rows.slice().reverse().forEach(r=>{any=true;
+    const pct=Math.min(100,100*r.ok/r.expected),col=pct>=90?COL.free:pct>=60?"#fbb315":COL.ooo,icon=pct>=90?"✓":pct>=60?"!":"✕";
+    const tr=el("tr");tr.append(el("td",{text:src?src.name:id}),el("td",{text:r.date}),el("td",{text:`${r.ok} / ${r.expected}`}));
+    const c=el("td",{style:"min-width:160px"});const bar=el("span",{style:`display:inline-block;height:8px;width:${Math.round(pct)}px;max-width:100px;background:${col};border-radius:4px;margin-right:6px;vertical-align:middle`});
+    c.append(bar,`${icon} ${pct.toFixed(0)} %`);tr.append(c);t.append(tr)})});
+  if(!any){box.append(el("p",{class:"sub",text:"Sin datos de ejecuciones todavía."}));return}box.append(t)}
 function table(){const t=el("table"),h=el("tr");["Fuente","Puntos","Libres %","Cargando %","Ocupados %","Fuera serv. %","Desconocido %","Última captura (UTC)"].forEach(x=>h.append(el("th",{text:x})));t.append(h);
   SUM.sources.forEach(s=>{const r=el("tr");const v=x=>s.live?x.toFixed(1):"—";[s.name,fmt.format(s.evse_total),v(s.pct_available||0),s.live&&s.has_charging?v(s.pct_charging):"—",v(s.pct_occupied||0),v(s.pct_out_of_order||0),v(s.pct_unknown||0),s.last_capture_utc?s.last_capture_utc.replace("T"," ").slice(0,16):"—"].forEach(x=>r.append(el("td",{text:x})));t.append(r)});
   document.getElementById("table").append(t)}

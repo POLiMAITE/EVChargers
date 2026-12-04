@@ -12,7 +12,7 @@ def main(path: str) -> int:
         if not e.get("live"):
             continue
         m = e.get("stale_minutes")
-        if m is None or m > MAX_STALE_MIN:
+        if m is None or m > max(MAX_STALE_MIN, 4 * e.get("cadence_min", 15)):
             bad.append(f"{e['name']}: " + ("sin ninguna captura correcta" if m is None else f"{m} min sin captura") +
                        (f" (ultimo error: {e['last_error']})" if e.get("last_error") else ""))
     if bad:

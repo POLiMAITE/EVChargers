@@ -31,11 +31,13 @@ SOURCES = {  # nombre mostrado, pais, tiene_estado_en_vivo, distingue_CHARGING
     "ie_tii": ("Irlanda", "IE", True, True),
     "fi_digitraffic": ("Finlandia", "FI", True, True),
     "lt_vialietuva": ("Lituania", "LT", True, True),
+    "de_mobidata": ("Alemania (parcial)", "DE", True, True),
     "ch_ichtanke": ("Suiza", "CH", True, False),
     "es_nap": ("España", "ES", False, False),
     "fr_irve": ("Francia", "FR", False, False),
 }
 ST = S.STATUS
+CADENCE_MIN = {"de_mobidata": 180}  # cadencia nominal en minutos (por defecto 15)
 
 
 def _read(storage, key):
@@ -113,6 +115,54 @@ def latest_static(storage, source):
     return t.select(["evse_id", "lat", "lon", "max_power_kw"]).to_pylist(), date
 
 
+def _weekly(storage):
+    """Patron semanal por fuente: media de % (cargando; ocupado si la fuente no distingue) por dia de la semana (UTC) y hora."""
+    keys = [k for k in storage.list("meta/daily_profile/") if k.endswith("profile.parquet")]
+    acc = defaultdict(lambda: defaultdict(lambda: [0.0, 0]))  # src -> (wd,h) -> [suma %, n]
+    days = defaultdict(set)
+    for t in _read_many(storage, keys):
+        for r in t.to_pylist():
+            src = r["source"]
+            if src not in SOURCES or not r["n"]:
+                continue
+            num = r["charging"] if SOURCES[src][3] else r["occupied"] + r["charging"]
+            wd = datetime.strptime(r["date"], "%Y-%m-%d").weekday()
+            a = acc[src][(wd, r["hour"])]
+            a[0] += 100 * num / r["n"]
+            a[1] += 1
+            days[src].add(r["date"])
+    out = {}
+    for src, cells in acc.items():
+        grid = [[None] * 24 for _ in range(7)]
+        for (wd, h), (sm, n) in cells.items():
+            grid[wd][h] = round(sm / n, 2)
+        out[src] = dict(grid=grid, days=len(days[src]), metric="charging" if SOURCES[src][3] else "occupied")
+    return out
+
+
+def _quality(storage, now, ndays=7):
+    """Capturas correctas / esperadas por dia y fuente (ultimos ndays), a partir de ingestion_runs."""
+    ds = [datetime(d.year, d.month, d.day, tzinfo=timezone.utc) for d in ((now - timedelta(days=i)).date() for i in range(ndays))]
+    runs = _load_runs(storage, ds)
+    out = {}
+    for src, (_, _, live, _) in SOURCES.items():
+        if not live:
+            continue
+        cad = CADENCE_MIN.get(src, 15)
+        rows = []
+        for d in reversed(ds):
+            tag = f"{d:%Y-%m-%d}"
+            rs = [r for r in runs if r["source"] == src and r["layer"] == "dynamic" and r["ts_utc"].strftime("%Y-%m-%d") == tag]
+            if not rs:
+                continue  # dia sin ninguna ejecucion registrada (anterior al despliegue o fallo total): no hay base de comparacion
+            start = max(d, min(r["ts_utc"] for r in rs))  # el primer dia, la cuenta empieza en la primera ejecucion
+            end = min(now, d + timedelta(days=1))
+            exp = max(1, int((end - start).total_seconds() // 60 // cad) + 1)
+            rows.append(dict(date=tag, ok=sum(1 for r in rs if r["ok"]), total=len(rs), expected=exp))
+        out[src] = rows
+    return out
+
+
 def build(storage, out: Path, now: datetime | None = None):
     now = now or datetime.now(timezone.utc)
     days = [(now - timedelta(days=1)).date(), now.date()]
@@ -122,7 +172,7 @@ def build(storage, out: Path, now: datetime | None = None):
     all_runs = _load_runs(storage, days)
 
     for idx, (src, (label, cc, live, has_charging)) in enumerate(SOURCES.items()):
-        entry = dict(id=src, name=label, country=cc, live=live, has_charging=has_charging)
+        entry = dict(id=src, name=label, country=cc, live=live, has_charging=has_charging, cadence_min=CADENCE_MIN.get(src, 15))
         state = {}
         if live:
             runs = [r for r in all_runs if r["source"] == src and r["layer"] == "dynamic"]
@@ -190,6 +240,8 @@ def build(storage, out: Path, now: datetime | None = None):
         entry["stations"] = sum(1 for g in grp.values() if g[2])
         summary["sources"].append(entry)
 
+    summary["weekly"] = _weekly(storage)
+    summary["quality"] = _quality(storage, now)
     summary["generated_utc"] = now.isoformat()
     out.mkdir(parents=True, exist_ok=True)
     (out / "data").mkdir(exist_ok=True)

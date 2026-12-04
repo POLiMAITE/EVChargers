@@ -21,6 +21,7 @@ docs/                  COUNTRIES.md (radar), EMAILS.md (peticiones de histórico
 | `ch_ichtanke` Suiza | dinámico + estático | no (OICP: solo Occupied) |
 | `fi_digitraffic` Finlandia | dinámico + estático + tarifas | sí |
 | `lt_vialietuva` Lituania | dinámico + estático | sí |
+| `de_mobidata` Alemania (parcial, MobiData BW) | dinámico (cada 3 h) + estático (semanal) | sí |
 | `es_nap` España (DGT) | estático | — |
 | `fr_irve` Francia | estático | — |
 

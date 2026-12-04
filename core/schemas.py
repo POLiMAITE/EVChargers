@@ -27,6 +27,12 @@ RUNS = pa.schema([
     ("n_invalid", pa.int32()), ("error", pa.string())])
 
 
+PRICE = pa.schema([("zone", pa.string()), ("ts_utc", pa.timestamp("s", tz="UTC")), ("price_eur_mwh", pa.float64()),
+                   ("resolution_min", pa.int16())])
+WEATHER = pa.schema([("location", pa.string()), ("country", pa.string()), ("ts_utc", pa.timestamp("s", tz="UTC")),
+                     ("temp_c", pa.float32()), ("precip_mm", pa.float32()), ("wind_kmh", pa.float32())])
+
+
 def to_parquet_bytes(rows: list[dict], schema: pa.Schema) -> bytes:
     table = pa.Table.from_pylist(rows, schema=schema)
     buf = io.BytesIO()

@@ -11,7 +11,7 @@
 | Francia | PARCIAL | 168k puntos | No | Texto libre | Abierto | Ver histórico en transport.data.gouv.fr |
 | Dinamarca | PARCIAL | Solo Spirii (abierto) | Sí, sin CHARGING | Sí (pricePerKWh) | Resto de operadores con token | |
 | Bélgica | PARCIAL | NAP fragmentado | Solo algunos CPO | Solo barómetro | DATEX II consolidado da 401 | |
-| Alemania | PARCIAL (MobiData BW OCPI funciona: ver GUIDE §4) | Registro BNetzA (CSV, mensual) | Mobilithek requiere cuenta | — | | Dinámico: pendiente de registro |
+| Alemania | PARCIAL (integrado vía MobiData BW: ~50k ubicaciones con estado en vivo, cada 3 h) | Registro BNetzA (CSV, mensual) | Mobilithek requiere cuenta | — | | Dinámico: pendiente de registro |
 | Estonia | PARCIAL | Solo Tesla (abierto) | idem | — | | |
 | Luxemburgo | PARCIAL/NO | GML/GeoJSON abiertos | No verificado | — | | |
 | Austria | NO (sin registro) | API E-Control 401 | idem | — | Registro gratuito + API key | Candidato si te registras |

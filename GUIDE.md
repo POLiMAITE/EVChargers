@@ -23,8 +23,9 @@ Fuentes abiertas (NL, IE, CH, ES, FR)        GitHub Actions (cron)             H
   (captura de cambios), `schemas.py` (esquemas Parquet y estados), `runlog.py` (`ingestion_runs`).
 - `jobs/`: `run.py` (capturas), `compact.py` (compactación diaria), `check.py` (comprobar almacén), `build_site.py` (web).
 - `site/index.html`: web estática (MapLibre + SVG). `site_out/` es la salida generada (no se versiona).
-- `.github/workflows/`: `dynamic.yml` (cada 15 min), `daily.yml` (03:30 UTC: estático, tarifas, compactación),
-  `site.yml` (cada 30 min: genera y publica la web).
+- `.github/workflows/`: `dynamic.yml` (cada 15 min), `dynamic-slow.yml` (cada 3 h: Alemania), `static-slow.yml` (semanal: catálogo de Alemania),
+  `daily.yml` (03:30 UTC: estático, tarifas, compactación, perfiles horarios, contexto), `site.yml` (cada 30 min: genera y publica la web),
+  `keepalive.yml` (commit vacío quincenal contra la desactivación del cron). **El cron de GitHub es poco fiable** (medido: ~1 de cada 5 ejecuciones en las primeras horas): ver `docs/EXTERNAL_TRIGGER.md`.
 - `probes/`: scripts de inspección usados al descubrir fuentes (histórico del proceso; la salida va a `probes/out/`, ignorada).
 
 ## 3. Modelo de datos (ver `DATA_DICTIONARY.md` para el detalle)
@@ -46,7 +47,7 @@ Fuentes abiertas (NL, IE, CH, ES, FR)        GitHub Actions (cron)             H
 | Francia (IRVE data.gouv.fr) | sí | solo estático | — |
 | Finlandia (Fintraffic Digitraffic) | sí | dinámico + estático + tarifas (precios sin IVA: ver `tax_included`) | sí |
 | Lituania (Via Lietuva, DATEX II) | sí | dinámico + estático; **limitación**: estados por «ranura», no casan con los conectores de la tabla en ~45 % de las estaciones | sí |
-| Alemania vía MobiData BW (OCPI 2.2) | **candidata** (verificada: 111 879 ubicaciones, estado con CHARGING, sin registro) | límite de uso estricto (429 con `limit>=500`; paginar con pausas); precios sin comprobar | sí |
+| Alemania vía MobiData BW (OCPDB, OCPI 2.2) | sí, **parcial** | dinámico cada 3 h + estático semanal. Solo las 14 fuentes con tiempo real (~50 000 ubicaciones; el resto de las 112 000 son del registro BNetzA sin estado). Filtro `source_uid`, `limit=400`, pausas de 8 s y reintentos ante 429 (límite de uso muy estricto: ~125 peticiones, ~40 min por captura). Fuera `opendata_swiss` (duplica Suiza). Licencias CC0 / CC BY 4.0 (algunas sin declarar). Precios sin comprobar | sí |
 | REVE (España) | **pendiente de acceso** (solicitado por el propietario) | probable estado+precio OCPI | por ver |
 Sin registro/clave: Austria (E-Control), Alemania dinámico (Mobilithek), Noruega/Suecia (NOBIL), Polonia, Eslovenia, etc.
 **No existe histórico público de estado en ningún país**: hay que acumularlo desde ahora o pedirlo (ver `docs/EMAILS.md`).
@@ -73,6 +74,8 @@ REVE: API interna de su web `https://www.mapareve.es/api/public/v1` (rutas vista
 - ✅ Nube funcionando: `dynamic-15min` y `daily-static-and-compact` en verde escribiendo en Hugging Face.
 - ✅ Web generada y probada en local con datos reales (`jobs/build_site.py`, `site/index.html`, workflow `site.yml`).
 - ⏳ **Falta activar GitHub Pages** (Settings → Pages → Source: *GitHub Actions*) y lanzar `publish-site`.
+- ⏳ **Disparador externo** de la captura de 15 min (`docs/EXTERNAL_TRIGGER.md`): requiere token y cuenta en cron-job.org (lo hace el propietario).
+- ✅ Web v2: cifras globales, tema oscuro, color por potencia, patrón semanal, calidad de los datos. Contexto (precio mayorista y clima) en `jobs/context.py`.
 - ⏳ Acceso a REVE solicitado por formulario; sin respuesta.
 - ⏳ Emails de petición de histórico preparados (`docs/EMAILS.md`), **no enviados**.
 - ⚠️ Claves de Cloudflare (`cfat_…`, `cfk_…`, access key de R2) y un token pegados en chat: **deben revocarse** (ya no se usan).
@@ -80,7 +83,7 @@ REVE: API interna de su web `https://www.mapareve.es/api/public/v1` (rutas vista
 ## 7. Pendientes / backlog (prioridad aproximada)
 1. Activar Pages y verificar la web pública.
 2. Pendientes de la auditoría (O(n²) de descargas por ciclo, keepalive del cron, tests con fixtures): ver `docs/AUDIT_2026-12-04.md`.
-3. Conector Alemania (MobiData BW) con paginación y pausas.
+3. ~~Conector Alemania~~ hecho (parcial). Pendiente: precios/tarifas de Alemania y ampliar fuentes.
 4. REVE cuando haya acceso (respetar 5 req/h; ver §4).
 5. Contexto: ESIOS (precio PVPC/spot, necesita token), ENTSO-E, Open-Meteo (clima), festivos.
 6. Estimación de kW/consumo y combustible ahorrado: **estimación, no medida** (CHARGING × potencia × factor de utilización
@@ -100,6 +103,7 @@ REVE: API interna de su web `https://www.mapareve.es/api/public/v1` (rutas vista
 ## 9. Operación y diagnóstico
 - Local: `.env` con `HF_REPO` y `HF_TOKEN` (no se versiona). `python -m jobs.check` valida el almacén.
 - **Pruebas locales: exporta `LOCAL_ONLY=1`** (y opcionalmente `DATA_DIR`). Sin ello, si `.env` tiene credenciales de HF, `jobs.run` **escribe en el dataset real**.
+- Contexto: `python -m jobs.context` (precio day-ahead Energy-Charts, clima Open-Meteo). Perfiles: `python -m jobs.profiles --days N`.
 - Alerta: `site.yml` ejecuta `jobs.check_stale` y falla (email de GitHub) si una fuente en vivo lleva >3 h sin captura correcta; `jobs.run` sale con código 1 si alguna fuente falla.
 - Nube: secretos de GitHub `HF_REPO` (ej. `usuario/dataset`) y `HF_TOKEN`: **dos secretos separados**, solo el valor.
 - Si un workflow sale rojo con «Almacenamiento remoto no configurado», faltan o están vacíos los secretos.
