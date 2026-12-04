@@ -84,3 +84,18 @@ def test_clean_static_nulls_coords_outside_country():
     out, _, bad = clean_static(rows)
     assert (out[0]["lat"], out[1]["lat"], out[2]["lat"], out[3]["lat"]) == (None, 52.1, None, -20.9)
     assert bad == 2
+
+
+def test_intraday_merge_bounds_event_files_and_keeps_state(tmp_path):
+    st = LocalStorage(str(tmp_path))
+    cur = {"a": (1, "AVAILABLE"), "b": (1, "AVAILABLE")}
+    cdc.write_cycle(st, "x", "NL", dict(cur), "r0", T(0))
+    for i in range(1, 30):
+        cur = {"a": (1 + i % 2, "S%d" % (i % 2)), "b": (1, "AVAILABLE")}
+        if i == 15:
+            cur.pop("b")  # tombstone en mitad del dia
+        cdc.write_cycle(st, "x", "NL", dict(cur), "r%d" % i, T(i // 4, (i % 4) * 15))
+    prefix = cdc.part_prefix("x", "NL", T(0))
+    n_events = [k for k in st.list(prefix) if "events" in k]
+    assert len(n_events) <= cdc.MERGE_AT
+    assert cdc.load_state(st, prefix) == cur

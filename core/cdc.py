@@ -31,18 +31,26 @@ def part_prefix(source, country, ts: datetime) -> str:
     return f"dynamic/source={source}/country={country}/year={ts:%Y}/month={ts:%m}/day={ts:%d}/"
 
 
-def load_state(storage, prefix: str) -> dict:
-    """Estado vigente = keyframe + eventos del dia aplicados en orden temporal (los tombstones eliminan el EVSE)."""
+MERGE_AT = 8  # al llegar a este numero de ficheros de eventos del dia se fusionan en uno (acota las lecturas por ciclo)
+
+
+def _load_rows(storage, prefix):
+    """(filas del keyframe, filas de eventos ordenadas por ts, claves de ficheros de eventos). Vacio si no hay keyframe."""
     kf = storage.get(prefix + "keyframe.parquet")
     if kf is None:
-        return {}
-    rows = list(S.read_parquet_bytes(kf))
+        return [], [], []
+    ev, keys = [], []
     for k in storage.list(prefix):
         name = k.rsplit("/", 1)[-1]
         if name == "keyframe.parquet" or not name.startswith("events"):
             continue
-        rows += S.read_parquet_bytes(storage.get(k))
-    rows.sort(key=lambda r: r["ts_utc"])  # sort estable: keyframe primero
+        keys.append(k)
+        ev += S.read_parquet_bytes(storage.get(k))
+    ev.sort(key=lambda r: r["ts_utc"])
+    return list(S.read_parquet_bytes(kf)), ev, keys
+
+
+def _fold(rows) -> dict:
     state = {}
     for r in rows:
         if r["status_raw"] == MISSING_RAW:
@@ -50,6 +58,12 @@ def load_state(storage, prefix: str) -> dict:
         else:
             state[r["evse_id"]] = (r["status"], r["status_raw"])
     return state
+
+
+def load_state(storage, prefix: str) -> dict:
+    """Estado vigente = keyframe + eventos del dia aplicados en orden temporal (los tombstones eliminan el EVSE)."""
+    kf, ev, _ = _load_rows(storage, prefix)
+    return _fold(kf + ev)
 
 
 def write_cycle(storage, source, country, new, run_id, ts: datetime | None = None) -> int:
@@ -62,10 +76,17 @@ def write_cycle(storage, source, country, new, run_id, ts: datetime | None = Non
     if storage.get(prefix + "keyframe.parquet") is None:
         storage.put(prefix + "keyframe.parquet", S.to_parquet_bytes(mk((k, v[0], v[1]) for k, v in new.items()), S.EVENTS))
         return len(new)
-    prev = load_state(storage, prefix)
+    kf, ev, keys = _load_rows(storage, prefix)
+    prev = _fold(kf + ev)
     if prev and len(new) < PARTIAL_FEED_RATIO * len(prev):
         raise PartialFeedError(f"feed parcial: {len(new)} EVSE frente a {len(prev)} activos; no se escribe")
     changes = diff(prev, new)
     if changes:
-        storage.put(f"{prefix}events_{ts:%H%M%S}.parquet", S.to_parquet_bytes(mk(changes), S.EVENTS))
+        evs = mk(changes)
+        if len(keys) + 1 >= MERGE_AT:  # fusionar: un solo fichero con todos los eventos del dia (put antes que delete)
+            storage.put(f"{prefix}events_{ts:%H%M%S}.parquet", S.to_parquet_bytes(ev + evs, S.EVENTS))
+            for k in keys:
+                storage.delete(k)
+        else:
+            storage.put(f"{prefix}events_{ts:%H%M%S}.parquet", S.to_parquet_bytes(evs, S.EVENTS))
     return len(changes)
