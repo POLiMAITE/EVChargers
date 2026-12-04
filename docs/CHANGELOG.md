@@ -1,5 +1,8 @@
 # Changelog (más reciente arriba)
 
+## 2026-12-04 (coordenadas)
+- Fix: puntos con coordenadas absurdas en la fuente (p. ej. NL en EE. UU., (0,0)) se anulan en la limpieza (`core/clean.coord_ok`, cajas por país) y se filtran también en el mapa con datos antiguos.
+
 ## 2026-12-04 (web v2)
 - Cabecera con cifras globales (cargando ahora, libres, potencia nominal como techo teórico, fuentes al día), botón de tema claro/oscuro con mapa atenuado, color del mapa por estado o por potencia, esqueletos de carga y ajustes para móvil.
 

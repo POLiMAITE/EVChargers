@@ -22,6 +22,7 @@ import pyarrow.parquet as pq
 from dotenv import load_dotenv
 
 from core import schemas as S
+from core.clean import coord_ok
 from core.storage import get_storage
 
 NON_OPERATIONAL_RAW = {"REMOVED", "PLANNED", "EvseNotFound", "__MISSING__"}  # no cuentan como cargador operativo
@@ -164,8 +165,8 @@ def build(storage, out: Path, now: datetime | None = None):
         # agrupar EVSE en estaciones por posicion (~10 m)
         grp = {}
         for r in rows or []:
-            if r["lat"] is None or r["lon"] is None:
-                continue
+            if not coord_ok(cc, r["lat"], r["lon"]):
+                continue  # coordenadas ausentes o fuera del pais (errores de la fuente; datos antiguos ya guardados)
             key = (round(r["lat"], 4), round(r["lon"], 4))
             g = grp.setdefault(key, [r["lat"], r["lon"], 0, 0, 0, 0, 0, 0, 0.0])  # tot,av,chg,occ,ooo,unk,kw
             st = state.get(r["evse_id"])

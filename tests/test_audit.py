@@ -74,3 +74,13 @@ def test_status_map_is_cached():
     from connectors.nl_ndw.connector import NlNdw
     c = NlNdw()
     assert c.status_map() is c.status_map()
+
+
+def test_clean_static_nulls_coords_outside_country():
+    rows = [dict(evse_id="a", country="NL", lat=39.67, lon=-95.67, max_power_kw=22),
+            dict(evse_id="b", country="NL", lat=52.1, lon=5.1, max_power_kw=22),
+            dict(evse_id="c", country="NL", lat=0.0, lon=0.0, max_power_kw=22),
+            dict(evse_id="d", country="FR", lat=-20.9, lon=55.5, max_power_kw=22)]
+    out, _, bad = clean_static(rows)
+    assert (out[0]["lat"], out[1]["lat"], out[2]["lat"], out[3]["lat"]) == (None, 52.1, None, -20.9)
+    assert bad == 2
