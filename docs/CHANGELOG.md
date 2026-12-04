@@ -1,5 +1,8 @@
 # Changelog (más reciente arriba)
 
+## 2026-12-04 (web v2)
+- Cabecera con cifras globales (cargando ahora, libres, potencia nominal como techo teórico, fuentes al día), botón de tema claro/oscuro con mapa atenuado, color del mapa por estado o por potencia, esqueletos de carga y ajustes para móvil.
+
 ## 2026-12-04 (auditoría)
 - **Auditoría integral** (`docs/AUDIT_2026-12-04.md`): 25 hallazgos corregidos, el resto priorizado.
 - Núcleo: tombstones de EVSE desaparecidos, diff por `(status, status_raw)`, feed parcial rechazado, `LOCAL_ONLY`, reintentos en descargas de HF, `HttpStatusError`, `ts` tras la descarga, `utc_today()`, hash independiente del orden, `core/clean.py` (dedup, potencias, coordenadas), potencia OCPI con respaldo V×A, compactación de `ingestion_runs` sin pérdida.
