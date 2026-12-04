@@ -150,4 +150,8 @@ def get_storage() -> Storage:
     if os.getenv("S3_BUCKET"):
         return S3Storage(os.environ["S3_BUCKET"], os.getenv("S3_ENDPOINT", ""), os.environ["S3_KEY_ID"],
                          os.environ["S3_SECRET"], os.getenv("S3_PREFIX", ""))
+    if os.getenv("GITHUB_ACTIONS") == "true" or os.getenv("REQUIRE_REMOTE_STORAGE") == "1":
+        # En CI el disco es efimero: escribir en local perderia los datos en silencio.
+        raise RuntimeError("Almacenamiento remoto no configurado: faltan los secretos HF_REPO / HF_TOKEN "
+                           "(Settings > Secrets and variables > Actions) o llegan vacios.")
     return LocalStorage(os.getenv("DATA_DIR", "./data"))

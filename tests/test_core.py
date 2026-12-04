@@ -41,3 +41,13 @@ def test_compaction(tmp_path):
     cdc.write_cycle(st, "x", "CH", {"a": (1, "A")}, "r3", T(2))
     assert compact_day(st, T(0)) == 2
     assert sum("events_" in k for k in st.list("dynamic/")) == 0
+
+
+def test_ci_without_remote_storage_fails(monkeypatch):
+    import pytest
+    from core.storage import get_storage
+    for k in ("HF_TOKEN", "HF_REPO", "S3_BUCKET"):
+        monkeypatch.delenv(k, raising=False)
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    with pytest.raises(RuntimeError):
+        get_storage()
