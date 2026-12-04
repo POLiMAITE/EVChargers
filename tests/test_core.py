@@ -1,0 +1,43 @@
+from datetime import datetime, timezone
+
+from connectors.ch_ichtanke.connector import ChIchTankeStrom
+from core import cdc, schemas as S
+from core.storage import LocalStorage
+
+T = lambda h, m=0: datetime(2026, 12, 4, h, m, tzinfo=timezone.utc)
+
+
+def test_status_mapping():
+    c = ChIchTankeStrom()
+    assert c.normalize_status("Available") == S.STATUS["AVAILABLE"]
+    assert c.normalize_status("OutOfService") == S.STATUS["OUT_OF_ORDER"]
+    assert c.normalize_status("algo_nuevo") == S.STATUS["UNKNOWN"]  # codigo no mapeado -> UNKNOWN, nunca se inventa
+
+
+def test_diff():
+    prev = {"a": (1, "Available"), "b": (2, "Occupied")}
+    new = {"a": (1, "Available"), "b": (1, "Available"), "c": (2, "Occupied")}
+    assert sorted(x[0] for x in cdc.diff(prev, new)) == ["b", "c"]
+
+
+def test_cdc_keyframe_and_events(tmp_path):
+    st = LocalStorage(str(tmp_path))
+    s1 = {"a": (1, "Available"), "b": (2, "Occupied")}
+    assert cdc.write_cycle(st, "x", "CH", s1, "r1", T(0, 0)) == 2           # keyframe
+    assert cdc.write_cycle(st, "x", "CH", s1, "r2", T(0, 15)) == 0          # sin cambios -> nada
+    s2 = {"a": (2, "Occupied"), "b": (2, "Occupied")}
+    assert cdc.write_cycle(st, "x", "CH", s2, "r3", T(0, 30)) == 1          # solo cambia 'a'
+    keys = st.list("dynamic/")
+    assert any(k.endswith("keyframe.parquet") for k in keys)
+    assert sum("events_" in k for k in keys) == 1
+    assert cdc.write_cycle(st, "x", "CH", s2, "r4", datetime(2026, 12, 5, 0, 0, tzinfo=timezone.utc)) == 2  # keyframe nuevo dia
+
+
+def test_compaction(tmp_path):
+    from jobs.compact import compact_day
+    st = LocalStorage(str(tmp_path))
+    cdc.write_cycle(st, "x", "CH", {"a": (1, "A")}, "r1", T(0))
+    cdc.write_cycle(st, "x", "CH", {"a": (2, "O")}, "r2", T(1))
+    cdc.write_cycle(st, "x", "CH", {"a": (1, "A")}, "r3", T(2))
+    assert compact_day(st, T(0)) == 2
+    assert sum("events_" in k for k in st.list("dynamic/")) == 0

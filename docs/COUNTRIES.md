@@ -1,0 +1,23 @@
+# Radar de países (verificado el 2026-12-04 con peticiones reales, salvo lo marcado D = leído en documentación)
+
+| País | Veredicto | Estático | Estado en vivo | Precios | Acceso | Notas |
+|---|---|---|---|---|---|---|
+| Países Bajos | FUNCIONA (integrado) | 195k EVSE | Sí, distingue CHARGING (~23 %) | 109k tarifas OCPI | Abierto | Licencia explícita no localizada: confirmar con NDW |
+| Irlanda | FUNCIONA (integrado) | 4,1k EVSE | Sí, CHARGING | 144 tarifas | Abierto | CC BY 4.0 (D). Pide uso razonable |
+| Finlandia | FUNCIONA (pendiente conector) | Sí | Sí, CHARGING (25k EVSE) | Sí | Abierto (Digitraffic) | Licencia a confirmar |
+| Lituania | FUNCIONA (pendiente conector) | Sí | Sí, CHARGING | Sí (importes sin inspeccionar) | Abierto, DATEX II XML | CC BY 4.0 (D) |
+| Suiza | FUNCIONA (integrado) | 19,7k EVSE | Sí, sin CHARGING (solo Occupied) | No | Abierto | Atribución obligatoria |
+| España | PARCIAL | 36k puntos (NAP) | NAP no trae estado; REVE por confirmar | NAP no; REVE por confirmar | NAP abierto; REVE con acceso solicitado | Ver REVE |
+| Francia | PARCIAL | 168k puntos | No | Texto libre | Abierto | Ver histórico en transport.data.gouv.fr |
+| Dinamarca | PARCIAL | Solo Spirii (abierto) | Sí, sin CHARGING | Sí (pricePerKWh) | Resto de operadores con token | |
+| Bélgica | PARCIAL | NAP fragmentado | Solo algunos CPO | Solo barómetro | DATEX II consolidado da 401 | |
+| Alemania | PARCIAL | Registro BNetzA (CSV, mensual) | Mobilithek requiere cuenta | — | | Dinámico: pendiente de registro |
+| Estonia | PARCIAL | Solo Tesla (abierto) | idem | — | | |
+| Luxemburgo | PARCIAL/NO | GML/GeoJSON abiertos | No verificado | — | | |
+| Austria | NO (sin registro) | API E-Control 401 | idem | — | Registro gratuito + API key | Candidato si te registras |
+| Noruega / Suecia | NO (sin registro) | NOBIL requiere clave | Suscripción Enova | — | Clave gratuita con aprobación manual | NOBIL ya no cubre DK, FI, IS |
+| Polonia | NO | API UDT 401 | 401 | 401 | Cuenta de operador (JWT) | |
+| Eslovenia | NO | 401 Basic auth | 401 | — | Solicitud B2B | |
+| Italia, Portugal, Grecia, Chequia, Letonia, Hungría, Croacia | NO | Sin descarga pública hallada | — | — | | Reino Unido: NCR cerrado en nov-2024; solo feeds por operador |
+
+**Histórico público de estado: no existe en ningún país.** Todo el histórico hay que acumularlo o pedirlo a la fuente.

@@ -1,0 +1,9 @@
+# Suiza, ich-tanke-strom.ch (BFE), protocolo OICP. Valores vistos en muestra real 2026-12-04.
+# OICP NO distingue "Occupied" (ocupado) de "Charging" (cargando): ambos llegan como Occupied.
+status:
+  Available: AVAILABLE
+  Occupied: OCCUPIED
+  Reserved: RESERVED
+  OutOfService: OUT_OF_ORDER
+  EvseNotFound: UNKNOWN
+  Unknown: UNKNOWN

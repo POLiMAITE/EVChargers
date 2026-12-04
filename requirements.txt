@@ -1,0 +1,9 @@
+httpx
+pyarrow
+duckdb
+pydantic
+python-dotenv
+pyyaml
+tenacity
+tzdata
+huggingface_hub

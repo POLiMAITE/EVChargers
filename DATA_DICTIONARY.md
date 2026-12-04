@@ -1,0 +1,42 @@
+# Diccionario de datos
+
+Todas las marcas de tiempo en **UTC**. Potencia en **kW**, precios en la moneda indicada (EUR/kWh salvo que se diga otra cosa).
+Los ficheros viven bajo la raíz del bucket (o `DATA_DIR`).
+
+## Estados normalizados (`status`, int8)
+| Código | Nombre | Significado |
+|---|---|---|
+| 0 | UNKNOWN | Desconocido, no mapeado, retirado o planificado |
+| 1 | AVAILABLE | Libre |
+| 2 | OCCUPIED | Ocupado/bloqueado sin que la fuente confirme carga |
+| 3 | OUT_OF_ORDER | Fuera de servicio |
+| 4 | RESERVED | Reservado |
+| 5 | CHARGING | Cargando (solo fuentes OCPI/DATEX: NL, IE, FI, LT) |
+
+`status_raw` conserva SIEMPRE el código original. El mapeo por fuente está en `connectors/<fuente>/mapping.yaml`.
+**Suiza (OICP) no distingue "cargando" de "ocupado"**: ambos llegan como `Occupied`. Un código nuevo no mapeado pasa a UNKNOWN (nunca se inventa).
+
+## `dynamic/source=S/country=C/year=Y/month=M/day=D/`
+- `keyframe.parquet`: estado completo en la primera captura del día UTC.
+- `events_HHMMSS.parquet` -> compactado a `events.parquet` al día siguiente: solo EVSE cuyo estado **cambió**.
+- Columnas: `evse_id, ts_utc, status, status_raw, run_id`.
+- Reconstruir el estado en un instante T: último evento <= T por `evse_id` (`ASOF JOIN`/`arg_max`), con el keyframe como base.
+- **Un hueco de eventos solo significa "sin cambios" si `ingestion_runs` muestra una ejecución correcta en esa ventana.**
+
+## `static/source=S/capture_date=D/static.parquet`
+Se escribe solo cuando el contenido cambia (hash en `state/`). `first_seen`/`last_seen` se derivan comparando capturas.
+Columnas: `source, country, station_id, evse_id, lat, lon, operator, address, postcode, municipality, region,
+max_power_kw, current_type (AC|DC), connector_types, access_24h, tariff_ids, capture_date`.
+
+## `tariffs/source=S/capture_date=D/tariffs.parquet` (OCPI: NL, IE)
+`source, tariff_id, party_id, currency, price_energy_kwh, price_time_h, price_flat, has_time_windows, elements_json`.
+Los campos de precio son el primer componente de cada tipo; **las tarifas con franjas horarias o condiciones completas están en `elements_json`** (OCPI `elements`). Se enlazan con `static.tariff_ids`.
+Los precios son los publicados por el operador; no incluyen necesariamente impuestos ni tarifas de roaming.
+
+## `meta/ingestion_runs/date=D/*.parquet`
+`run_id, ts_utc, source, layer, ok, latency_ms, http_status, records, pct_null, pct_unknown, events_written, bytes_downloaded, error`.
+
+## Limitaciones conocidas
+- Cadencia nominal 15 min; GitHub Actions puede retrasarla.
+- No hay medida de kW entregados ni de energía: son estimaciones derivadas de `CHARGING` x potencia (ver calibración en el plan del estudio).
+- Cada fuente tiene su propia definición de "punto": se usa `evse_id` (EVSE), no el conector físico.

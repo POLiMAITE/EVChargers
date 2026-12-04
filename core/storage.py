@@ -1,0 +1,153 @@
+"""Almacenamiento intercambiable: disco local o S3-compatible (Cloudflare R2, Backblaze B2, AWS S3)."""
+from __future__ import annotations
+import os
+from pathlib import Path
+
+
+class Storage:
+    def put(self, key: str, data: bytes) -> None: raise NotImplementedError
+    def get(self, key: str) -> bytes | None: raise NotImplementedError
+    def list(self, prefix: str) -> list[str]: raise NotImplementedError
+    def delete(self, key: str) -> None: raise NotImplementedError
+    def exists(self, key: str) -> bool: return self.get(key) is not None
+    def flush(self) -> None: pass
+
+
+class LocalStorage(Storage):
+    def __init__(self, root: str):
+        self.root = Path(root)
+
+    def _p(self, key): return self.root / key
+
+    def put(self, key, data):
+        p = self._p(key)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        tmp = p.with_name(p.name + ".tmp")
+        tmp.write_bytes(data)
+        tmp.replace(p)
+
+    def get(self, key):
+        p = self._p(key)
+        return p.read_bytes() if p.exists() else None
+
+    def list(self, prefix):
+        out = []
+        for p in self.root.rglob("*"):
+            if p.is_file():
+                rel = str(p.relative_to(self.root)).replace("\\", "/")
+                if rel.startswith(prefix):
+                    out.append(rel)
+        return sorted(out)
+
+    def delete(self, key):
+        p = self._p(key)
+        if p.exists():
+            p.unlink()
+
+
+class S3Storage(Storage):
+    def __init__(self, bucket, endpoint, key_id, secret, prefix=""):
+        import boto3
+        from botocore.config import Config
+        self.bucket, self.prefix = bucket, prefix.strip("/")
+        self.c = boto3.client("s3", endpoint_url=endpoint or None, aws_access_key_id=key_id,
+                              aws_secret_access_key=secret, region_name="auto",
+                              config=Config(retries={"max_attempts": 5, "mode": "standard"}))
+
+    def _k(self, key): return f"{self.prefix}/{key}" if self.prefix else key
+
+    def put(self, key, data): self.c.put_object(Bucket=self.bucket, Key=self._k(key), Body=data)
+
+    def get(self, key):
+        from botocore.exceptions import ClientError
+        try:
+            return self.c.get_object(Bucket=self.bucket, Key=self._k(key))["Body"].read()
+        except ClientError as e:
+            if e.response["Error"]["Code"] in ("NoSuchKey", "404"):
+                return None
+            raise
+
+    def list(self, prefix):
+        out, token = [], None
+        strip = len(self.prefix) + 1 if self.prefix else 0
+        while True:
+            kw = dict(Bucket=self.bucket, Prefix=self._k(prefix))
+            if token:
+                kw["ContinuationToken"] = token
+            r = self.c.list_objects_v2(**kw)
+            out += [o["Key"][strip:] for o in r.get("Contents", [])]
+            if not r.get("IsTruncated"):
+                return sorted(out)
+            token = r["NextContinuationToken"]
+
+    def delete(self, key): self.c.delete_object(Bucket=self.bucket, Key=self._k(key))
+
+
+class HFStorage(Storage):
+    """Dataset privado de Hugging Face. Las escrituras se acumulan y se envian en UN commit por ejecucion (flush)."""
+
+    MAX_OPS = 80  # la doc de HF recomienda 50-100 ficheros por commit
+
+    def __init__(self, repo_id: str, token: str, private: bool = True, api=None):
+        from huggingface_hub import HfApi
+        self.repo, self.token = repo_id, token
+        self.api = api or HfApi(token=token)
+        self.pending: dict[str, bytes | None] = {}   # None = borrar
+        if api is None:
+            self.api.create_repo(repo_id, repo_type="dataset", private=private, exist_ok=True)
+
+    def put(self, key, data): self.pending[key] = data
+    def delete(self, key): self.pending[key] = None
+
+    def get(self, key):
+        if key in self.pending:
+            return self.pending[key]
+        return self._download(key)
+
+    def _download(self, key):
+        import httpx
+        r = httpx.get(f"https://huggingface.co/datasets/{self.repo}/resolve/main/{key}",
+                      headers={"Authorization": f"Bearer {self.token}"}, follow_redirects=True, timeout=120)
+        if r.status_code == 404:
+            return None
+        r.raise_for_status()
+        return r.content
+
+    def exists(self, key):
+        return key in self.list(key) if key not in self.pending else self.pending[key] is not None
+
+    def list(self, prefix):
+        from huggingface_hub.utils import EntryNotFoundError, RepositoryNotFoundError
+        folder = prefix.rsplit("/", 1)[0] if "/" in prefix else ""
+        found = set()
+        try:
+            for it in self.api.list_repo_tree(self.repo, repo_type="dataset", path_in_repo=folder or None, recursive=True):
+                if hasattr(it, "size") and it.path.startswith(prefix):
+                    found.add(it.path)
+        except (EntryNotFoundError, RepositoryNotFoundError):
+            pass
+        for k, v in self.pending.items():
+            if k.startswith(prefix):
+                (found.add if v is not None else found.discard)(k)
+        return sorted(found)
+
+    def flush(self, message: str = "datalogger update"):
+        if not self.pending:
+            return
+        import io
+        from huggingface_hub import CommitOperationAdd, CommitOperationDelete
+        ops = [CommitOperationAdd(k, io.BytesIO(v)) if v is not None else CommitOperationDelete(k)
+               for k, v in self.pending.items()]
+        for i in range(0, len(ops), self.MAX_OPS):
+            self.api.create_commit(self.repo, ops[i:i + self.MAX_OPS], repo_type="dataset",
+                                   commit_message=f"{message} ({i // self.MAX_OPS + 1})")
+        self.pending.clear()
+
+
+def get_storage() -> Storage:
+    if os.getenv("HF_TOKEN") and os.getenv("HF_REPO"):
+        return HFStorage(os.environ["HF_REPO"], os.environ["HF_TOKEN"])
+    if os.getenv("S3_BUCKET"):
+        return S3Storage(os.environ["S3_BUCKET"], os.getenv("S3_ENDPOINT", ""), os.environ["S3_KEY_ID"],
+                         os.environ["S3_SECRET"], os.getenv("S3_PREFIX", ""))
+    return LocalStorage(os.getenv("DATA_DIR", "./data"))

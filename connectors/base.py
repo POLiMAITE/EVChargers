@@ -1,0 +1,38 @@
+"""Interfaz comun de conectores. Cada fuente es independiente; un fallo en una no afecta a las demas."""
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import yaml
+
+from core.schemas import STATUS
+
+
+@dataclass
+class Fetched:
+    data: object                 # dynamic: {evse_id: (status_int, status_raw)} | static: list[dict]
+    http_status: int = 200
+    latency_ms: int = 0
+    bytes_downloaded: int = 0
+    notes: dict = field(default_factory=dict)
+
+
+class Connector:
+    name: str = ""
+    country: str = ""
+    layers: tuple = ()           # ("static",), ("dynamic", "static")...
+    max_requests_per_hour: int | None = None
+    mapping_file: Path | None = None
+
+    def fetch_static(self) -> Fetched: raise NotImplementedError
+    def fetch_dynamic(self) -> Fetched: raise NotImplementedError
+    def fetch_tariffs(self) -> Fetched: raise NotImplementedError
+
+    def status_map(self) -> dict:
+        """Diccionario codigo original -> estado normalizado (trazabilidad cientifica)."""
+        if not self.mapping_file:
+            return {}
+        return yaml.safe_load(Path(self.mapping_file).read_text(encoding="utf-8"))["status"]
+
+    def normalize_status(self, raw) -> int:
+        norm = self.status_map().get(str(raw), "UNKNOWN")
+        return STATUS[norm]
