@@ -250,6 +250,8 @@ def build(storage, out: Path, now: datetime | None = None):
     (out / "data" / "points.json").write_text(json.dumps(points, separators=(",", ":")), encoding="utf-8")
     page = Path(__file__).resolve().parent.parent / "site" / "index.html"
     shutil.copy(page, out / "index.html")
+    shutil.copy(page.with_name("metodologia.html"), out / "metodologia.html")
+    shutil.copy(page.with_name("style.css"), out / "style.css")
     (out / ".nojekyll").write_text("")
     return summary
 

@@ -34,3 +34,8 @@
 - **Fuentes:** conectores NL (NDW), IE (TII), CH, ES (NAP), FR (IRVE). Nuevo estado `CHARGING`. Tarifas OCPI (NL, IE).
 - **Investigación:** sondeo de 22 países (`docs/COUNTRIES.md`); contactos y plantillas para pedir histórico (`docs/EMAILS.md`).
 - Repo publicado en `github.com/POLiMAITE/EVChargers` (público); `.env`, `data/`, `probes/out/`, `site_out/` ignorados.
+
+## 2026-12-04 (noche)
+- Verificada la captura de Alemania en local: 135.104 registros, sin 429, 637 s. Anotado el backlog «proyecto futuro fuera de Europa» (Corea del Sur, NREL, Open Charge Map).
+- Web: nueva página metodologia.html (copiada por build_site) y enlace en el pie. Nuevo jobs/backup.py (snapshot_download incremental a ./backup, ignorado por git; sin probar con el dataset real). .gitignore: backup/ y data_test/.
+- Web: rediseño visual. Hoja compartida site/style.css (copiada por build_site) con tokens claro/oscuro, banda de cabecera con navegación, tipografías Sora + Figtree, tarjetas y pie coherentes; metodologia.html usa el mismo estilo. El JS y los nombres de variables CSS (--s1, --good, --busy...) no cambian.

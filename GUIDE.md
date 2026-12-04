@@ -76,9 +76,10 @@ REVE: API interna de su web `https://www.mapareve.es/api/public/v1` (rutas vista
 - ⏳ **Falta activar GitHub Pages** (Settings → Pages → Source: *GitHub Actions*) y lanzar `publish-site`.
 - ⏳ **Disparador externo** de la captura de 15 min (`docs/EXTERNAL_TRIGGER.md`): requiere token y cuenta en cron-job.org (lo hace el propietario).
 - ✅ Web v2: cifras globales, tema oscuro, color por potencia, patrón semanal, calidad de los datos. Contexto (precio mayorista y clima) en `jobs/context.py`.
-- ⏳ Acceso a REVE solicitado por formulario; sin respuesta.
+- ✅ REVE: acceso APROBADO (2026-12-04, clave en `.env` como `REVE_API_KEY`, cabecera `x-api-key`, válida hasta 2027-12-04; `/stats` responde 200). ⏳ Conector `es` con REVE NO hecho. Condiciones (correo de Red Eléctrica, texto incompleto): clave personal e intransferible, SIN uso comercial, mención obligatoria de la fuente. **No rotar varias claves para multiplicar el límite** (contra las condiciones). Límite real con clave, redistribución y almacenamiento histórico: DESCONOCIDOS; borrador de email en el chat (preguntar por histórico y cita). Antes de crear el conector: obtener el límite, cadencia prudente y atribución; el dataset se mantiene privado.
 - ⏳ Emails de petición de histórico preparados (`docs/EMAILS.md`), **no enviados**.
 - ⚠️ Claves de Cloudflare (`cfat_…`, `cfk_…`, access key de R2) y un token pegados en chat: **deben revocarse** (ya no se usan).
+- ✅ Alemania verificada en local (2026-12-04, `LOCAL_ONLY=1`): 135.104 registros, sin 429, ~10,6 min. Falta que `dynamic-slow` se ejecute en la nube (nunca ha corrido; `publish-site` falla en `check_stale` por `de_mobidata` hasta entonces): lanzarlo a mano en Actions y montar `docs/EXTERNAL_TRIGGER.md`.
 
 ## 7. Pendientes / backlog (prioridad aproximada)
 1. Activar Pages y verificar la web pública.
@@ -91,6 +92,8 @@ REVE: API interna de su web `https://www.mapareve.es/api/public/v1` (rutas vista
 7. Al tener permisos de administrador: instalar `gh` para automatizar secretos, workflows y `git push`.
 8. Dinamarca (Spirii, abierto), Austria y Alemania (requieren registro gratuito), confirmar licencias (NL, FI).
 9. Carpeta `samples/` con muestras pequeñas y notebook/consultas DuckDB de ejemplo.
+11. ✅ Hecho 2026-12-04: página `site/metodologia.html` (metodología, limitaciones, fuentes/licencias, cómo citar; enlazada en el pie) y `python -m jobs.backup` (copia incremental local del dataset de HF; **sin probar contra el dataset real**; ejecutar mensual y guardar fuera del PC/HF). Pendiente: automatizar la copia y publicar instantánea citable (Zenodo) cuando las licencias lo permitan.
+10. **Proyecto futuro (fuera de Europa):** sondear Corea del Sur (data.go.kr, estado casi en vivo, clave gratuita; la mejor candidata), EE. UU./Canadá (NREL/AFDC: cobertura, casi sin estado) y Open Charge Map (solo cobertura). Sin verificar aún: comprobar licencia, límites y si distinguen CHARGING. Australia/NZ/Japón/China/India: sin feed abierto útil.
 
 ## 8. Cómo añadir un conector (receta)
 1. Sondea la fuente en `probes/` (¿abierta? ¿estático/dinámico/tarifas? ¿distingue CHARGING? ¿licencia? ¿límites?).

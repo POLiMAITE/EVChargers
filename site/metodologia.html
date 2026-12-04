@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Metodología, fuentes y cómo citar — Cargadores de coches eléctricos en Europa</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Sora:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="band">
+  <div class="wrap nav">
+    <a class="brand" href="./"><span class="bolt" aria-hidden="true">⚡</span>Cargadores EV Europa</a>
+    <nav aria-label="Principal"><a href="./">Mapa y datos</a><a href="metodologia.html" aria-current="page">Metodología</a><a href="https://github.com/POLiMAITE/EVChargers">Código</a></nav>
+  </div>
+  <div class="wrap titleblock">
+<h1>Metodología, fuentes y cómo citar</h1>
+  <p class="sub">Estudio académico sin ánimo de lucro sobre disponibilidad y uso de los puntos de recarga de vehículos eléctricos en Europa.</p>
+  </div>
+</header>
+<main class="doc">
+
+  <h2><span class="num">01</span>Qué se mide</h2>
+  <div class="card">
+    <p>Cada pocos minutos u horas (según la fuente) se consulta el estado que cada operador publica para cada conector (EVSE). Se guarda el código original (<code>status_raw</code>) y una versión normalizada: disponible, cargando, ocupado, reservado, fuera de servicio o desconocido. Un código que no se sabe interpretar se registra como <code>UNKNOWN</code>; no se inventa ningún dato.</p>
+    <p>Los datos se almacenan solo cuando cambian (más una instantánea de referencia periódica). Cada ejecución queda registrada, de modo que se distingue «sin cambios» de «sin captura».</p>
+  </div>
+
+  <h2><span class="num">02</span>Limitaciones que conviene conocer</h2>
+  <div class="card">
+    <ul>
+      <li><b>No todas las fuentes distinguen «cargando»</b>. Suiza solo informa «ocupado», que incluye coches cargando y coches aparcados; no es comparable directamente con los Países Bajos o Irlanda.</li>
+      <li><b>Cobertura desigual.</b> Alemania cubre solo las ubicaciones con estado en vivo en MobiData BW (≈50 000). España y Francia aportan hoy el catálogo, no el estado.</li>
+      <li><b>Retrasos y huecos.</b> La captura nominal es cada 15 min (Alemania, cada 3 h), pero el planificador de GitHub puede retrasarla o saltarla. La web indica la antigüedad de cada fuente.</li>
+      <li><b>Lo publicado por el operador no es siempre lo real.</b> Un cargador marcado como disponible puede estar averiado o bloqueado.</li>
+      <li>Las estimaciones (por ejemplo, energía suministrada) se marcarán siempre como <b>estimación, no medida</b>.</li>
+    </ul>
+  </div>
+
+  <h2><span class="num">03</span>Fuentes y licencias</h2>
+  <div class="card tw">
+    <table>
+      <thead><tr><th>País</th><th>Fuente</th><th>Licencia / condiciones</th></tr></thead>
+      <tbody>
+        <tr><td>Países Bajos</td><td>NDW / DOT-NL</td><td>Licencia explícita en confirmación con NDW</td></tr>
+        <tr><td>Irlanda</td><td>TII / ZEVI</td><td>CC BY 4.0</td></tr>
+        <tr><td>Finlandia</td><td>Fintraffic / Digitraffic</td><td>A confirmar</td></tr>
+        <tr><td>Lituania</td><td>Via Lietuva</td><td>CC BY 4.0 (según su documentación)</td></tr>
+        <tr><td>Alemania</td><td><a href="https://mobidata-bw.de">MobiData BW / NVBW</a> (OCPDB)</td><td>Datos de operadores bajo CC0 o CC BY 4.0; algunos sin licencia declarada</td></tr>
+        <tr><td>Suiza</td><td>© Bundesamt für Energie BFE, <a href="https://www.ich-tanke-strom.ch">ich-tanke-strom.ch</a></td><td>Uso con indicación de la fuente</td></tr>
+        <tr><td>España</td><td>DGT — Punto de Acceso Nacional (NAP)</td><td><a href="https://creativecommons.org/licenses/by/4.0/deed.es">CC BY 4.0</a></td></tr>
+        <tr><td>España</td><td>Mapa REVE — Red Eléctrica de España (en preparación)</td><td>Acceso personal por clave, <b>sin uso comercial</b> y con mención obligatoria de la fuente. Pendiente de confirmar condiciones de histórico y redistribución</td></tr>
+        <tr><td>Francia</td><td>Base nationale des IRVE</td><td><a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence/">Licence Ouverte</a></td></tr>
+        <tr><td>Mapa base</td><td>© colaboradores de <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a></td><td>ODbL</td></tr>
+      </tbody>
+    </table>
+    <p class="sub">Esta web muestra solo datos agregados por ubicación o por país. Los datos en bruto se conservan en un repositorio privado: no se redistribuyen mientras las licencias de cada fuente no lo permitan expresamente.</p>
+  </div>
+
+  <h2><span class="num">04</span>Datos y reproducibilidad</h2>
+  <div class="card">
+    <p>El código y la documentación son públicos en <a href="https://github.com/POLiMAITE/EVChargers">github.com/POLiMAITE/EVChargers</a> (esquema en <code>DATA_DICTIONARY.md</code>). Los cambios relevantes de método se anotan en <code>docs/CHANGELOG.md</code>.</p>
+  </div>
+
+  <h2><span class="num">05</span>Cómo citar</h2>
+  <div class="card">
+    <p>Hasta que exista una publicación o un DOI, cite el proyecto así:</p>
+    <pre>POLiMAITE (2026). Cargadores de coches eléctricos en Europa: estado en directo [conjunto de datos y código].
+https://github.com/POLiMAITE/EVChargers. Consultado el [fecha].
+Datos de: NDW, TII/ZEVI, Fintraffic, Via Lietuva, MobiData BW, BFE, DGT, Red Eléctrica de España (Mapa REVE) y Base nationale des IRVE.</pre>
+    <p class="sub">Si usa cifras de un país concreto, cite además la fuente original de ese país (tabla anterior).</p>
+  </div>
+
+  <h2><span class="num">06</span>Contacto y correcciones</h2>
+  <div class="card">
+    <p>Errores, dudas sobre licencias o peticiones de retirada de datos: abra una incidencia en el <a href="https://github.com/POLiMAITE/EVChargers/issues">repositorio</a>.</p>
+  </div>
+</main>
+</body>
+</html>

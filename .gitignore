@@ -11,3 +11,6 @@ data_test/
 .pytest_cache/
 *.log
 *.duckdb
+
+backup/
+data_test/
