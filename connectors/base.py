@@ -31,7 +31,10 @@ class Connector:
         """Diccionario codigo original -> estado normalizado (trazabilidad cientifica)."""
         if not self.mapping_file:
             return {}
-        return yaml.safe_load(Path(self.mapping_file).read_text(encoding="utf-8"))["status"]
+        if getattr(self, "_status_map_cache", None) is None:  # antes se releia el YAML por cada EVSE (16 s / 20k)
+            self._status_map_cache = {str(k): v for k, v in
+                                      yaml.safe_load(Path(self.mapping_file).read_text(encoding="utf-8"))["status"].items()}
+        return self._status_map_cache
 
     def normalize_status(self, raw) -> int:
         norm = self.status_map().get(str(raw), "UNKNOWN")

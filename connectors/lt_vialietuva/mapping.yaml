@@ -1,0 +1,12 @@
+# OCPI 2.2 EVSE status. Valores vistos en muestra real NDW 2026-12-04. A diferencia de Suiza (OICP), OCPI distingue CHARGING.
+status:
+  AVAILABLE: AVAILABLE
+  CHARGING: CHARGING
+  BLOCKED: OCCUPIED        # bloqueado (p.ej. vehiculo aparcado sin cargar)
+  RESERVED: RESERVED
+  INOPERATIVE: OUT_OF_ORDER
+  OUTOFORDER: OUT_OF_ORDER
+  PLANNED: UNKNOWN         # aun no instalado
+  REMOVED: UNKNOWN         # retirado; no cuenta como cargador operativo
+  UNKNOWN: UNKNOWN
+  Unknown: UNKNOWN         # Lituania mezcla 'Unknown' y 'UNKNOWN'

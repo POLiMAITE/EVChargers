@@ -1,6 +1,6 @@
 # Guía del proyecto (documento vivo)
 
-> Última actualización: 2026-12-04. Si cambias algo, actualiza este documento y `docs/CHANGELOG.md`.
+> Última actualización: 2026-12-04 (tras la auditoría integral: ver `docs/AUDIT_2026-12-04.md`). Si cambias algo, actualiza este documento y `docs/CHANGELOG.md`.
 
 ## 1. Objetivo
 Recolectar, normalizar y guardar **datos históricos de puntos de recarga de vehículos eléctricos** (España y Europa) para:
@@ -44,7 +44,9 @@ Fuentes abiertas (NL, IE, CH, ES, FR)        GitHub Actions (cron)             H
 | Suiza (BFE ich-tanke-strom.ch, OICP) | sí | dinámico + estático | **no** (solo Occupied) |
 | España (NAP DGT, DATEX II) | sí | solo estático (sin estado ni precios) | — |
 | Francia (IRVE data.gouv.fr) | sí | solo estático | — |
-| Finlandia, Lituania | **pendiente** (verificadas, abiertas, con CHARGING) | | sí |
+| Finlandia (Fintraffic Digitraffic) | sí | dinámico + estático + tarifas (precios sin IVA: ver `tax_included`) | sí |
+| Lituania (Via Lietuva, DATEX II) | sí | dinámico + estático; **limitación**: estados por «ranura», no casan con los conectores de la tabla en ~45 % de las estaciones | sí |
+| Alemania vía MobiData BW (OCPI 2.2) | **candidata** (verificada: 111 879 ubicaciones, estado con CHARGING, sin registro) | límite de uso estricto (429 con `limit>=500`; paginar con pausas); precios sin comprobar | sí |
 | REVE (España) | **pendiente de acceso** (solicitado por el propietario) | probable estado+precio OCPI | por ver |
 Sin registro/clave: Austria (E-Control), Alemania dinámico (Mobilithek), Noruega/Suecia (NOBIL), Polonia, Eslovenia, etc.
 **No existe histórico público de estado en ningún país**: hay que acumularlo desde ahora o pedirlo (ver `docs/EMAILS.md`).
@@ -66,7 +68,8 @@ REVE: API interna de su web `https://www.mapareve.es/api/public/v1` (rutas vista
 | Estado `CHARGING` añadido a los cinco pedidos | las fuentes OCPI lo distinguen y es clave para contar coches cargando |
 
 ## 6. Estado actual (actualizar)
-- ✅ Conectores NL, IE, CH, ES, FR; 10 tests pasan (`python -m pytest -q tests`).
+- ✅ Conectores NL, IE, CH, FI, LT, ES, FR; 18 tests pasan (`LOCAL_ONLY=1 python -m pytest -q tests`).
+- ✅ Auditoría integral hecha y corregida (`docs/AUDIT_2026-12-04.md`): tombstones, feed parcial, limpieza, workflows endurecidos.
 - ✅ Nube funcionando: `dynamic-15min` y `daily-static-and-compact` en verde escribiendo en Hugging Face.
 - ✅ Web generada y probada en local con datos reales (`jobs/build_site.py`, `site/index.html`, workflow `site.yml`).
 - ⏳ **Falta activar GitHub Pages** (Settings → Pages → Source: *GitHub Actions*) y lanzar `publish-site`.
@@ -76,8 +79,8 @@ REVE: API interna de su web `https://www.mapareve.es/api/public/v1` (rutas vista
 
 ## 7. Pendientes / backlog (prioridad aproximada)
 1. Activar Pages y verificar la web pública.
-2. Conectores Finlandia (Digitraffic AFIR, OCPI-like, paginado) y Lituania (DATEX II XML).
-3. Alerta si el logger lleva >1 h sin capturas.
+2. Pendientes de la auditoría (O(n²) de descargas por ciclo, keepalive del cron, tests con fixtures): ver `docs/AUDIT_2026-12-04.md`.
+3. Conector Alemania (MobiData BW) con paginación y pausas.
 4. REVE cuando haya acceso (respetar 5 req/h; ver §4).
 5. Contexto: ESIOS (precio PVPC/spot, necesita token), ENTSO-E, Open-Meteo (clima), festivos.
 6. Estimación de kW/consumo y combustible ahorrado: **estimación, no medida** (CHARGING × potencia × factor de utilización
@@ -96,6 +99,8 @@ REVE: API interna de su web `https://www.mapareve.es/api/public/v1` (rutas vista
 
 ## 9. Operación y diagnóstico
 - Local: `.env` con `HF_REPO` y `HF_TOKEN` (no se versiona). `python -m jobs.check` valida el almacén.
+- **Pruebas locales: exporta `LOCAL_ONLY=1`** (y opcionalmente `DATA_DIR`). Sin ello, si `.env` tiene credenciales de HF, `jobs.run` **escribe en el dataset real**.
+- Alerta: `site.yml` ejecuta `jobs.check_stale` y falla (email de GitHub) si una fuente en vivo lleva >3 h sin captura correcta; `jobs.run` sale con código 1 si alguna fuente falla.
 - Nube: secretos de GitHub `HF_REPO` (ej. `usuario/dataset`) y `HF_TOKEN`: **dos secretos separados**, solo el valor.
 - Si un workflow sale rojo con «Almacenamiento remoto no configurado», faltan o están vacíos los secretos.
 - Ver datos: `duckdb.sql("select * from read_parquet('data/dynamic/**/*.parquet', hive_partitioning=true)")` tras descargar

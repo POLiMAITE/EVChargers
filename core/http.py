@@ -13,6 +13,13 @@ class RateLimitExceeded(Exception):
     pass
 
 
+class HttpStatusError(Exception):
+    """Respuesta HTTP no valida (4xx). Lleva el codigo para registrarlo en ingestion_runs."""
+    def __init__(self, status: int, url: str):
+        super().__init__(f"HTTP {status} en {url}")
+        self.status = status
+
+
 class HttpResult:
     def __init__(self, content: bytes, status: int, latency_ms: int):
         self.content, self.status, self.latency_ms = content, status, latency_ms
@@ -26,6 +33,8 @@ def _get(url, headers, params, timeout):
         r = c.get(url, headers={"User-Agent": UA, **(headers or {})}, params=params)
     if r.status_code >= 500 or r.status_code == 429:
         r.raise_for_status()  # reintentable
+    if r.status_code >= 400:
+        raise HttpStatusError(r.status_code, url)  # no reintentable; evita parsear paginas de error
     return HttpResult(r.content, r.status_code, int((time.perf_counter() - t0) * 1000))
 
 

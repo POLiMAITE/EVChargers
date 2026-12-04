@@ -8,7 +8,7 @@ para un estudio académico. Repo: `github.com/POLiMAITE/EVChargers`. Datos: data
 1. **`GUIDE.md`**: qué se ha hecho, cómo funciona, decisiones y por qué, estado actual y pendientes.
 2. `DATA_DICTIONARY.md`: esquema exacto de los datos.
 3. `docs/COUNTRIES.md`: qué países/fuentes funcionan y cuáles no (verificado con peticiones reales).
-4. `docs/CHANGELOG.md`: historial cronológico.
+4. `docs/CHANGELOG.md`: historial cronológico. `docs/AUDIT_*.md`: auditorías y pendientes.
 
 ## Reglas de trabajo (obligatorias)
 - **Mantén la documentación al día.** Al terminar cualquier cambio: añade una entrada en `docs/CHANGELOG.md` y actualiza
@@ -24,7 +24,9 @@ para un estudio académico. Repo: `github.com/POLiMAITE/EVChargers`. Datos: data
 - Entorno del propietario: Windows 11, sin permisos de administrador hasta nuevo aviso (no se puede instalar `gh`).
 
 ## Comandos rápidos
+**Importante:** para pruebas locales define `LOCAL_ONLY=1`; con las credenciales de `.env`, `jobs.run` escribe en el dataset REAL.
 ```
+set LOCAL_ONLY=1
 .venv\Scripts\python -m pytest -q tests
 .venv\Scripts\python -m jobs.check                # comprueba el almacén (Hugging Face)
 .venv\Scripts\python -m jobs.run dynamic          # captura de estado

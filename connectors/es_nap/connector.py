@@ -1,11 +1,11 @@
 """NAP Espana (DGT/MITERD), DATEX II v3. Solo estatico (sin estado ni precios en este feed, verificado 2026-12-04)."""
 import io
 import re
-from datetime import date
 import xml.etree.ElementTree as ET
 
 from connectors.base import Connector, Fetched
 from core import http
+from core.util import utc_today
 
 URL = "https://nap.dgt.es/datex2/v3/miterd/EnergyInfrastructureTablePublication/electrolineras.xml"
 NS = {"egi": "http://datex2.eu/schema/3/energyInfrastructure", "fac": "http://datex2.eu/schema/3/facilities",
@@ -18,6 +18,13 @@ def _val(el):
     return v.text.strip() if v is not None and v.text else None
 
 
+def _f(x):
+    try:
+        return float(x)
+    except (TypeError, ValueError):
+        return None
+
+
 def _local(tag): return tag.rsplit("}", 1)[-1]
 
 
@@ -28,7 +35,7 @@ class EsNap(Connector):
 
     def fetch_static(self) -> Fetched:
         r = http.get(URL, timeout=300)
-        rows, today = [], date.today()
+        rows, today = [], utc_today()
         for _, site in ET.iterparse(io.BytesIO(r.content), events=("end",)):
             if _local(site.tag) != "energyInfrastructureSite":
                 continue
@@ -57,7 +64,7 @@ class EsNap(Connector):
                     rows.append(dict(
                         source=self.name, country="ES", station_id=site.get("id"),
                         evse_id=_val(rp.find("fac:name", NS)) or rp.get("id"),
-                        lat=float(lat) if lat else None, lon=float(lon) if lon else None, operator=op,
+                        lat=_f(lat), lon=_f(lon), operator=op,
                         address=lines.get("Dirección"), postcode=site.findtext(".//locx:postcode", namespaces=NS),
                         municipality=lines.get("Municipio"), region=lines.get("Comunidad Autónoma"),
                         max_power_kw=max(kws) if kws else None, current_type=cur,

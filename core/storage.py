@@ -105,13 +105,22 @@ class HFStorage(Storage):
         return self._download(key)
 
     def _download(self, key):
+        import time
         import httpx
-        r = httpx.get(f"https://huggingface.co/datasets/{self.repo}/resolve/main/{key}",
-                      headers={"Authorization": f"Bearer {self.token}"}, follow_redirects=True, timeout=120)
-        if r.status_code == 404:
-            return None
-        r.raise_for_status()
-        return r.content
+        url = f"https://huggingface.co/datasets/{self.repo}/resolve/main/{key}"
+        for attempt in range(4):
+            try:
+                r = httpx.get(url, headers={"Authorization": f"Bearer {self.token}"}, follow_redirects=True, timeout=120)
+                if r.status_code == 404:
+                    return None
+                if r.status_code in (429, 500, 502, 503, 504):
+                    raise httpx.HTTPStatusError("transitorio", request=r.request, response=r)
+                r.raise_for_status()
+                return r.content
+            except (httpx.TransportError, httpx.HTTPStatusError):
+                if attempt == 3:
+                    raise
+                time.sleep(2 ** (attempt + 1))
 
     def exists(self, key):
         return key in self.list(key) if key not in self.pending else self.pending[key] is not None
@@ -136,7 +145,7 @@ class HFStorage(Storage):
             return
         import io
         from huggingface_hub import CommitOperationAdd, CommitOperationDelete
-        ops = [CommitOperationAdd(k, io.BytesIO(v)) if v is not None else CommitOperationDelete(k)
+        ops = [CommitOperationAdd(k, v) if v is not None else CommitOperationDelete(k)
                for k, v in self.pending.items()]
         for i in range(0, len(ops), self.MAX_OPS):
             self.api.create_commit(self.repo, ops[i:i + self.MAX_OPS], repo_type="dataset",
@@ -145,6 +154,8 @@ class HFStorage(Storage):
 
 
 def get_storage() -> Storage:
+    if os.getenv("LOCAL_ONLY") == "1":  # pruebas: ignora HF/S3 aunque .env los defina
+        return LocalStorage(os.getenv("DATA_DIR", "./data"))
     if os.getenv("HF_TOKEN") and os.getenv("HF_REPO"):
         return HFStorage(os.environ["HF_REPO"], os.environ["HF_TOKEN"])
     if os.getenv("S3_BUCKET"):

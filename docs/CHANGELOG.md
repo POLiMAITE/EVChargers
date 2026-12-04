@@ -1,5 +1,13 @@
 # Changelog (más reciente arriba)
 
+## 2026-12-04 (auditoría)
+- **Auditoría integral** (`docs/AUDIT_2026-12-04.md`): 25 hallazgos corregidos, el resto priorizado.
+- Núcleo: tombstones de EVSE desaparecidos, diff por `(status, status_raw)`, feed parcial rechazado, `LOCAL_ONLY`, reintentos en descargas de HF, `HttpStatusError`, `ts` tras la descarga, `utc_today()`, hash independiente del orden, `core/clean.py` (dedup, potencias, coordenadas), potencia OCPI con respaldo V×A, compactación de `ingestion_runs` sin pérdida.
+- Conectores nuevos: **Finlandia** (`fi_digitraffic`) y **Lituania** (`lt_vialietuva`).
+- Web: regla de color explícita, errores visibles con reintento, recarga cada 10 min, SRI, atribución con enlaces, generación en paralelo y por día.
+- CI: permisos mínimos, acciones fijadas a SHA, Dependabot, `check_stale`, `daily` con pasos independientes; dependencias fijadas; `.gitignore` ampliado; sonda REVE bloqueada sin autorización.
+- Incidente: una prueba con `DATA_DIR` escribió capturas de FI/LT en el dataset real (datos legítimos; sin pérdida). Causa: `.env` tenía prioridad. Corregido con `LOCAL_ONLY`.
+
 ## 2026-12-04
 - **Web:** `jobs/build_site.py` + `site/index.html` (mapa MapLibre con estaciones agrupadas y filtros, KPIs por fuente con hora
   de última captura, gráficas 24 h, tabla) y workflow `site.yml` (publica en GitHub Pages cada 30 min). Probado en local con datos reales.

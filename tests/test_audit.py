@@ -1,0 +1,76 @@
+"""Regresiones de la auditoria 2026-12-04."""
+from datetime import datetime, timezone
+
+import pytest
+
+from core import cdc, schemas as S
+from core.clean import clean_static
+from core.storage import LocalStorage
+from connectors.ocpi_common import connector_kw
+
+T = lambda h, m=0: datetime(2026, 12, 4, h, m, tzinfo=timezone.utc)
+
+
+def test_evse_that_disappears_gets_tombstone_and_leaves_state(tmp_path):
+    st = LocalStorage(str(tmp_path))
+    cdc.write_cycle(st, "x", "NL", {"a": (5, "CHARGING"), "b": (5, "CHARGING"), "c": (1, "AVAILABLE")}, "r1", T(0))
+    cdc.write_cycle(st, "x", "NL", {"a": (5, "CHARGING"), "c": (1, "AVAILABLE")}, "r2", T(0, 15))  # b desaparece
+    prefix = cdc.part_prefix("x", "NL", T(0))
+    assert "b" not in cdc.load_state(st, prefix)
+    cdc.write_cycle(st, "x", "NL", {"a": (5, "CHARGING"), "b": (1, "AVAILABLE"), "c": (1, "AVAILABLE")}, "r3", T(0, 30))
+    assert cdc.load_state(st, prefix)["b"] == (1, "AVAILABLE")  # reaparece como nuevo
+
+
+def test_raw_change_with_same_status_is_recorded(tmp_path):
+    st = LocalStorage(str(tmp_path))
+    cdc.write_cycle(st, "x", "NL", {"a": (0, "UNKNOWN")}, "r1", T(0))
+    assert cdc.write_cycle(st, "x", "NL", {"a": (0, "REMOVED")}, "r2", T(0, 15)) == 1
+    assert cdc.load_state(st, cdc.part_prefix("x", "NL", T(0)))["a"] == (0, "REMOVED")
+
+
+def test_partial_feed_is_rejected(tmp_path):
+    st = LocalStorage(str(tmp_path))
+    full = {str(i): (1, "AVAILABLE") for i in range(100)}
+    cdc.write_cycle(st, "x", "NL", full, "r1", T(0))
+    with pytest.raises(cdc.PartialFeedError):
+        cdc.write_cycle(st, "x", "NL", {str(i): (1, "AVAILABLE") for i in range(10)}, "r2", T(0, 15))
+
+
+def test_compaction_rerun_keeps_runs(tmp_path):
+    from jobs.compact import compact_day
+    from core.runlog import log_run
+    st = LocalStorage(str(tmp_path))
+    mk = lambda i, s: dict(run_id=f"r{i}", ts_utc=T(1, i), source=s, layer="dynamic", ok=True)
+    for i in range(3): log_run(st, mk(i, "x"))
+    compact_day(st, T(0), sources=["x"])
+    for i in range(3, 5): log_run(st, mk(i, "x"))          # ficheros tardios
+    compact_day(st, T(0), sources=["x"])
+    import pyarrow.parquet as pq, io
+    t = pq.read_table(io.BytesIO(st.get("meta/ingestion_runs/date=2026-12-04/runs.parquet")))
+    assert t.num_rows == 5
+
+
+def test_hash_independent_of_row_order():
+    from jobs.run import _hash_rows
+    rows = [dict(evse_id="a", lat=1.0), dict(evse_id="b", lat=2.0)]
+    assert _hash_rows(rows, "static") == _hash_rows(list(reversed(rows)), "static")
+
+
+def test_clean_static_dedup_and_power_sanity():
+    rows = [dict(evse_id="a", max_power_kw=22.0, lat=40, lon=3), dict(evse_id="a", max_power_kw=50.0, lat=40, lon=3),
+            dict(evse_id="b", max_power_kw=160000.0, lat=40, lon=3), dict(evse_id="c", max_power_kw=7.0, lat=999, lon=3)]
+    out, dups, bad = clean_static(rows)
+    assert [r["evse_id"] for r in out] == ["a", "b", "c"] and dups == 1 and bad == 2
+    assert out[1]["max_power_kw"] is None and out[2]["lat"] is None
+
+
+def test_connector_kw_fallback():
+    assert connector_kw({"max_electric_power": 11040}) == 11.04
+    assert round(connector_kw({"max_voltage": 230, "max_amperage": 16, "power_type": "AC_3_PHASE"}), 2) == 11.04
+    assert connector_kw({}) is None
+
+
+def test_status_map_is_cached():
+    from connectors.nl_ndw.connector import NlNdw
+    c = NlNdw()
+    assert c.status_map() is c.status_map()

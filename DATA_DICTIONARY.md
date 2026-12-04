@@ -13,7 +13,8 @@ Los ficheros viven bajo la raíz del bucket (o `DATA_DIR`).
 | 4 | RESERVED | Reservado |
 | 5 | CHARGING | Cargando (solo fuentes OCPI/DATEX: NL, IE, FI, LT) |
 
-`status_raw` conserva SIEMPRE el código original. El mapeo por fuente está en `connectors/<fuente>/mapping.yaml`.
+`status_raw` conserva SIEMPRE el código original; **un cambio de `status_raw` con el mismo `status` también genera evento**.
+Tombstone: cuando un EVSE desaparece del feed se escribe un evento con `status=0` y `status_raw="__MISSING__"` (el estado reconstruido lo elimina). El mapeo por fuente está en `connectors/<fuente>/mapping.yaml`.
 **Suiza (OICP) no distingue "cargando" de "ocupado"**: ambos llegan como `Occupied`. Un código nuevo no mapeado pasa a UNKNOWN (nunca se inventa).
 
 ## `dynamic/source=S/country=C/year=Y/month=M/day=D/`
@@ -27,14 +28,19 @@ Los ficheros viven bajo la raíz del bucket (o `DATA_DIR`).
 Se escribe solo cuando el contenido cambia (hash en `state/`). `first_seen`/`last_seen` se derivan comparando capturas.
 Columnas: `source, country, station_id, evse_id, lat, lon, operator, address, postcode, municipality, region,
 max_power_kw, current_type (AC|DC), connector_types, access_24h, tariff_ids, capture_date`.
+**Limpieza aplicada antes de guardar** (se cuenta en `ingestion_runs.n_dups/n_invalid`): `evse_id` duplicado → se conserva la primera fila; `max_power_kw` fuera de (0, 1500] → NULL (probable error de unidades; no se adivina); lat/lon fuera de rango → NULL.
+`max_power_kw` en OCPI: `max_electric_power`/1000; si falta, voltaje × amperaje (×3 en AC trifásico). `current_type`: Francia lo deriva del tipo de conector (CCS/CHAdeMO → DC); Lituania lo deja NULL.
+Lituania: el «EVSE» es una *ranura de estado* (`<estación>#<id>`); posición, operador y potencia son de la estación.
 
-## `tariffs/source=S/capture_date=D/tariffs.parquet` (OCPI: NL, IE)
-`source, tariff_id, party_id, currency, price_energy_kwh, price_time_h, price_flat, has_time_windows, elements_json`.
+## `tariffs/source=S/capture_date=D/tariffs.parquet` (OCPI: NL, IE; Finlandia vía Digitraffic)
+`source, tariff_id, party_id, currency, price_energy_kwh, price_time_h, price_flat, has_time_windows, tax_included, elements_json`.
+`tax_included` (texto de la fuente, p. ej. `NO` en Finlandia): **los precios de Finlandia no incluyen IVA**; no comparar sin normalizar.
 Los campos de precio son el primer componente de cada tipo; **las tarifas con franjas horarias o condiciones completas están en `elements_json`** (OCPI `elements`). Se enlazan con `static.tariff_ids`.
 Los precios son los publicados por el operador; no incluyen necesariamente impuestos ni tarifas de roaming.
 
 ## `meta/ingestion_runs/date=D/*.parquet`
-`run_id, ts_utc, source, layer, ok, latency_ms, http_status, records, pct_null, pct_unknown, events_written, bytes_downloaded, error`.
+`run_id, ts_utc, source, layer, ok, latency_ms, http_status, records, pct_null, pct_unknown, events_written, bytes_downloaded, n_dups, n_invalid, error`.
+`ts_utc` = instante tras la descarga. `pct_unknown` excluye los puntos retirados/planificados. Los ficheros anteriores al 2026-12-04 no tienen `n_dups/n_invalid` (usar `union_by_name`).
 
 ## Limitaciones conocidas
 - Cadencia nominal 15 min; GitHub Actions puede retrasarla.

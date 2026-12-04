@@ -19,12 +19,15 @@ docs/                  COUNTRIES.md (radar), EMAILS.md (peticiones de histórico
 | `nl_ndw` Países Bajos | dinámico + estático + tarifas | sí |
 | `ie_tii` Irlanda | dinámico + estático + tarifas | sí |
 | `ch_ichtanke` Suiza | dinámico + estático | no (OICP: solo Occupied) |
+| `fi_digitraffic` Finlandia | dinámico + estático + tarifas | sí |
+| `lt_vialietuva` Lituania | dinámico + estático | sí |
 | `es_nap` España (DGT) | estático | — |
 | `fr_irve` Francia | estático | — |
 
 ## Puesta en marcha local
 ```
 python -m venv .venv && .venv\Scripts\pip install -r requirements.txt
+set LOCAL_ONLY=1
 set DATA_DIR=./data
 .venv\Scripts\python -m jobs.run dynamic
 .venv\Scripts\python -m pytest -q tests

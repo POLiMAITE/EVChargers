@@ -4,3 +4,10 @@ data/
 probes/out/
 __pycache__/
 site_out/
+data_test/
+*.parquet
+.env.*
+!.env.example
+.pytest_cache/
+*.log
+*.duckdb

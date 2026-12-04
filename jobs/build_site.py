@@ -11,6 +11,7 @@ import argparse
 import io
 import json
 import shutil
+from concurrent.futures import ThreadPoolExecutor
 from bisect import bisect_right
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
@@ -23,10 +24,12 @@ from dotenv import load_dotenv
 from core import schemas as S
 from core.storage import get_storage
 
-NON_OPERATIONAL_RAW = {"REMOVED", "PLANNED", "EvseNotFound"}  # no cuentan como cargador operativo
+NON_OPERATIONAL_RAW = {"REMOVED", "PLANNED", "EvseNotFound", "__MISSING__"}  # no cuentan como cargador operativo
 SOURCES = {  # nombre mostrado, pais, tiene_estado_en_vivo, distingue_CHARGING
     "nl_ndw": ("Países Bajos", "NL", True, True),
     "ie_tii": ("Irlanda", "IE", True, True),
+    "fi_digitraffic": ("Finlandia", "FI", True, True),
+    "lt_vialietuva": ("Lituania", "LT", True, True),
     "ch_ichtanke": ("Suiza", "CH", True, False),
     "es_nap": ("España", "ES", False, False),
     "fr_irve": ("Francia", "FR", False, False),
@@ -39,26 +42,25 @@ def _read(storage, key):
     return pq.read_table(io.BytesIO(b)) if b else None
 
 
+def _read_many(storage, keys):
+    """Descarga en paralelo (HF: una peticion por fichero)."""
+    with ThreadPoolExecutor(max_workers=8) as ex:
+        return [t for t in ex.map(lambda k: _read(storage, k), keys) if t is not None]
+
+
 def _day_tables(storage, source, day):
     tag = f"year={day:%Y}/month={day:%m}/day={day:%d}/"
-    tabs = []
-    for k in storage.list(f"dynamic/source={source}/"):
-        name = k.rsplit("/", 1)[-1]
-        if tag in k and (name == "keyframe.parquet" or name.startswith("events")):
-            t = _read(storage, k)
-            if t is not None:
-                tabs.append(t.select(["evse_id", "ts_utc", "status", "status_raw"]))
-    return tabs
+    keys = [k for k in storage.list(f"dynamic/source={source}/")
+            if tag in k and (k.rsplit("/", 1)[-1] == "keyframe.parquet" or k.rsplit("/", 1)[-1].startswith("events"))]
+    return [t.select(["evse_id", "ts_utc", "status", "status_raw"]) for t in _read_many(storage, keys)]
 
 
-def _run_times(storage, source, days):
-    """Instantes de ejecuciones dinamicas correctas (muestras honestas para la serie) y ultimo detalle."""
+def _load_runs(storage, days):
+    """Todas las ejecuciones de los dias indicados, leidas UNA vez (antes se releian por cada fuente)."""
+    keys = [k for d in days for k in storage.list(f"meta/ingestion_runs/date={d:%Y-%m-%d}/")]
     rows = []
-    for d in days:
-        for k in storage.list(f"meta/ingestion_runs/date={d:%Y-%m-%d}/"):
-            t = _read(storage, k)
-            if t is not None:
-                rows += [r for r in t.to_pylist() if r["source"] == source and r["layer"] == "dynamic"]
+    for t in _read_many(storage, keys):
+        rows += t.to_pylist()
     return sorted(rows, key=lambda r: r["ts_utc"])
 
 
@@ -115,17 +117,24 @@ def build(storage, out: Path, now: datetime | None = None):
     days = [(now - timedelta(days=1)).date(), now.date()]
     days = [datetime(d.year, d.month, d.day, tzinfo=timezone.utc) for d in days]
     since = now - timedelta(hours=24)
-    summary, series, points, src_list = {"sources": []}, {}, [], []
+    summary, series, points = {"sources": []}, {}, []
+    all_runs = _load_runs(storage, days)
 
     for idx, (src, (label, cc, live, has_charging)) in enumerate(SOURCES.items()):
         entry = dict(id=src, name=label, country=cc, live=live, has_charging=has_charging)
         state = {}
         if live:
-            tabs = [t for d in days for t in _day_tables(storage, src, d)]
-            runs = _run_times(storage, src, days)
+            runs = [r for r in all_runs if r["source"] == src and r["layer"] == "dynamic"]
             ok_runs = [r for r in runs if r["ok"]]
-            samples = [r["ts_utc"] for r in ok_runs if r["ts_utc"] >= since]
-            state, ser = replay(tabs, samples)
+            state, ser = {}, []
+            for d in days:  # cada dia parte de su keyframe: el estado se reinicia (los EVSE ausentes no sobreviven)
+                tabs = _day_tables(storage, src, d)
+                if not tabs:
+                    continue
+                nxt = d + timedelta(days=1)
+                samples = [r["ts_utc"] for r in ok_runs if d <= r["ts_utc"] < nxt and r["ts_utc"] >= since]
+                st_d, ser_d = replay(tabs, samples)
+                state, ser = st_d, ser + ser_d
             counts = defaultdict(int)
             for v in state.values():
                 counts[v[0]] += 1
@@ -141,7 +150,9 @@ def build(storage, out: Path, now: datetime | None = None):
                 last_capture_utc=last["ts_utc"].isoformat() if last else None,
                 last_latency_ms=last["latency_ms"] if last else None,
                 runs_24h=len(last24), runs_ok_24h=sum(1 for r in last24 if r["ok"]),
-                last_error=next((r["error"] for r in reversed(runs) if not r["ok"]), None))
+                last_error=(next((r["error"] for r in reversed(runs) if not r["ok"]), None)
+                            if not last or runs[-1]["ts_utc"] > last["ts_utc"] else None),  # solo si sigue sin recuperarse
+                stale_minutes=round((now - last["ts_utc"]).total_seconds() / 60) if last else None)
             series[src] = [dict(t=s.isoformat(),
                                 available=_pct(c, ST["AVAILABLE"]), charging=_pct(c, ST["CHARGING"]),
                                 occupied=_pct(c, ST["OCCUPIED"]) + _pct(c, ST["RESERVED"]),
