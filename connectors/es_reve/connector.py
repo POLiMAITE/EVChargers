@@ -10,6 +10,7 @@ Dinamico: solo /evses/operational_status (booleano operativo/no); el estado comp
 import json
 import os
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 import httpx
@@ -36,6 +37,17 @@ def _keys() -> list[str]:
     if not ks:
         raise RuntimeError("falta REVE_API_KEY (clave personal de la API de Mapa REVE)")
     return ks
+
+
+def _ts(x):
+    """'2026-11-30T10:35:38.852Z' -> datetime UTC a segundos; None si no se puede interpretar."""
+    try:
+        return datetime.fromisoformat(str(x).replace("Z", "+00:00")).astimezone(timezone.utc).replace(microsecond=0)
+    except (TypeError, ValueError):
+        return None
+
+
+MIN_COMPLETE = 0.99  # un barrido con menos del 99 % de total-count se rechaza (paginas perdidas o feed a medias)
 
 
 def _num(x):
@@ -65,6 +77,7 @@ class EsReve(Connector):
     def _pages(self, path, extra=None):
         """Itera los elementos de todas las paginas. Devuelve (lista, bytes, latencia_total_ms, ultimo_status)."""
         items, nbytes, lat, status = [], 0, 0, 200
+        self.total_count = None
         keys, ki = _keys(), 0
         c = httpx.Client(headers={"User-Agent": UA, "x-api-key": keys[0]}, timeout=120, follow_redirects=True)
         try:
@@ -88,6 +101,8 @@ class EsReve(Connector):
                 lat += ms
                 status = r.status_code
                 total_pages = int(r.headers.get("total-pages") or page)
+                if self.total_count is None and r.headers.get("total-count"):
+                    self.total_count = int(r.headers["total-count"])
                 if page >= total_pages or not batch:
                     break
                 page += 1
@@ -98,6 +113,10 @@ class EsReve(Connector):
             c.close()
         return items, nbytes, lat, status
 
+    def _check_complete(self, n_unique):
+        if self.total_count and n_unique < MIN_COMPLETE * self.total_count:
+            raise ValueError(f"barrido incompleto: {n_unique} EVSE frente a total-count={self.total_count}")
+
     def fetch_dynamic(self) -> Fetched:
         items, nbytes, lat, status = self._pages("/evses/operational_status")
         out = {}
@@ -105,7 +124,8 @@ class EsReve(Connector):
             eid, op = e.get("evse_id"), e.get("operational_status")
             if eid and isinstance(op, bool):
                 raw = "true" if op else "false"
-                out[eid] = (self.normalize_status(raw), raw)
+                out[eid] = (self.normalize_status(raw), raw, _ts(e.get("last_operational_status_updated")))
+        self._check_complete(len(out))
         return Fetched(out, status, lat, nbytes)
 
     def fetch_static(self) -> Fetched:

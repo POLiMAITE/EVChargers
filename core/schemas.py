@@ -8,7 +8,8 @@ STATUS = {"UNKNOWN": 0, "AVAILABLE": 1, "OCCUPIED": 2, "OUT_OF_ORDER": 3, "RESER
 STATUS_NAME = {v: k for k, v in STATUS.items()}
 
 EVENTS = pa.schema([("evse_id", pa.string()), ("ts_utc", pa.timestamp("s", tz="UTC")),
-                    ("status", pa.int8()), ("status_raw", pa.string()), ("run_id", pa.string())])
+                    ("status", pa.int8()), ("status_raw", pa.string()), ("run_id", pa.string()),
+                    ("src_ts_utc", pa.timestamp("s", tz="UTC"))])  # opcional: instante del ultimo cambio que declara la FUENTE (solo es_reve)
 STATIC = pa.schema([
     ("source", pa.string()), ("country", pa.string()), ("station_id", pa.string()), ("evse_id", pa.string()),
     ("lat", pa.float64()), ("lon", pa.float64()), ("operator", pa.string()), ("address", pa.string()),

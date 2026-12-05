@@ -42,3 +42,7 @@
 - Fix: la captura estatica de Suiza fallaba (ArrowTypeError: numero donde el esquema espera texto) y tumbaba daily-static-and-compact del 2026-12-05. core/schemas.to_parquet_bytes convierte a texto las columnas string. Test nuevo.
 - Nuevo conector es_reve (Mapa REVE, API externa v1): dinámico (operational_status, booleano) y estático (/locations). Estado nuevo OPERATIONAL=6. Workflow reve.yml (6 h + catálogo diario, concurrency datalogger-slow). Web: tarjeta «% operativos», excluida de «libres/monitorizados»; catálogo REVE sustituye al NAP en el mapa. Tests: tests/test_reve.py.
 - es_reve: failover entre claves REVE_API_KEY, _2, _3 solo ante 401/403 (repite la misma página con la siguiente); un 429 aborta sin cambiar de clave. Tests.
+- **Fiabilidad:** `dynamic.yml` pasa a `2,32 * * * *` con 2 capturas por ejecución (medido: el cron `*/15` ejecutaba ~25 %); `ci.yml` ejecuta los tests en cada push; `dynamic-slow.yml` captura el catálogo de Alemania si falta (`jobs.run static --if-missing`).
+- **REVE:** `src_ts_utc` (instante declarado por la fuente) en `events`; validación contra `total-count` (rechaza barridos <99 %); patrón semanal de España = % fuera de servicio; popup propio.
+- **Web:** refresco sin recargar la página (`softRefresh`), atribución explícita de Red Eléctrica de España, favicon y meta descripción.
+- **Tests:** `tests/conftest.py` aísla credenciales y bloquea conexiones de red reales (un test llegó a llamar a la API de REVE). 36 tests.

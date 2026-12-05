@@ -21,7 +21,7 @@ Tombstone: cuando un EVSE desaparece del feed se escribe un evento con `status=0
 ## `dynamic/source=S/country=C/year=Y/month=M/day=D/`
 - `keyframe.parquet`: estado completo en la primera captura del día UTC.
 - `events_HHMMSS.parquet` -> compactado a `events.parquet` al día siguiente: solo EVSE cuyo estado **cambió**.
-- Columnas: `evse_id, ts_utc, status, status_raw, run_id`.
+- Columnas: `evse_id, ts_utc, status, status_raw, run_id, src_ts_utc`. `src_ts_utc` (opcional, nulo en ficheros anteriores a 2026-12-05 y en casi todas las fuentes) es el instante del último cambio **declarado por la fuente** (solo `es_reve`: `last_operational_status_updated`); no decide si hay evento.
 - Reconstruir el estado en un instante T: último evento <= T por `evse_id` (`ASOF JOIN`/`arg_max`), con el keyframe como base.
 - **Un hueco de eventos solo significa "sin cambios" si `ingestion_runs` muestra una ejecución correcta en esa ventana.**
 

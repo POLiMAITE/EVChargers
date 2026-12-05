@@ -20,10 +20,11 @@ class PartialFeedError(Exception):
 
 
 def diff(prev: dict, new: dict):
-    """prev/new: evse_id -> (status_int, status_raw).
-    Devuelve [(evse_id, status, raw)]: nuevos o con (status, raw) distinto, mas tombstones de los desaparecidos."""
-    out = [(k, v[0], v[1]) for k, v in new.items() if prev.get(k) != v]
-    out += [(k, 0, MISSING_RAW) for k, v in prev.items() if k not in new and v[1] != MISSING_RAW]
+    """prev/new: evse_id -> (status_int, status_raw[, src_ts]). Solo (status, raw) decide si hay cambio; src_ts es un
+    dato opcional que acompana al evento (instante del ultimo cambio declarado por la fuente).
+    Devuelve [(evse_id, status, raw, src_ts)]: nuevos o con (status, raw) distinto, mas tombstones de los desaparecidos."""
+    out = [(k, v[0], v[1], v[2] if len(v) > 2 else None) for k, v in new.items() if prev.get(k) != v[:2]]
+    out += [(k, 0, MISSING_RAW, None) for k, v in prev.items() if k not in new and v[1] != MISSING_RAW]
     return out
 
 
@@ -71,10 +72,11 @@ def write_cycle(storage, source, country, new, run_id, ts: datetime | None = Non
     prefix = part_prefix(source, country, ts)
 
     def mk(items):
-        return [dict(evse_id=k, ts_utc=ts, status=s, status_raw=r, run_id=run_id) for k, s, r in items]
+        return [dict(evse_id=k, ts_utc=ts, status=s, status_raw=r, run_id=run_id, src_ts_utc=st)
+                for k, s, r, st in items]
 
     if storage.get(prefix + "keyframe.parquet") is None:
-        storage.put(prefix + "keyframe.parquet", S.to_parquet_bytes(mk((k, v[0], v[1]) for k, v in new.items()), S.EVENTS))
+        storage.put(prefix + "keyframe.parquet", S.to_parquet_bytes(mk((k, v[0], v[1], v[2] if len(v) > 2 else None) for k, v in new.items()), S.EVENTS))
         return len(new)
     kf, ev, keys = _load_rows(storage, prefix)
     prev = _fold(kf + ev)

@@ -5,7 +5,7 @@ ejecutó 1 de ~5 capturas programadas. En repos con poca actividad GitHub retras
 («Calidad de los datos») lo muestra como cobertura baja. Para el estudio conviene una cadencia fiable.
 
 **Solución gratuita:** un servicio de cron externo llama a la API de GitHub para lanzar `dynamic.yml` cada 15 minutos
-(`workflow_dispatch`). El cron interno sigue como respaldo; `concurrency` evita solapes.
+(`workflow_dispatch`). El cron interno sigue como respaldo; `concurrency` evita solapes. Desde 2026-12-05 el cron interno ya hace 2 capturas por ejecución (`2,32 * * * *`); las ejecuciones lanzadas por `workflow_dispatch` hacen **1**, así que el disparador externo no duplica capturas.
 
 ## Pasos (los hace el propietario; el token NO se pega en ningún chat)
 1. GitHub → Settings → Developer settings → Personal access tokens → **Fine-grained tokens** → *Generate new token*.

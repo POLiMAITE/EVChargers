@@ -23,7 +23,7 @@ Fuentes abiertas (NL, IE, CH, ES, FR)        GitHub Actions (cron)             H
   (captura de cambios), `schemas.py` (esquemas Parquet y estados), `runlog.py` (`ingestion_runs`).
 - `jobs/`: `run.py` (capturas), `compact.py` (compactación diaria), `check.py` (comprobar almacén), `build_site.py` (web).
 - `site/index.html`: web estática (MapLibre + SVG). `site_out/` es la salida generada (no se versiona).
-- `.github/workflows/`: `dynamic.yml` (cada 15 min), `dynamic-slow.yml` (cada 3 h: Alemania), `static-slow.yml` (semanal: catálogo de Alemania),
+- `.github/workflows/`: `dynamic.yml` (cron `2,32 * * * *`, 2 capturas de 15 min por ejecución), `reve.yml` (España/REVE), `ci.yml` (tests), `dynamic-slow.yml` (cada 3 h: Alemania), `static-slow.yml` (semanal: catálogo de Alemania),
   `daily.yml` (03:30 UTC: estático, tarifas, compactación, perfiles horarios, contexto), `site.yml` (cada 30 min: genera y publica la web),
   `keepalive.yml` (commit vacío quincenal contra la desactivación del cron). **El cron de GitHub es poco fiable** (medido: ~1 de cada 5 ejecuciones en las primeras horas): ver `docs/EXTERNAL_TRIGGER.md`.
 - `probes/`: scripts de inspección usados al descubrir fuentes (histórico del proceso; la salida va a `probes/out/`, ignorada).

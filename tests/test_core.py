@@ -66,3 +66,15 @@ def test_replay_counts_and_nonoperational():
     state, series = replay([tab], [t(0), t(15)])
     assert state == {"a": (5, "CHARGING")}            # REMOVED no cuenta
     assert series[0][1] == {1: 1} and series[1][1][5] == 1 and series[1][1][1] == 0
+
+
+def test_los_tests_no_pueden_salir_a_internet():
+    import socket
+    import pytest
+    with pytest.raises(RuntimeError, match="test bloqueado"):
+        socket.create_connection(("www.mapareve.es", 443), timeout=2)
+
+
+def test_los_tests_no_ven_credenciales_reales():
+    import os
+    assert not any(os.getenv(k) for k in ("REVE_API_KEY", "REVE_API_KEY_2", "REVE_API_KEY_3", "HF_TOKEN"))

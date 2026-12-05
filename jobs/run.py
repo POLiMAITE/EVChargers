@@ -98,6 +98,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("layer", choices=["dynamic", "static", "tariffs", "compact"])
     ap.add_argument("--sources", default="")
+    ap.add_argument("--if-missing", action="store_true", help="solo capas estaticas/tarifas: omite las fuentes que ya tienen alguna captura guardada")
     a = ap.parse_args(argv)
     storage = get_storage()
     if a.layer == "compact":
@@ -111,7 +112,13 @@ def main(argv=None):
         return 2
     results = []
     try:
-        results = [run_layer(storage, REGISTRY[s], a.layer) for s in wanted if a.layer in REGISTRY[s].layers]
+        todo = [s for s in wanted if a.layer in REGISTRY[s].layers]
+        if a.if_missing:
+            have = [s for s in todo if storage.list(f"{a.layer}/source={s}/")]
+            for s in have:
+                print(f"[run] {s}/{a.layer}: ya hay capturas, se omite (--if-missing)")
+            todo = [s for s in todo if s not in have]
+        results = [run_layer(storage, REGISTRY[s], a.layer) for s in todo]
     finally:
         storage.flush()  # almacenes por lotes (Hugging Face): un solo commit por ejecucion, aunque algo falle
     return 0 if all(results) else 1

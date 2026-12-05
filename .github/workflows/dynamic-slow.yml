@@ -22,3 +22,9 @@ jobs:
         env:
           HF_REPO: ${{ secrets.HF_REPO }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
+      # Autocuracion: si Alemania aun no tiene catalogo (static-slow solo corre los domingos y el cron de GitHub falla), se captura ahora.
+      - run: python -m jobs.run static --sources de_mobidata --if-missing
+        if: ${{ !cancelled() }}
+        env:
+          HF_REPO: ${{ secrets.HF_REPO }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}

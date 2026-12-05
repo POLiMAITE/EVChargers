@@ -4,9 +4,11 @@ from connectors.es_reve import connector as C
 
 
 class FakeResp:
-    def __init__(self, items, total_pages, status=200):
+    def __init__(self, items, total_pages, status=200, total=None):
         self.content, self.status_code = json.dumps(items).encode(), status
         self.headers = {"total-pages": str(total_pages)}
+        if total is not None:
+            self.headers["total-count"] = str(total)
 
 
 class FakeClient:
@@ -22,7 +24,7 @@ class FakeClient:
             return FakeResp([], 1, 401)
         if self.status == 429:
             return FakeResp([], 1, 429)
-        return FakeResp(self.pages[params["page"] - 1], len(self.pages))
+        return FakeResp(self.pages[params["page"] - 1], len(self.pages), total=getattr(self, "total", None))
 
 
 def _patch(monkeypatch, client):
@@ -41,7 +43,7 @@ def test_dynamic_mapea_booleano_y_pagina(monkeypatch):
     _patch(monkeypatch, cl)
     f = C.EsReve().fetch_dynamic()
     assert cl.calls == [1, 2]
-    assert f.data == {"A": (6, "true"), "B": (3, "false")}  # OPERATIONAL=6, OUT_OF_ORDER=3; el None se descarta
+    assert {k: v[:2] for k, v in f.data.items()} == {"A": (6, "true"), "B": (3, "false")}  # OPERATIONAL=6, OUT_OF_ORDER=3; el None se descarta
 
 
 def test_429_aborta_sin_reintentar(monkeypatch):
@@ -53,7 +55,8 @@ def test_429_aborta_sin_reintentar(monkeypatch):
 
 
 def test_sin_clave(monkeypatch):
-    monkeypatch.delenv("REVE_API_KEY", raising=False)
+    for n in ("REVE_API_KEY", "REVE_API_KEY_2", "REVE_API_KEY_3"):
+        monkeypatch.delenv(n, raising=False)
     with pytest.raises(RuntimeError):
         C.EsReve().fetch_dynamic()
 
@@ -73,7 +76,7 @@ def test_failover_solo_ante_401_y_repite_la_pagina(monkeypatch):
     _patch(monkeypatch, cl)
     monkeypatch.setenv("REVE_API_KEY", "k1")
     f = C.EsReve().fetch_dynamic()
-    assert cl.calls == [("k1", 1), ("k2", 1)] and f.data == {"A": (6, "true")}
+    assert cl.calls == [("k1", 1), ("k2", 1)] and {k: v[:2] for k, v in f.data.items()} == {"A": (6, "true")}
 
 
 def test_429_no_cambia_de_clave(monkeypatch):
@@ -91,4 +94,19 @@ def test_todas_las_claves_invalidas_falla(monkeypatch):
     _patch(monkeypatch, cl)
     monkeypatch.setenv("REVE_API_KEY", "k1")
     with pytest.raises(C.HttpStatusError):
+        C.EsReve().fetch_dynamic()
+
+
+def test_dynamic_guarda_ts_de_la_fuente(monkeypatch):
+    cl = FakeClient([[{"evse_id": "A", "operational_status": False, "last_operational_status_updated": "2026-11-30T10:35:38.852Z"}]])
+    _patch(monkeypatch, cl)
+    v = C.EsReve().fetch_dynamic().data["A"]
+    assert v[:2] == (3, "false") and v[2].isoformat() == "2026-11-30T10:35:38+00:00"
+
+
+def test_barrido_incompleto_se_rechaza(monkeypatch):
+    cl = FakeClient([[{"evse_id": "A", "operational_status": True}]])
+    cl.total = 100  # la cabecera dice 100 y solo llega 1
+    _patch(monkeypatch, cl)
+    with pytest.raises(ValueError, match="incompleto"):
         C.EsReve().fetch_dynamic()

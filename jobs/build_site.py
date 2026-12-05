@@ -118,7 +118,7 @@ def latest_static(storage, source):
 
 
 def _weekly(storage):
-    """Patron semanal por fuente: media de % (cargando; ocupado si la fuente no distingue) por dia de la semana (UTC) y hora."""
+    """Patron semanal por fuente: media de % (cargando; ocupado si la fuente no distingue; fuera de servicio si solo informa operativo) por dia de la semana (UTC) y hora."""
     keys = [k for k in storage.list("meta/daily_profile/") if k.endswith("profile.parquet")]
     acc = defaultdict(lambda: defaultdict(lambda: [0.0, 0]))  # src -> (wd,h) -> [suma %, n]
     days = defaultdict(set)
@@ -127,7 +127,10 @@ def _weekly(storage):
             src = r["source"]
             if src not in SOURCES or not r["n"]:
                 continue
-            num = r["charging"] if SOURCES[src][3] else r["occupied"] + r["charging"]
+            if src in OPERATIONAL_ONLY:  # solo informa operativo/averiado: el patron util es el % fuera de servicio
+                num = r["out_of_order"]
+            else:
+                num = r["charging"] if SOURCES[src][3] else r["occupied"] + r["charging"]
             wd = datetime.strptime(r["date"], "%Y-%m-%d").weekday()
             a = acc[src][(wd, r["hour"])]
             a[0] += 100 * num / r["n"]
@@ -138,7 +141,8 @@ def _weekly(storage):
         grid = [[None] * 24 for _ in range(7)]
         for (wd, h), (sm, n) in cells.items():
             grid[wd][h] = round(sm / n, 2)
-        out[src] = dict(grid=grid, days=len(days[src]), metric="charging" if SOURCES[src][3] else "occupied")
+        out[src] = dict(grid=grid, days=len(days[src]),
+                        metric="out_of_order" if src in OPERATIONAL_ONLY else ("charging" if SOURCES[src][3] else "occupied"))
     return out
 
 

@@ -1,7 +1,7 @@
 """Perfil horario diario por fuente (para el patron semanal de la web y el estudio). python -m jobs.profiles [--days N] [--day YYYY-MM-DD]
 
 Para cada fuente en vivo y dia UTC completo reproduce el estado en cada hora en punto y guarda los recuentos:
-meta/daily_profile/source=S/date=D/profile.parquet  (hour, n, charging, available, occupied, out_of_order, unknown).
+meta/daily_profile/source=S/date=D/profile.parquet  (hour, n, charging, available, occupied, out_of_order, unknown, operational; los ficheros antiguos no traen `operational`).
 Idempotente. La web lee estos ficheros pequenos en lugar de reprocesar todos los eventos.
 """
 import argparse
@@ -17,7 +17,7 @@ from jobs.build_site import SOURCES, ST, _day_tables, replay
 
 PROFILE = pa.schema([("source", pa.string()), ("date", pa.string()), ("hour", pa.int8()), ("n", pa.int32()),
                      ("charging", pa.int32()), ("available", pa.int32()), ("occupied", pa.int32()),
-                     ("out_of_order", pa.int32()), ("unknown", pa.int32())])
+                     ("out_of_order", pa.int32()), ("unknown", pa.int32()), ("operational", pa.int32())])
 
 
 def profile_day(storage, src, day: datetime):
@@ -33,7 +33,8 @@ def profile_day(storage, src, day: datetime):
             continue  # hora anterior al primer keyframe
         rows.append(dict(source=src, date=f"{day:%Y-%m-%d}", hour=ts.hour, n=n, charging=c.get(ST["CHARGING"], 0),
                          available=c.get(ST["AVAILABLE"], 0), occupied=c.get(ST["OCCUPIED"], 0) + c.get(ST["RESERVED"], 0),
-                         out_of_order=c.get(ST["OUT_OF_ORDER"], 0), unknown=c.get(ST["UNKNOWN"], 0)))
+                         out_of_order=c.get(ST["OUT_OF_ORDER"], 0), unknown=c.get(ST["UNKNOWN"], 0),
+                         operational=c.get(ST["OPERATIONAL"], 0)))
     if rows:
         storage.put(f"meta/daily_profile/source={src}/date={day:%Y-%m-%d}/profile.parquet", S.to_parquet_bytes(rows, PROFILE))
     return len(rows)

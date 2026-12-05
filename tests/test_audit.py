@@ -107,3 +107,62 @@ def test_parquet_convierte_numeros_a_texto():
     rows = [{"x": 8001, "y": "a"}, {"x": None, "y": "b"}]
     out = S.read_parquet_bytes(S.to_parquet_bytes(rows, pa.schema([("x", pa.string()), ("y", pa.string())])))
     assert out[0]["x"] == "8001" and out[1]["x"] is None
+
+
+def test_cdc_src_ts_no_provoca_eventos_y_se_guarda(tmp_path):
+    st = LocalStorage(str(tmp_path))
+    ts1 = datetime(2026, 12, 4, 9, 0, tzinfo=timezone.utc)
+    ts2 = datetime(2026, 12, 4, 10, 0, tzinfo=timezone.utc)
+    cdc.write_cycle(st, "x", "ES", {"a": (6, "true", ts1)}, "r1", T(0))
+    # mismo (status, raw) con otro src_ts: NO es un cambio
+    assert cdc.write_cycle(st, "x", "ES", {"a": (6, "true", ts2)}, "r2", T(0, 15)) == 0
+    assert cdc.write_cycle(st, "x", "ES", {"a": (3, "false", ts2)}, "r3", T(0, 30)) == 1
+    rows = []
+    for k in st.list(cdc.part_prefix("x", "ES", T(0))):
+        rows += S.read_parquet_bytes(st.get(k))
+    assert {r["src_ts_utc"] for r in rows if r["status"] == 3} == {ts2}
+    assert cdc.load_state(st, cdc.part_prefix("x", "ES", T(0)))["a"] == (3, "false")
+
+
+def test_compatibilidad_con_ficheros_antiguos_sin_src_ts(tmp_path):
+    """Datos ya guardados (sin columna src_ts_utc) conviven con los nuevos: ciclo, fusion intradia y compactacion."""
+    import io
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+    from jobs.compact import compact_day
+    st = LocalStorage(str(tmp_path))
+    old = pa.schema([("evse_id", pa.string()), ("ts_utc", pa.timestamp("s", tz="UTC")), ("status", pa.int8()),
+                     ("status_raw", pa.string()), ("run_id", pa.string())])
+    prefix = cdc.part_prefix("x", "NL", T(0))
+    buf = io.BytesIO()
+    pq.write_table(pa.Table.from_pylist([dict(evse_id="a", ts_utc=T(0), status=1, status_raw="A", run_id="r0")], schema=old), buf)
+    st.put(prefix + "keyframe.parquet", buf.getvalue())
+    for i in range(1, 12):  # cruza MERGE_AT: fusion de eventos antiguos y nuevos
+        cdc.write_cycle(st, "x", "NL", {"a": (1 + i % 2, "S%d" % i)}, "r%d" % i, T(0, i))
+    assert cdc.load_state(st, prefix)["a"] == (2, "S11")
+    assert compact_day(st, T(0), sources=["x"]) > 0
+    rows = [r for k in st.list(prefix) if k.endswith("events.parquet") for r in S.read_parquet_bytes(st.get(k))]
+    assert len(rows) >= 11 and "src_ts_utc" in rows[0]
+
+
+def test_patron_semanal_espana_usa_fuera_de_servicio(tmp_path):
+    from jobs import build_site as B
+    st = LocalStorage(str(tmp_path))
+    rows = [dict(source="es_reve", date="2026-12-01", hour=h, n=100, charging=0, available=0, occupied=0,
+                 out_of_order=10, unknown=0, operational=90) for h in range(24)]
+    from jobs.profiles import PROFILE
+    st.put("meta/daily_profile/source=es_reve/date=2026-12-01/profile.parquet", S.to_parquet_bytes(rows, PROFILE))
+    w = B._weekly(st)["es_reve"]
+    assert w["metric"] == "out_of_order" and w["grid"][1][5] == 10.0  # 2026-12-01 es martes (indice 1)
+
+
+def test_if_missing_omite_fuentes_con_capturas(tmp_path, monkeypatch, capsys):
+    from jobs import run as R
+    st = LocalStorage(str(tmp_path))
+    st.put("static/source=de_mobidata/capture_date=2026-12-01/static.parquet", b"x")
+    calls = []
+    monkeypatch.setattr(R, "load_dotenv", lambda *a, **k: None)
+    monkeypatch.setattr(R, "get_storage", lambda: st)
+    monkeypatch.setattr(R, "run_layer", lambda storage, conn, layer: calls.append(conn.name) or True)
+    assert R.main(["static", "--sources", "de_mobidata,es_reve", "--if-missing"]) == 0
+    assert calls == ["es_reve"] and "se omite" in capsys.readouterr().out
