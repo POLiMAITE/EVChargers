@@ -16,4 +16,4 @@ SELECT * EXCLUDE rn FROM (
 ) WHERE rn = 1 AND status_raw <> '__MISSING__';
 ```
 
-Notas: `OPERATIONAL` (6) solo existe en `es_reve` y no equivale a «libre». `src_ts_utc` es opcional y puede ser nulo en ficheros antiguos.
+Notas: una fuente no escribe tombstone al cambiar de día (el keyframe se arma solo con lo recibido), así que la segunda consulta puede incluir EVSE retirados: restrinja `day` al último día con datos (`WHERE year||month||day = (SELECT max(year||month||day) ...)`) para el «estado actual». `OPERATIONAL` (6) solo existe en `es_reve` y no equivale a «libre». `src_ts_utc` es opcional y puede ser nulo en ficheros antiguos.

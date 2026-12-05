@@ -95,7 +95,9 @@ function legend(){const lg=document.getElementById("legend");lg.textContent="";
   items.forEach(([c,t,k])=>{const s=el("span");s.append(el("span",{class:"dot"+(k?" "+k:""),style:`background:${c}`}),t);lg.append(s)})}
 function paint(){if(!map||!map.getLayer("pt"))return;
   map.setPaintProperty("pt","circle-color",colorMode==="power"?["step",["get","kw"],"#8a8a8a",.001,POW[0][1],22.001,POW[1][1],50.001,POW[2][1],150.001,POW[3][1]]
-    :["match",["get","st"],"free",COL.free,"busy",COL.busy,"ooo",COL.ooo,COL.nodata])}
+    :["match",["get","st"],"free",COL.free,"busy",COL.busy,"ooo",COL.ooo,COL.nodata]);
+  /* sin datos = anillo hueco (relleno casi transparente + borde grueso); en modo potencia no aplica */
+  map.setPaintProperty("pt","circle-opacity",colorMode==="power"?1:["match",["get","st"],"nodata",.12,1])}
 function features(){const f=[];for(const p of PTS){if(activeCountry!=="ALL"&&String(p[2])!==activeCountry)continue;const st=stateOf(p);if(!activeStates.has(st))continue;
   f.push({type:"Feature",geometry:{type:"Point",coordinates:[p[1],p[0]]},properties:{st,src:p[2],tot:p[3],av:p[4],chg:p[5],occ:p[6],ooo:p[7],unk:p[8],kw:p[9]}})}return{type:"FeatureCollection",features:f}}
 function initMap(){

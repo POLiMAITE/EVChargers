@@ -61,3 +61,4 @@ Perfil horario de un día UTC completo (derivado de los eventos; lo genera `jobs
 ## Notas de la ronda 2026-12-05
 - `meta/daily_profile`: columna `age_min` = minutos entre la hora y la última captura correcta previa. El patrón semanal de la web descarta las celdas con `age_min` > 120.
 - `state/missing_<fuente>.json` (solo `es_reve`, `de_mobidata`): EVSE ausentes en el último barrido, pendientes de confirmar. El tombstone se emite si faltan también en el siguiente (retraso de un barrido); con `FORCE_KEYFRAME=1` se emite al instante.
+- Un EVSE que desaparece entre dos días no recibe tombstone: simplemente no figura en el keyframe del día nuevo. Para el estado actual use solo el último día de cada fuente.

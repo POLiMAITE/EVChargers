@@ -57,6 +57,7 @@ def test_formas_distintas_por_estado_ademas_del_color():
     for clase in (".dot.sq", ".dot.di", ".dot.ring"):
         assert clase in CSS
     assert '"Fuera de servicio":"di"' in app and "ring" in app
+    assert '"circle-opacity"' in app  # anillo hueco de «sin datos» tambien en el mapa
 
 
 def test_build_versiona_los_recursos_y_copia_app_fuentes(tmp_path):
