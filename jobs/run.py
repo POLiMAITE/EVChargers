@@ -6,9 +6,10 @@ hayan guardado sus datos).
 """
 import argparse
 import hashlib
+import json
 import sys
 import traceback
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from dotenv import load_dotenv
 
@@ -28,6 +29,26 @@ from core.storage import get_storage
 
 REGISTRY = {c.name: c for c in (ChIchTankeStrom(), NlNdw(), IeTii(), FiDigitraffic(), LtViaLietuva(), DeMobidata(), EsNap(), EsReve(), FrIrve())}
 NON_OPERATIONAL = {"REMOVED", "PLANNED", "EvseNotFound"}
+
+
+def _cooldown_key(name): return f"state/cooldown_{name}.json"
+
+
+def check_cooldown(storage, name, now=None):
+    """Tras un 429 la API pide esperar al inicio de la hora siguiente: ninguna ejecucion posterior (cron, a mano o
+    reintento) vuelve a gastar cuota hasta entonces. El estado vive en storage (en la nube cada ejecucion es efimera)."""
+    raw = storage.get(_cooldown_key(name))
+    now = now or datetime.now(timezone.utc)
+    if raw:
+        until = datetime.fromisoformat(json.loads(raw)["until"])
+        if now < until:
+            raise http.RateLimitExceeded(f"{name}: en espera por un 429 anterior hasta {until:%H:%M} UTC")
+
+
+def set_cooldown(storage, name, now=None):
+    now = now or datetime.now(timezone.utc)
+    until = now.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1, minutes=1)
+    storage.put(_cooldown_key(name), json.dumps({"until": until.isoformat()}).encode())
 
 
 def _stats(rows_or_map, layer):
@@ -56,6 +77,7 @@ def run_layer(storage, conn, layer):
     rec = dict(run_id=new_run_id(), ts_utc=datetime.now(timezone.utc).replace(microsecond=0),
                source=conn.name, layer=layer, ok=False)
     try:
+        check_cooldown(storage, conn.name)
         if conn.max_requests_per_hour:
             http.check_budget(storage, conn.name, conn.max_requests_per_hour)
         f = getattr(conn, f"fetch_{layer}")()
@@ -86,6 +108,8 @@ def run_layer(storage, conn, layer):
         rec["error"] = f"{type(e).__name__}: {e}"[:500]
         if getattr(e, "status", None):
             rec["http_status"] = e.status
+        if getattr(e, "status", None) == 429 and not isinstance(e, http.RateLimitExceeded):
+            set_cooldown(storage, conn.name)
         traceback.print_exc()
     log_run(storage, rec)
     print(f"[{conn.name}/{layer}] ok={rec['ok']} records={rec.get('records')} events={rec.get('events_written')} "

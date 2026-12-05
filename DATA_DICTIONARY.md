@@ -44,8 +44,8 @@ Los precios son los publicados por el operador; no incluyen necesariamente impue
 `ts_utc` = instante tras la descarga. `pct_unknown` excluye los puntos retirados/planificados. Los ficheros anteriores al 2026-12-04 no tienen `n_dups/n_invalid` (usar `union_by_name`).
 
 ## `meta/daily_profile/source=S/date=D/profile.parquet`
-Perfil horario de un día UTC completo (derivado de los eventos; lo genera `jobs.profiles`): `source, date, hour, n, charging, available, occupied, out_of_order, unknown`
-(recuentos de EVSE en esa hora en punto). Alimenta el patrón semanal de la web. Las horas anteriores al primer keyframe no aparecen.
+Perfil horario de un día UTC completo (derivado de los eventos; lo genera `jobs.profiles`): `source, date, hour, n, charging, available, occupied, out_of_order, unknown, operational`
+(recuentos de EVSE en esa hora en punto; `operational` solo en `es_reve`, ausente en ficheros anteriores a 2026-12-05). Alimenta el patrón semanal de la web. **Una hora solo aparece si hubo una captura correcta en los 90 min anteriores (1,5 × cadencia si es mayor)**; las horas anteriores al primer keyframe del día (incluida la 00 UTC) tampoco aparecen.
 
 ## Contexto (`jobs.context`, diario)
 - `context/price/zone=Z/date=D/data.parquet`: `zone, ts_utc, price_eur_mwh, resolution_min`. Precio mayorista day-ahead (Energy-Charts / SMARD, CC BY 4.0). Zonas: NL, FI, LT, FR, DE-LU, CH. No es el precio al usuario final.

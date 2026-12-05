@@ -7,7 +7,7 @@ Cada ejecucion escribe SOLO los EVSE cuyo estado o codigo original cambio, y un 
 escribe un keyframe completo. Un "no evento" solo significa "sin cambios" si ingestion_runs muestra una ejecucion
 correcta en esa ventana.
 """
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from . import schemas as S
 
@@ -76,6 +76,10 @@ def write_cycle(storage, source, country, new, run_id, ts: datetime | None = Non
                 for k, s, r, st in items]
 
     if storage.get(prefix + "keyframe.parquet") is None:
+        # el keyframe fija la linea base del dia: tampoco se acepta un feed parcial frente al estado final de ayer
+        yesterday = load_state(storage, part_prefix(source, country, ts - timedelta(days=1)))
+        if yesterday and len(new) < PARTIAL_FEED_RATIO * len(yesterday):
+            raise PartialFeedError(f"keyframe parcial: {len(new)} EVSE frente a {len(yesterday)} de ayer; no se escribe")
         storage.put(prefix + "keyframe.parquet", S.to_parquet_bytes(mk((k, v[0], v[1], v[2] if len(v) > 2 else None) for k, v in new.items()), S.EVENTS))
         return len(new)
     kf, ev, keys = _load_rows(storage, prefix)

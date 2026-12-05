@@ -10,7 +10,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: datalogger-slow
+  group: datalogger-reve
   cancel-in-progress: false
 jobs:
   capture:
@@ -22,6 +22,7 @@ jobs:
         with: { python-version: "3.12", cache: pip }
       - run: pip install -r requirements.txt
       - run: python -m jobs.run dynamic --sources es_reve
+        if: ${{ github.event.schedule != '40 4 * * *' }}   # el cron de las 04:40 solo captura el catalogo (evita un 5.o barrido diario)
         env:
           HF_REPO: ${{ secrets.HF_REPO }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}

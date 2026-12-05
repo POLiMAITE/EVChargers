@@ -3,13 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://tile.openstreetmap.org; connect-src 'self' https://tile.openstreetmap.org; font-src 'self'; worker-src blob:; child-src blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="description" content="Estado casi en directo de los puntos de recarga de coches eléctricos en Europa, con datos abiertos de cada país. Estudio académico.">
 <meta name="theme-color" content="#0e1a2b">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%230e1a2b%27/%3E%3Cpath d=%27M18 4 8 18h7l-1 10 10-14h-7z%27 fill=%27%235ee0d0%27/%3E%3C/svg%3E">
 <title>Cargadores de coches eléctricos en Europa — estado en directo</title>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" integrity="sha384-MinO0mNliZ3vwppuPOUnGa+iq619pfMhLVUXfC4LHwSCvF9H+6P/KO4Q7qBOYV5V" crossorigin="anonymous">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Sora:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -31,6 +30,7 @@
 
   <section class="card">
     <h2>Mapa</h2>
+    <p class="sub" style="font-size:13px"><a href="#tableCard" id="toTable">Alternativa sin mapa: ver los datos de todas las fuentes como tabla</a></p>
     <div class="controls" id="fCountry" role="group" aria-label="País"></div>
     <div class="controls" id="fMode" role="group" aria-label="Colorear por"></div>
     <div class="controls" id="fState" role="group" aria-label="Estado"></div>
@@ -58,7 +58,7 @@
     <div id="qTable" style="overflow-x:auto"></div>
   </section>
 
-  <section class="card"><details><summary>Ver como tabla</summary><div id="table" style="overflow:auto;margin-top:10px"></div></details></section>
+  <section class="card" id="tableCard"><details id="tableDetails"><summary>Ver como tabla</summary><div id="table" style="overflow:auto;margin-top:10px"></div></details></section>
 </main>
 <footer>
   <ul>
@@ -72,7 +72,9 @@
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" integrity="sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj" crossorigin="anonymous"></script>
 <script>
 "use strict";
-const COL={free:"#0aac23",busy:getComputedStyle(document.documentElement).getPropertyValue("--busy").trim()||"#257de0",ooo:"#dc3c3d",nodata:"#8a8a8a"};
+const COL={};
+function readCOL(){const c=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();COL.free=c("--good");COL.busy=c("--busy");COL.ooo=c("--bad");COL.nodata=c("--nodata")}
+readCOL();
 const POW=[[22,"#9ec5f4","≤ 22 kW (lenta)"],[50,"#5aa0ec","22–50 kW"],[150,"#257de0","50–150 kW (rápida)"],[1e9,"#0b4a99","> 150 kW (ultrarrápida)"]];
 let colorMode="state";
 const STATE_LABEL={free:"Con puntos libres",busy:"Sin libres (ocupados o cargando)",ooo:"Fuera de servicio",nodata:"Sin datos de ocupación en vivo"};
@@ -108,14 +110,14 @@ function hero(){const box=document.getElementById("hero");box.textContent="";
   let mw=0;for(const p of PTS){if(p[10]&&SUM.sources[p[2]].has_charging)mw+=p[5]*p[9]}mw/=1000;
   const allLive=SUM.sources.filter(s=>s.live&&s.evse_total);const ok=allLive.filter(s=>s.stale_minutes!=null&&s.stale_minutes<=(s.cadence_min||15)*3).length;
   [[fmt.format(chg),"puntos cargando ahora","en "+chS.map(s=>s.country).join(", ")+" (fuentes que lo distinguen)"],
-   [fmt.format(avail),"puntos libres","de "+fmt.format(tot)+" monitorizados en "+live.length+" países"],
+   [fmt.format(avail),"puntos libres","de "+fmt.format(tot)+" monitorizados en "+new Set(live.map(s=>s.country)).size+" países"],
    [fmt.format(Math.round(mw))+" MW","potencia nominal de los puntos cargando","Techo teórico (kW máx. × puntos), no medida: el consumo real es menor"],
    [ok+"/"+allLive.length,"fuentes al día","Última captura dentro de 3 ciclos"]].forEach(([n,t,note])=>{
     const c=el("div",{class:"card"});c.append(el("div",{class:"t",text:t}),el("div",{class:"n",text:n}),el("div",{class:"note",text:note}));box.append(c)})}
 function themeInit(){const r=document.documentElement,btn=document.getElementById("theme");
   const cur=()=>r.dataset.theme||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");
-  const apply=t=>{r.dataset.theme=t;try{localStorage.setItem("theme",t)}catch(e){}dimMap();if(SER)charts()};
-  try{const t=localStorage.getItem("theme");if(t)r.dataset.theme=t}catch(e){}
+  const apply=t=>{r.dataset.theme=t;try{localStorage.setItem("theme",t)}catch(e){}readCOL();dimMap();if(SER){charts();document.getElementById("kpis").textContent="";kpis();quality();paint();legend()}};
+  try{const t=localStorage.getItem("theme");if(t)r.dataset.theme=t}catch(e){}readCOL();
   btn.onclick=()=>apply(cur()==="dark"?"light":"dark")}
 function dimMap(){if(!map||!map.getLayer("osm"))return;const d=(document.documentElement.dataset.theme||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light"))==="dark";
   map.setPaintProperty("osm","raster-brightness-max",d?.38:1);map.setPaintProperty("osm","raster-saturation",d?-.5:0)}
@@ -208,7 +210,7 @@ function lineChart(boxId,tipId,series,field,colors){
   data.forEach(s=>{svg.append(S("polyline",{points:s.pts.map(p=>`${X(p.t)},${Y(p.v)}`).join(" "),fill:"none",stroke:s.color,"stroke-width":2,"stroke-linejoin":"round","stroke-linecap":"round"}));
     const l=s.pts[s.pts.length-1];if(data.length<=4)svg.append(S("text",{x:W-m.r-2,y:Y(l.v)-6,"text-anchor":"end"},s.name))});
   const cross=S("line",{y1:m.t,y2:H-m.b,stroke:"var(--axis)","stroke-width":1,visibility:"hidden"});svg.append(cross);
-  const hit=S("rect",{x:m.l,y:m.t,width:W-m.l-m.r,height:H-m.t-m.b,fill:"transparent",tabindex:0});svg.append(hit);
+  const hit=S("rect",{x:m.l,y:m.t,width:W-m.l-m.r,height:H-m.t-m.b,fill:"transparent"});svg.append(hit);
   const show=cx=>{const r=svg.getBoundingClientRect(),t=x0+(x1-x0)*((cx-r.left)/r.width*W-m.l)/(W-m.l-m.r);
     let ref=data[0].pts.reduce((a,p)=>Math.abs(p.t-t)<Math.abs(a.t-t)?p:a);cross.setAttribute("x1",X(ref.t));cross.setAttribute("x2",X(ref.t));cross.setAttribute("visibility","visible");
     tip.textContent="";tip.append(el("div",{class:"k",text:new Date(ref.t).toLocaleString("es-ES",{dateStyle:"short",timeStyle:"short"})}));
@@ -223,26 +225,28 @@ function charts(){
   lineChart("c1","t1",[{id:"nl_ndw",name:"Países Bajos",color:css("--s1")},{id:"ie_tii",name:"Irlanda",color:css("--s2")}],"charging");
   lineChart("c2","t2",[{id:"ch_ichtanke",name:"Suiza",color:css("--s1")}],"occupied")}
 const DOW=["Lun","Mar","Mié","Jue","Vie","Sáb","Dom"];
+let weeklySel=null;
 function weekly(){const W=SUM.weekly||{},ids=Object.keys(W),chips=document.getElementById("wSrc"),grid=document.getElementById("wGrid"),note=document.getElementById("wNote");
   chips.textContent="";grid.textContent="";note.textContent="";
   if(!ids.length){grid.append(el("p",{class:"sub",text:"Aún no hay un día completo acumulado. El primer perfil aparece tras la compactación nocturna (03:30 UTC)."}));return}
   const draw=id=>{const w=W[id],src=SUM.sources.find(x=>x.id===id);grid.textContent="";const WM={charging:"puntos cargando",occupied:"puntos ocupados (esta fuente no distingue «cargando»)",out_of_order:"puntos fuera de servicio (esta fuente solo informa operativo / fuera de servicio)"};document.getElementById("wDesc").textContent=`Porcentaje medio de ${WM[w.metric]||"puntos"} por día de la semana y hora (UTC), en ${src?src.name:id}. Se va completando con los días que se acumulan.`;
     const vals=w.grid.flat().filter(v=>v!=null),max=Math.max(1,...vals);
-    const t=el("table",{role:"img","aria-label":"Patrón semanal de "+src.name});t.style.cssText="border-collapse:separate;border-spacing:2px;font-size:11px;min-width:640px";
-    const h=el("tr");h.append(el("th"));for(let i=0;i<24;i++)h.append(el("th",{text:String(i).padStart(2,"0"),style:"text-align:center;font-weight:400;padding:0 2px;color:var(--ink2)"}));t.append(h);
-    w.grid.forEach((row,d)=>{const tr=el("tr");tr.append(el("td",{text:DOW[d],style:"text-align:left;padding-right:6px;color:var(--ink2)"}));
-      row.forEach((v,hh)=>{const td=el("td",{title:v==null?`${DOW[d]} ${hh}:00 UTC — sin datos`:`${DOW[d]} ${String(hh).padStart(2,"0")}:00 UTC — ${v.toFixed(1)} %`});
+    const t=el("table",{"aria-label":"Patrón semanal de "+src.name});t.append(el("caption",{text:`Patrón semanal de ${src?src.name:id}: porcentaje medio por día de la semana y hora UTC (cada celda es un valor; las vacías no tienen datos)`,style:"position:absolute;left:-9999px"}));t.style.cssText="border-collapse:separate;border-spacing:2px;font-size:11px;min-width:640px";
+    const h=el("tr");h.append(el("th",{scope:"col",text:"Día"}));for(let i=0;i<24;i++)h.append(el("th",{scope:"col",text:String(i).padStart(2,"0"),style:"text-align:center;font-weight:400;padding:0 2px;color:var(--ink2)"}));t.append(h);
+    w.grid.forEach((row,d)=>{const tr=el("tr");tr.append(el("th",{scope:"row",text:DOW[d],style:"text-align:left;padding-right:6px;color:var(--ink2);font-weight:400"}));
+      row.forEach((v,hh)=>{const lbl=v==null?`${DOW[d]} ${String(hh).padStart(2,"0")}:00 UTC — sin datos`:`${DOW[d]} ${String(hh).padStart(2,"0")}:00 UTC — ${v.toFixed(1)} %`;const td=el("td",{title:lbl,"aria-label":lbl});
         td.style.cssText=`height:22px;min-width:22px;border-radius:3px;background:${v==null?"var(--grid)":`color-mix(in srgb,var(--s1) ${Math.round(12+88*v/max)}%,var(--surface))`}`;tr.append(td)});t.append(tr)});
     grid.append(t);
-    const lo=Math.min(...vals),hi=Math.max(...vals);
+    if(!vals.length){note.textContent="Aún no hay celdas con datos suficientes.";return}const lo=Math.min(...vals),hi=Math.max(...vals);
     note.textContent=`${w.days} ${w.days===1?"día":"días"} de histórico · mínimo ${lo.toFixed(1)} %, máximo ${hi.toFixed(1)} %`+(w.days<7?" · con menos de 7 días el patrón aún no es representativo":"");};
-  const btns=[];ids.forEach((id,i)=>{const src=SUM.sources.find(x=>x.id===id);const b=el("button",{class:"chip",type:"button","aria-pressed":i===0,text:src?src.name:id});
-    b.onclick=()=>{btns.forEach(x=>x.setAttribute("aria-pressed",x===b));draw(id)};btns.push(b);chips.append(b)});draw(ids[0])}
+  const first=ids.includes(weeklySel)?weeklySel:ids[0];
+  const btns=[];ids.forEach(id=>{const src=SUM.sources.find(x=>x.id===id);const b=el("button",{class:"chip",type:"button","aria-pressed":id===first,text:src?src.name:id});
+    b.onclick=()=>{weeklySel=id;btns.forEach(x=>x.setAttribute("aria-pressed",x===b));draw(id)};btns.push(b);chips.append(b)});draw(first)}
 function quality(){const Q=SUM.quality||{},box=document.getElementById("qTable");box.textContent="";
   const t=el("table"),h=el("tr");["Fuente","Día","Correctas / esperadas","Cobertura"].forEach(x=>h.append(el("th",{text:x})));t.append(h);
   let any=false;
   Object.entries(Q).forEach(([id,rows])=>{const src=SUM.sources.find(x=>x.id===id);rows.slice().reverse().forEach(r=>{any=true;
-    const pct=Math.min(100,100*r.ok/r.expected),col=pct>=90?COL.free:pct>=60?"#fbb315":COL.ooo,icon=pct>=90?"✓":pct>=60?"!":"✕";
+    const pct=Math.min(100,100*r.ok/r.expected),col=pct>=90?COL.free:pct>=60?"#f0a912":COL.ooo,icon=pct>=90?"✓":pct>=60?"!":"✕";
     const tr=el("tr");tr.append(el("td",{text:src?src.name:id}),el("td",{text:r.date}),el("td",{text:`${r.ok} / ${r.expected}`}));
     const c=el("td",{style:"min-width:160px"});const bar=el("span",{style:`display:inline-block;height:8px;width:${Math.round(pct)}px;max-width:100px;background:${col};border-radius:4px;margin-right:6px;vertical-align:middle`});
     c.append(bar,`${icon} ${pct.toFixed(0)} %`);tr.append(c);t.append(tr)})});
@@ -250,6 +254,7 @@ function quality(){const Q=SUM.quality||{},box=document.getElementById("qTable")
 function table(){document.getElementById("table").textContent="";const t=el("table"),h=el("tr");["Fuente","Puntos","Libres %","Cargando %","Ocupados %","Fuera serv. %","Desconocido %","Última captura (UTC)"].forEach(x=>h.append(el("th",{text:x})));t.append(h);
   SUM.sources.forEach(s=>{const r=el("tr");const v=x=>s.live?x.toFixed(1):"—";[s.name,fmt.format(s.evse_total),v(s.pct_available||0),s.live&&s.has_charging?v(s.pct_charging):"—",v(s.pct_occupied||0),v(s.pct_out_of_order||0),v(s.pct_unknown||0),s.last_capture_utc?s.last_capture_utc.replace("T"," ").slice(0,16):"—"].forEach(x=>r.append(el("td",{text:x})));t.append(r)});
   document.getElementById("table").append(t)}
+document.getElementById("toTable").addEventListener("click",()=>{document.getElementById("tableDetails").open=true});
 load();setInterval(()=>{if(SUM)header()},60000);setInterval(()=>{if(!document.hidden&&SUM)softRefresh()},600000);document.addEventListener("visibilitychange",()=>{if(!document.hidden&&SUM&&Date.now()-new Date(SUM.generated_utc)>900000)softRefresh()});
 </script>
 </body>

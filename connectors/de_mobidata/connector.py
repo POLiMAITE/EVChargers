@@ -29,11 +29,12 @@ class DeMobidata(OcpiConnector):
         for attempt in range(RETRY_429 + 1):
             try:
                 return http.get(BASE, params={"source_uid": uid, "limit": PAGE, "offset": offset},
-                                headers={"Accept-Encoding": "gzip"}, timeout=120)
+                                headers={"Accept-Encoding": "gzip"}, timeout=120, retries=1)  # un solo nivel de reintento (este bucle)
             except httpx.HTTPStatusError as e:
                 if e.response.status_code != 429 or attempt == RETRY_429:
                     raise
-                time.sleep(30 * (attempt + 1))
+                ra = e.response.headers.get("retry-after", "")
+                time.sleep(min(300, int(ra)) if ra.isdigit() else 30 * (attempt + 1))  # respeta Retry-After si existe
 
 
     name = "de_mobidata"

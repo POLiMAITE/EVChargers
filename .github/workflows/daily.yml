@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: datalogger
+  group: datalogger-daily
   cancel-in-progress: false
 jobs:
   daily:
@@ -31,7 +31,7 @@ jobs:
         env:
           HF_REPO: ${{ secrets.HF_REPO }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
-      - run: python -m jobs.profiles --days 2   # perfil horario de los ultimos 2 dias completos (patron semanal de la web)
+      - run: python -m jobs.profiles --days 3   # perfil horario de los ultimos 3 dias completos (recupera un dia si un proceso diario fallo)
         if: ${{ !cancelled() }}
         env:
           HF_REPO: ${{ secrets.HF_REPO }}

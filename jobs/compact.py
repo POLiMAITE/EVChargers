@@ -45,7 +45,10 @@ def compact_day(storage, day: datetime, sources=None) -> int:
     return merged
 
 
-def compact_previous_day(storage):
-    n = compact_day(storage, datetime.now(timezone.utc) - timedelta(days=1))
+def compact_previous_day(storage, lookback=7):
+    """Compacta los ultimos `lookback` dias completos (si un dia el proceso diario falla, el siguiente lo recupera).
+    Es idempotente: los dias ya compactados no se tocan."""
+    now = datetime.now(timezone.utc)
+    n = sum(compact_day(storage, now - timedelta(days=i)) for i in range(1, lookback + 1))
     storage.flush()
     print(f"[compact] ficheros fusionados: {n}")

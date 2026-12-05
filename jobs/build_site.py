@@ -264,6 +264,7 @@ def build(storage, out: Path, now: datetime | None = None):
     shutil.copy(page, out / "index.html")
     shutil.copy(page.with_name("metodologia.html"), out / "metodologia.html")
     shutil.copy(page.with_name("style.css"), out / "style.css")
+    shutil.copytree(page.with_name("fonts"), out / "fonts", dirs_exist_ok=True)
     (out / ".nojekyll").write_text("")
     return summary
 

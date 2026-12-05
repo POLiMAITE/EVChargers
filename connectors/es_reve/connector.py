@@ -31,7 +31,7 @@ class RateLimited(Exception):
 
 def _keys() -> list[str]:
     """Claves en orden de prioridad: REVE_API_KEY, REVE_API_KEY_2, REVE_API_KEY_3. Las de reserva solo se usan si la
-    anterior es rechazada por ser invalida/caducada/revocada (401/403). NUNCA ante un 429: no se reparte el limite de uso."""
+    anterior es rechazada por ser invalida/caducada/revocada (401). NUNCA ante un 429: no se reparte el limite de uso."""
     ks = [os.getenv(n, "").strip() for n in ("REVE_API_KEY", "REVE_API_KEY_2", "REVE_API_KEY_3")]
     ks = [k for k in ks if k]
     if not ks:
@@ -47,7 +47,7 @@ def _ts(x):
         return None
 
 
-MIN_COMPLETE = 0.99  # un barrido con menos del 99 % de total-count se rechaza (paginas perdidas o feed a medias)
+MIN_COMPLETE = 0.999  # un barrido con menos del 99,9 % de total-count se rechaza (paginas perdidas o feed a medias)
 
 
 def _num(x):
@@ -61,6 +61,7 @@ class EsReve(Connector):
     name = "es_reve"
     country = "ES"
     layers = ("dynamic", "static")
+    max_requests_per_hour = 3  # ejecuciones (barridos) por hora y fuente; protege la cuota de 5 consultas/h por pagina
     slow = True  # cadencia propia (workflow reve.yml); fuera de los ciclos por defecto
     mapping_file = Path(__file__).with_name("mapping.yaml")
 
@@ -86,7 +87,7 @@ class EsReve(Connector):
                 try:
                     r, ms = self._get(c, path, {**(extra or {}), "page": page, "limit": PAGE})
                 except HttpStatusError as e:
-                    if e.status in (401, 403) and ki + 1 < len(keys):  # clave rechazada: pasa a la de reserva
+                    if e.status == 401 and ki + 1 < len(keys):  # clave invalida/caducada: pasa a la de reserva (un 403 podria ser un bloqueo: NO)
                         ki += 1
                         print(f"[es_reve] clave {ki} rechazada ({e.status}); se usa la clave de reserva {ki + 1}/{len(keys)}")
                         c.close()
@@ -100,7 +101,9 @@ class EsReve(Connector):
                 nbytes += len(r.content)
                 lat += ms
                 status = r.status_code
-                total_pages = int(r.headers.get("total-pages") or page)
+                if not r.headers.get("total-pages"):
+                    raise ValueError(f"respuesta sin cabecera total-pages en {path}: no se puede garantizar un barrido completo")
+                total_pages = int(r.headers["total-pages"])
                 if self.total_count is None and r.headers.get("total-count"):
                     self.total_count = int(r.headers["total-count"])
                 if page >= total_pages or not batch:
@@ -114,8 +117,10 @@ class EsReve(Connector):
         return items, nbytes, lat, status
 
     def _check_complete(self, n_unique):
-        if self.total_count and n_unique < MIN_COMPLETE * self.total_count:
-            raise ValueError(f"barrido incompleto: {n_unique} EVSE frente a total-count={self.total_count}")
+        if not self.total_count:
+            raise ValueError("respuesta sin cabecera total-count: no se puede verificar que el barrido este completo")
+        if n_unique < MIN_COMPLETE * self.total_count:
+            raise ValueError(f"barrido incompleto: {n_unique} frente a total-count={self.total_count}")
 
     def fetch_dynamic(self) -> Fetched:
         items, nbytes, lat, status = self._pages("/evses/operational_status")
@@ -125,11 +130,12 @@ class EsReve(Connector):
             if eid and isinstance(op, bool):
                 raw = "true" if op else "false"
                 out[eid] = (self.normalize_status(raw), raw, _ts(e.get("last_operational_status_updated")))
-        self._check_complete(len(out))
+        self._check_complete(len({e.get("evse_id") for e in items if e.get("evse_id")}))  # EVSE recibidos (aunque su estado sea nulo)
         return Fetched(out, status, lat, nbytes)
 
     def fetch_static(self) -> Fetched:
         items, nbytes, lat, status = self._pages("/locations")
+        self._check_complete(len({loc.get("id") for loc in items}))  # contra el total-count de /locations (ubicaciones)
         rows, today = [], utc_today()
         for loc in items:
             co = loc.get("coordinates") or {}

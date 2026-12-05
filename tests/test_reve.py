@@ -14,6 +14,7 @@ class FakeResp:
 class FakeClient:
     def __init__(self, pages, status=200, bad_keys=()):
         self.pages, self.status, self.bad_keys = pages, status, set(bad_keys)
+        self.total = sum(len(p) for p in pages)  # total-count coherente por defecto
         self.calls, self.key = [], None
     def close(self): pass
     def __enter__(self): return self
@@ -24,7 +25,7 @@ class FakeClient:
             return FakeResp([], 1, 401)
         if self.status == 429:
             return FakeResp([], 1, 429)
-        return FakeResp(self.pages[params["page"] - 1], len(self.pages), total=getattr(self, "total", None))
+        return FakeResp(self.pages[params["page"] - 1], len(self.pages), total=self.total)
 
 
 def _patch(monkeypatch, client):
@@ -110,3 +111,45 @@ def test_barrido_incompleto_se_rechaza(monkeypatch):
     _patch(monkeypatch, cl)
     with pytest.raises(ValueError, match="incompleto"):
         C.EsReve().fetch_dynamic()
+
+
+def test_sin_total_count_se_rechaza(monkeypatch):
+    cl = FakeClient([[{"evse_id": "A", "operational_status": True}]])
+    cl.total = None
+    _patch(monkeypatch, cl)
+    with pytest.raises(ValueError, match="total-count"):
+        C.EsReve().fetch_dynamic()
+
+
+def test_sin_total_pages_se_rechaza(monkeypatch):
+    class NoPages(FakeClient):
+        def get(self, url, params=None):
+            r = super().get(url, params)
+            r.headers.pop("total-pages")
+            return r
+    cl = NoPages([[{"evse_id": "A", "operational_status": True}]])
+    _patch(monkeypatch, cl)
+    with pytest.raises(ValueError, match="total-pages"):
+        C.EsReve().fetch_dynamic()
+
+
+def test_403_no_cambia_de_clave(monkeypatch):
+    class Forbidden(FakeClient):
+        def get(self, url, params=None):
+            self.calls.append(params["page"])
+            return FakeResp([], 1, 403)
+    cl = Forbidden([[]])
+    monkeypatch.setenv("REVE_API_KEY_2", "k2")
+    _patch(monkeypatch, cl)
+    with pytest.raises(C.HttpStatusError):
+        C.EsReve().fetch_dynamic()
+    assert cl.calls == [1]  # un 403 puede ser un bloqueo: no se prueba otra clave
+
+
+def test_static_incompleto_se_rechaza(monkeypatch):
+    loc = {"id": "L1", "evses": [{"evse_id": "E1", "connectors": []}]}
+    cl = FakeClient([[loc]])
+    cl.total = 50
+    _patch(monkeypatch, cl)
+    with pytest.raises(ValueError, match="incompleto"):
+        C.EsReve().fetch_static()

@@ -4,8 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Metodología, fuentes y cómo citar — Cargadores de coches eléctricos en Europa</title>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Sora:wght@500;600;700&display=swap">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'none'">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -23,17 +22,21 @@
 
   <h2><span class="num">01</span>Qué se mide</h2>
   <div class="card">
-    <p>Cada pocos minutos u horas (según la fuente) se consulta el estado que cada operador publica para cada conector (EVSE). Se guarda el código original (<code>status_raw</code>) y una versión normalizada: disponible, cargando, ocupado, reservado, fuera de servicio o desconocido. Un código que no se sabe interpretar se registra como <code>UNKNOWN</code>; no se inventa ningún dato.</p>
-    <p>Los datos se almacenan solo cuando cambian (más una instantánea de referencia periódica). Cada ejecución queda registrada, de modo que se distingue «sin cambios» de «sin captura».</p>
+    <p>Cada pocos minutos u horas (según la fuente) se consulta el estado que cada operador publica para cada conector (EVSE). Se guarda el código original (<code>status_raw</code>) y una versión normalizada: disponible, cargando, ocupado, reservado, fuera de servicio, <b>operativo</b> o desconocido. Un código que no se sabe interpretar se registra como <code>UNKNOWN</code>; no se inventa ningún dato.</p>
+    <p><b>«Operativo» no es «disponible».</b> España (Mapa REVE) solo publica, para todos los puntos a la vez, si cada uno está operativo o fuera de servicio. Ese estado se guarda como <code>OPERATIONAL</code> y nunca se suma a los «libres». Para España no hay ocupación ni «cargando».</p>
+    <p>Los datos se almacenan solo cuando cambian (más una instantánea de referencia al inicio de cada día UTC). Cada ejecución queda registrada, de modo que se distingue «sin cambios» de «sin captura».</p>
   </div>
 
-  <h2><span class="num">02</span>Limitaciones que conviene conocer</h2>
+  <h2><span class="num">02</span>Limitaciones y sesgos conocidos</h2>
   <div class="card">
     <ul>
-      <li><b>No todas las fuentes distinguen «cargando»</b>. Suiza solo informa «ocupado», que incluye coches cargando y coches aparcados; no es comparable directamente con los Países Bajos o Irlanda.</li>
-      <li><b>Cobertura desigual.</b> Alemania cubre solo las ubicaciones con estado en vivo en MobiData BW (≈50 000). España y Francia aportan hoy el catálogo, no el estado.</li>
-      <li><b>Retrasos y huecos.</b> La captura nominal es cada 15 min (Alemania, cada 3 h), pero el planificador de GitHub puede retrasarla o saltarla. La web indica la antigüedad de cada fuente.</li>
-      <li><b>Lo publicado por el operador no es siempre lo real.</b> Un cargador marcado como disponible puede estar averiado o bloqueado.</li>
+      <li><b>Qué «cargando» es comparable.</b> Solo los Países Bajos, Irlanda, Finlandia, Lituania y Alemania distinguen «cargando». Suiza informa solo «ocupado» (coches cargando o aparcados). España informa solo «operativo» o «fuera de servicio».</li>
+      <li><b>Es el estado declarado por el operador, no una medida independiente.</b> Un punto marcado como libre puede estar averiado, bloqueado o con el sistema sin actualizar. Un punto «fuera de servicio» puede llevar meses sin revisarse.</li>
+      <li><b>Cobertura desigual.</b> Alemania cubre solo las ubicaciones con estado en vivo en MobiData BW (≈50 000). Lituania cuenta «ranuras» de estado, no conectores (no coinciden en ~45 % de las estaciones). Francia solo aporta el catálogo.</li>
+      <li><b>Resolución temporal.</b> La captura nominal es cada 15 min (Alemania cada 3 h; España cada 6 h), pero el planificador de GitHub puede retrasarla o saltarla. Un barrido largo (España ≈ 15 min, Alemania ≈ 40 min) lleva un único sello temporal, el del final de la descarga. El de España se complementa con la hora del último cambio que declara la fuente (<code>src_ts_utc</code>).</li>
+      <li><b>Barridos paginados.</b> España se descarga en ~450 páginas. Si los datos cambian mientras se lee, un punto puede faltar un ciclo y aparecer como «desaparecido» y «reaparecido». Se rechaza todo barrido con menos del 99,9 % de los puntos esperados.</li>
+      <li><b>Husos horarios.</b> Todos los tiempos son UTC. Los patrones por hora y día de la semana omiten las horas sin captura correcta reciente y la hora 00 UTC.</li>
+      <li><b>Muestra.</b> El histórico está en construcción: cada patrón semanal indica los días acumulados y avisa mientras sean menos de 7. Las cifras son descriptivas; no se calculan intervalos de confianza porque las observaciones no son independientes (el mismo punto se mide una y otra vez).</li>
       <li>Las estimaciones (por ejemplo, energía suministrada) se marcarán siempre como <b>estimación, no medida</b>.</li>
     </ul>
   </div>
@@ -43,14 +46,14 @@
     <table>
       <thead><tr><th>País</th><th>Fuente</th><th>Licencia / condiciones</th></tr></thead>
       <tbody>
-        <tr><td>Países Bajos</td><td>NDW / DOT-NL</td><td>Licencia explícita en confirmación con NDW</td></tr>
+        <tr><td>Países Bajos</td><td>NDW / DOT-NL</td><td>Datos abiertos; licencia explícita en confirmación con NDW</td></tr>
         <tr><td>Irlanda</td><td>TII / ZEVI</td><td>CC BY 4.0</td></tr>
         <tr><td>Finlandia</td><td>Fintraffic / Digitraffic</td><td>A confirmar</td></tr>
         <tr><td>Lituania</td><td>Via Lietuva</td><td>CC BY 4.0 (según su documentación)</td></tr>
         <tr><td>Alemania</td><td><a href="https://mobidata-bw.de">MobiData BW / NVBW</a> (OCPDB)</td><td>Datos de operadores bajo CC0 o CC BY 4.0; algunos sin licencia declarada</td></tr>
         <tr><td>Suiza</td><td>© Bundesamt für Energie BFE, <a href="https://www.ich-tanke-strom.ch">ich-tanke-strom.ch</a></td><td>Uso con indicación de la fuente</td></tr>
-        <tr><td>España</td><td>DGT — Punto de Acceso Nacional (NAP)</td><td><a href="https://creativecommons.org/licenses/by/4.0/deed.es">CC BY 4.0</a></td></tr>
-        <tr><td>España</td><td>Mapa REVE — Red Eléctrica de España (en preparación)</td><td>Acceso personal por clave, <b>sin uso comercial</b> y con mención obligatoria de la fuente. Pendiente de confirmar condiciones de histórico y redistribución</td></tr>
+        <tr><td>España</td><td>DGT — Punto de Acceso Nacional (NAP): catálogo, se conserva pero el mapa usa el de REVE</td><td><a href="https://creativecommons.org/licenses/by/4.0/deed.es">CC BY 4.0</a></td></tr>
+        <tr><td>España</td><td><b>Mapa REVE — Red Eléctrica de España</b>: estado operativo y catálogo</td><td>Acceso personal por clave, <b>sin uso comercial</b> y con mención obligatoria de la fuente. Pendiente de confirmar con Red Eléctrica las condiciones de histórico y redistribución</td></tr>
         <tr><td>Francia</td><td>Base nationale des IRVE</td><td><a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence/">Licence Ouverte</a></td></tr>
         <tr><td>Mapa base</td><td>© colaboradores de <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a></td><td>ODbL</td></tr>
       </tbody>

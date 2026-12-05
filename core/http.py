@@ -38,8 +38,12 @@ def _get(url, headers, params, timeout):
     return HttpResult(r.content, r.status_code, int((time.perf_counter() - t0) * 1000))
 
 
-def get(url, *, headers=None, params=None, timeout=120) -> HttpResult:
-    return _get(url, headers, params, timeout)
+def get(url, *, headers=None, params=None, timeout=120, retries=3) -> HttpResult:
+    """retries = intentos totales. Una fuente con su propio bucle de reintentos (p. ej. Alemania ante 429) pasa retries=1
+    para no multiplicar las peticiones contra una API con limite de uso estricto."""
+    if retries == 3:
+        return _get(url, headers, params, timeout)
+    return _get.retry_with(stop=stop_after_attempt(max(1, retries)))(url, headers, params, timeout)
 
 
 def check_budget(storage, source: str, max_per_hour: int) -> None:

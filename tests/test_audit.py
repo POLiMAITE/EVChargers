@@ -1,5 +1,5 @@
 """Regresiones de la auditoria 2026-12-04."""
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -166,3 +166,77 @@ def test_if_missing_omite_fuentes_con_capturas(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(R, "run_layer", lambda storage, conn, layer: calls.append(conn.name) or True)
     assert R.main(["static", "--sources", "de_mobidata,es_reve", "--if-missing"]) == 0
     assert calls == ["es_reve"] and "se omite" in capsys.readouterr().out
+
+
+def test_429_activa_enfriamiento_y_bloquea_ejecuciones_siguientes(tmp_path):
+    from datetime import timedelta
+    from jobs import run as R
+    from connectors.base import Connector
+    from connectors.es_reve.connector import RateLimited
+
+    class Quemado(Connector):
+        name, country, layers = "x429", "ES", ("dynamic",)
+        calls = 0
+        def fetch_dynamic(self):
+            Quemado.calls += 1
+            raise RateLimited("429")
+
+    st = LocalStorage(str(tmp_path))
+    assert R.run_layer(st, Quemado(), "dynamic") is False and Quemado.calls == 1
+    assert R.run_layer(st, Quemado(), "dynamic") is False and Quemado.calls == 1  # bloqueado: no llama a la API
+    # cuando pasa la hora de espera, vuelve a intentarlo
+    now = datetime.now(timezone.utc)
+    R.set_cooldown(st, "x429", now - timedelta(hours=3))
+    assert R.run_layer(st, Quemado(), "dynamic") is False and Quemado.calls == 2
+
+
+def test_presupuesto_de_ejecuciones_por_hora_de_reve():
+    from connectors.es_reve.connector import EsReve
+    assert EsReve.max_requests_per_hour == 3
+
+
+def test_keyframe_parcial_frente_a_ayer_se_rechaza(tmp_path):
+    st = LocalStorage(str(tmp_path))
+    full = {str(i): (1, "AVAILABLE") for i in range(10)}
+    cdc.write_cycle(st, "x", "NL", full, "r1", datetime(2026, 12, 3, 5, 0, tzinfo=timezone.utc))
+    with pytest.raises(cdc.PartialFeedError):  # primer ciclo del dia siguiente con 2 de 10 EVSE
+        cdc.write_cycle(st, "x", "NL", {"0": (1, "AVAILABLE"), "1": (1, "AVAILABLE")}, "r2",
+                        datetime(2026, 12, 4, 0, 2, tzinfo=timezone.utc))
+    assert cdc.write_cycle(st, "x", "NL", full, "r3", datetime(2026, 12, 4, 0, 17, tzinfo=timezone.utc)) == 10  # el completo si
+
+
+def test_compactacion_recupera_dias_saltados(tmp_path):
+    from jobs.compact import compact_previous_day
+    st = LocalStorage(str(tmp_path))
+    now = datetime.now(timezone.utc)
+    for back in (2, 3):  # dos dias atras y tres dias atras con ficheros sin compactar
+        d = now - timedelta(days=back)
+        cdc.write_cycle(st, "x", "NL", {"a": (1, "A")}, "k", d.replace(hour=0, minute=1))
+        cdc.write_cycle(st, "x", "NL", {"a": (2, "B")}, "e1", d.replace(hour=1))
+        cdc.write_cycle(st, "x", "NL", {"a": (1, "C")}, "e2", d.replace(hour=2))
+    import jobs.run as R
+    monkey_sources = ["x"]
+    from jobs import compact as K
+    orig = K.compact_day
+    K.compact_day = lambda storage, day, sources=None: orig(storage, day, sources=monkey_sources)
+    try:
+        compact_previous_day(st)
+    finally:
+        K.compact_day = orig
+    for back in (2, 3):
+        pfx = cdc.part_prefix("x", "NL", now - timedelta(days=back))
+        assert [k.rsplit("/", 1)[-1] for k in st.list(pfx)] == ["events.parquet", "keyframe.parquet"]
+
+
+def test_perfil_horario_omite_horas_sin_captura_reciente(tmp_path):
+    from jobs import profiles as P
+    from core.runlog import log_run
+    st = LocalStorage(str(tmp_path))
+    day = datetime(2026, 12, 4, tzinfo=timezone.utc)
+    cdc.write_cycle(st, "nl_ndw", "NL", {"a": (5, "CHARGING")}, "k", T(0, 5))
+    for h in (1, 2, 8, 9):  # capturas correctas en 01, 02, 08 y 09; hueco de 02:00 a 08:00
+        log_run(st, dict(run_id="r%d" % h, ts_utc=T(h, 1), source="nl_ndw", layer="dynamic", ok=True))
+    P.profile_day(st, "nl_ndw", day)
+    rows = S.read_parquet_bytes(st.get("meta/daily_profile/source=nl_ndw/date=2026-12-04/profile.parquet"))
+    hours = sorted(r["hour"] for r in rows)
+    assert hours == [2, 3, 9, 10]  # cada hora necesita una captura ok en los 90 min ANTERIORES; la de 01:01 no cubre las 01:00; 04-08 y 11+ quedan vacias
