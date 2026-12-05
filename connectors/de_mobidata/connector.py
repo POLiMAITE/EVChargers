@@ -55,6 +55,7 @@ class DeMobidata(OcpiConnector):
     name = "de_mobidata"
     country = "DE"
     layers = ("dynamic", "static")
+    confirm_missing = True
     slow = True  # cadencia propia (3 h dinamico, semanal estatico): fuera de los ciclos por defecto
     mapping_file = Path(__file__).parent.parent / "nl_ndw" / "mapping.yaml"  # vocabulario OCPI
 

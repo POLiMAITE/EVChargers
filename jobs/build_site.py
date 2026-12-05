@@ -8,6 +8,7 @@ Produce:
   points.json   estaciones agrupadas para el mapa (arrays compactos)
 """
 import argparse
+import hashlib
 import io
 import json
 import shutil
@@ -25,6 +26,7 @@ from core import schemas as S
 from core.clean import coord_ok
 from core.storage import get_storage
 
+MAX_AGE_MIN = 120  # un valor horario del patron semanal solo cuenta si la ultima captura es de hace <= 120 min
 NON_OPERATIONAL_RAW = {"REMOVED", "PLANNED", "EvseNotFound", "__MISSING__"}  # no cuentan como cargador operativo
 SOURCES = {  # nombre mostrado, pais, tiene_estado_en_vivo, distingue_CHARGING
     "nl_ndw": ("Países Bajos", "NL", True, True),
@@ -126,6 +128,9 @@ def _weekly(storage):
         for r in t.to_pylist():
             src = r["source"]
             if src not in SOURCES or not r["n"]:
+                continue
+            if (r.get("age_min") or 0) > MAX_AGE_MIN:
+                continue  # la hora hereda un estado de una captura demasiado antigua (p. ej. REVE cada 6 h): no se promedia
                 continue
             if src in OPERATIONAL_ONLY:  # solo informa operativo/averiado: el patron util es el % fuera de servicio
                 num = r["out_of_order"]
@@ -266,6 +271,12 @@ def build(storage, out: Path, now: datetime | None = None):
     shutil.copy(page.with_name("style.css"), out / "style.css")
     shutil.copy(page.with_name("app.js"), out / "app.js")
     shutil.copytree(page.with_name("fonts"), out / "fonts", dirs_exist_ok=True)
+    # Version por contenido en los recursos: GitHub Pages cachea ~10 min y un index.html antiguo con un app.js nuevo (o al reves) rompe la web
+    ver = hashlib.sha256((out / "app.js").read_bytes() + (out / "style.css").read_bytes()).hexdigest()[:10]
+    for name in ("index.html", "metodologia.html"):
+        f = out / name
+        f.write_text(f.read_text(encoding="utf-8").replace('src="app.js"', f'src="app.js?v={ver}"')
+                     .replace('href="style.css"', f'href="style.css?v={ver}"'), encoding="utf-8")
     (out / ".nojekyll").write_text("")
     return summary
 

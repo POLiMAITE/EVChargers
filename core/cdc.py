@@ -7,6 +7,7 @@ Cada ejecucion escribe SOLO los EVSE cuyo estado o codigo original cambio, y un 
 escribe un keyframe completo. Un "no evento" solo significa "sin cambios" si ingestion_runs muestra una ejecucion
 correcta en esa ventana.
 """
+import json
 import os
 from datetime import datetime, timedelta, timezone
 
@@ -71,7 +72,24 @@ def load_state(storage, prefix: str) -> dict:
     return _fold(kf + ev)
 
 
-def write_cycle(storage, source, country, new, run_id, ts: datetime | None = None) -> int:
+def _force() -> bool:
+    return os.getenv("FORCE_KEYFRAME") == "1"
+
+
+def _confirm_missing(storage, source, changes) -> list:
+    """Fuentes paginadas sobre datos que cambian: un EVSE que falta UN solo barrido puede ser una pagina desplazada.
+    Solo se emite su tombstone si tambien faltaba en el barrido anterior (el candidato se guarda en state/)."""
+    key = f"state/missing_{source}.json"
+    raw = storage.get(key)
+    pending = set(json.loads(raw)) if raw else set()
+    gone = {c[0] for c in changes if c[2] == MISSING_RAW}
+    confirmed = gone & pending
+    if gone - confirmed or pending:
+        storage.put(key, json.dumps(sorted(gone - confirmed)).encode())
+    return [c for c in changes if c[2] != MISSING_RAW or c[0] in confirmed]
+
+
+def write_cycle(storage, source, country, new, run_id, ts: datetime | None = None, confirm_missing: bool = False) -> int:
     ts = ts or datetime.now(timezone.utc).replace(microsecond=0)
     prefix = part_prefix(source, country, ts)
 
@@ -82,16 +100,18 @@ def write_cycle(storage, source, country, new, run_id, ts: datetime | None = Non
     if storage.get(prefix + "keyframe.parquet") is None:
         # el keyframe fija la linea base del dia: tampoco se acepta un feed parcial frente al estado final de ayer
         # FORCE_KEYFRAME=1: la fuente cambio de verdad (purga, nuevo feed) y el nuevo recuento es el correcto
-        yesterday = {} if os.getenv("FORCE_KEYFRAME") == "1" else load_state(storage, part_prefix(source, country, ts - timedelta(days=1)))
+        yesterday = {} if _force() else load_state(storage, part_prefix(source, country, ts - timedelta(days=1)))
         if yesterday and len(new) < PARTIAL_FEED_RATIO * len(yesterday):
             raise PartialFeedError(f"keyframe parcial: {len(new)} EVSE frente a {len(yesterday)} de ayer; no se escribe (si el cambio es real: FORCE_KEYFRAME=1)")
         storage.put(prefix + "keyframe.parquet", S.to_parquet_bytes(mk((k, v[0], v[1], v[2] if len(v) > 2 else None) for k, v in new.items()), S.EVENTS))
         return len(new)
     kf, ev, keys = _load_rows(storage, prefix)
     prev = _fold(kf + ev)
-    if prev and len(new) < PARTIAL_FEED_RATIO * len(prev):
-        raise PartialFeedError(f"feed parcial: {len(new)} EVSE frente a {len(prev)} activos; no se escribe")
+    if prev and len(new) < PARTIAL_FEED_RATIO * len(prev) and not _force():
+        raise PartialFeedError(f"feed parcial: {len(new)} EVSE frente a {len(prev)} activos; no se escribe (si la caida es real: FORCE_KEYFRAME=1)")
     changes = diff(prev, new)
+    if confirm_missing:
+        changes = _confirm_missing(storage, source, changes)
     if changes:
         evs = mk(changes)
         if len(keys) + 1 >= MERGE_AT:  # fusionar: un solo fichero con todos los eventos del dia (put antes que delete)

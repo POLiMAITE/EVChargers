@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
 <title>Metodología, fuentes y cómo citar — Cargadores de coches eléctricos en Europa</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'none'">
 <link rel="stylesheet" href="style.css">
@@ -34,7 +35,7 @@
       <li><b>Es el estado declarado por el operador, no una medida independiente.</b> Un punto marcado como libre puede estar averiado, bloqueado o con el sistema sin actualizar. Un punto «fuera de servicio» puede llevar meses sin revisarse.</li>
       <li><b>Cobertura desigual.</b> Alemania cubre solo las ubicaciones con estado en vivo en MobiData BW (≈50 000). Lituania cuenta «ranuras» de estado, no conectores (no coinciden en ~45 % de las estaciones). Francia solo aporta el catálogo.</li>
       <li><b>Resolución temporal.</b> La captura nominal es cada 15 min (Alemania cada 3 h; España cada 6 h), pero el planificador de GitHub puede retrasarla o saltarla. Un barrido largo (España ≈ 15 min, Alemania ≈ 40 min) lleva un único sello temporal, el del final de la descarga. El de España se complementa con la hora del último cambio que declara la fuente (<code>src_ts_utc</code>).</li>
-      <li><b>Barridos paginados.</b> España se descarga en ~450 páginas. Si los datos cambian mientras se lee, un punto puede faltar un ciclo y aparecer como «desaparecido» y «reaparecido». Se rechaza todo barrido con menos del 99,9 % de los puntos esperados.</li>
+      <li><b>Barridos paginados.</b> España se descarga en ~450 páginas. Si los datos cambian mientras se lee, un punto puede faltar un ciclo y aparecer como «desaparecido» y «reaparecido». Se rechaza todo barrido con menos del 99,9 % de los puntos esperados, y un punto solo se marca como desaparecido si falta en dos barridos seguidos.</li>
       <li><b>Husos horarios.</b> Todos los tiempos son UTC. Los patrones por hora y día de la semana omiten las horas sin captura correcta reciente y la hora 00 UTC.</li>
       <li><b>Muestra.</b> El histórico está en construcción: cada patrón semanal indica los días acumulados y avisa mientras sean menos de 7. Las cifras son descriptivas; no se calculan intervalos de confianza porque las observaciones no son independientes (el mismo punto se mide una y otra vez).</li>
       <li>Las estimaciones (por ejemplo, energía suministrada) se marcarán siempre como <b>estimación, no medida</b>.</li>

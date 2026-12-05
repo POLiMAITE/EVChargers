@@ -21,14 +21,15 @@ def _merge(storage, keys, out_key, sort_by=None):
             storage.delete(k)
 
 
-def compact_day(storage, day: datetime, sources=None) -> int:
+def compact_day(storage, day: datetime, sources=None, listings=None) -> int:
+    """listings: {fuente: [claves]} ya leido (compact_previous_day lista UNA vez por fuente en vez de una por dia)."""
     if sources is None:
         from jobs.run import REGISTRY
         sources = list(REGISTRY)
     tag = f"year={day:%Y}/month={day:%m}/day={day:%d}/"
     groups = defaultdict(list)
     for src in sources:
-        for k in storage.list(f"dynamic/source={src}/"):
+        for k in (listings[src] if listings and src in listings else storage.list(f"dynamic/source={src}/")):
             name = k.rsplit("/", 1)[-1]
             if tag in k and name.startswith("events"):
                 groups[k.rsplit("/", 1)[0]].append(k)
@@ -48,7 +49,9 @@ def compact_day(storage, day: datetime, sources=None) -> int:
 def compact_previous_day(storage, lookback=7):
     """Compacta los ultimos `lookback` dias completos (si un dia el proceso diario falla, el siguiente lo recupera).
     Es idempotente: los dias ya compactados no se tocan."""
+    from jobs.run import REGISTRY
     now = datetime.now(timezone.utc)
-    n = sum(compact_day(storage, now - timedelta(days=i)) for i in range(1, lookback + 1))
+    listings = {src: storage.list(f"dynamic/source={src}/") for src in REGISTRY}
+    n = sum(compact_day(storage, now - timedelta(days=i), listings=listings) for i in range(1, lookback + 1))
     storage.flush()
     print(f"[compact] ficheros fusionados: {n}")

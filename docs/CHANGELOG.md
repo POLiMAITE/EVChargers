@@ -1,5 +1,13 @@
 # Changelog (más reciente arriba)
 
+## 2026-12-05 (tercera ronda de auditoría)
+- **Tombstones confirmados** (`confirm_missing`, REVE y Alemania): un EVSE solo se da por desaparecido si falta en dos barridos seguidos (`state/missing_<fuente>.json`).
+- **`FORCE_KEYFRAME=1`** también fuerza el keyframe ante caídas intradía; inputs `force_keyframe` (dynamic, reve, dynamic-slow) y `sources` (dynamic) en `workflow_dispatch`.
+- **Perfil horario:** campo `age_min`; el patrón semanal descarta celdas con más de 120 min desde la última captura correcta.
+- **Compactación:** un solo listado por fuente y ventana de 7 días.
+- **Web:** `?v=<hash>` en `app.js`/`style.css`; la forma (círculo, cuadrado, rombo, anillo) distingue el estado además del color; el tooltip de las gráficas se anuncia (`aria-live`) y el foco se conserva al refrescar.
+- Tests: 66.
+
 ## 2026-12-04 (ampliación)
 - **Alemania** (`de_mobidata`, MobiData BW): conector parcial con paginación, pausas y reintentos ante 429; workflows `dynamic-slow` (3 h) y `static-slow` (semanal). Conectores marcados `slow` quedan fuera de los ciclos por defecto.
 - **Rendimiento:** los eventos del día se fusionan en un solo fichero al llegar a 8 (acota las lecturas por ciclo; antes crecían sin límite).

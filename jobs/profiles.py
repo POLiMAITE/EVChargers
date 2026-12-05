@@ -1,7 +1,7 @@
 """Perfil horario diario por fuente (para el patron semanal de la web y el estudio). python -m jobs.profiles [--days N] [--day YYYY-MM-DD]
 
 Para cada fuente en vivo y dia UTC completo reproduce el estado en cada hora en punto y guarda los recuentos:
-meta/daily_profile/source=S/date=D/profile.parquet  (hour, n, charging, available, occupied, out_of_order, unknown, operational; los ficheros antiguos no traen `operational`).
+meta/daily_profile/source=S/date=D/profile.parquet  (hour, n, charging, available, occupied, out_of_order, unknown, operational, age_min; los ficheros antiguos no traen `operational` ni `age_min`).
 Idempotente. La web lee estos ficheros pequenos en lugar de reprocesar todos los eventos.
 """
 import argparse
@@ -17,7 +17,8 @@ from jobs.build_site import CADENCE_MIN, SOURCES, ST, _day_tables, _load_runs, r
 
 PROFILE = pa.schema([("source", pa.string()), ("date", pa.string()), ("hour", pa.int8()), ("n", pa.int32()),
                      ("charging", pa.int32()), ("available", pa.int32()), ("occupied", pa.int32()),
-                     ("out_of_order", pa.int32()), ("unknown", pa.int32()), ("operational", pa.int32())])
+                     ("out_of_order", pa.int32()), ("unknown", pa.int32()), ("operational", pa.int32()),
+                     ("age_min", pa.int32())])  # minutos desde la ultima captura correcta (la hora hereda ese estado)
 
 
 def profile_day(storage, src, day: datetime):
@@ -36,12 +37,14 @@ def profile_day(storage, src, day: datetime):
         n = sum(c.values())
         if n <= 0:
             continue  # hora anterior al primer keyframe
-        if not any(ts - window <= t <= ts for t in ok_ts):
+        prior = [t for t in ok_ts if ts - window <= t <= ts]
+        if not prior:
             continue  # sin captura correcta reciente: celda vacia, no estado heredado
+        age = int((ts - max(prior)).total_seconds() // 60)
         rows.append(dict(source=src, date=f"{day:%Y-%m-%d}", hour=ts.hour, n=n, charging=c.get(ST["CHARGING"], 0),
                          available=c.get(ST["AVAILABLE"], 0), occupied=c.get(ST["OCCUPIED"], 0) + c.get(ST["RESERVED"], 0),
                          out_of_order=c.get(ST["OUT_OF_ORDER"], 0), unknown=c.get(ST["UNKNOWN"], 0),
-                         operational=c.get(ST["OPERATIONAL"], 0)))
+                         operational=c.get(ST["OPERATIONAL"], 0), age_min=age))
     if rows:
         storage.put(f"meta/daily_profile/source={src}/date={day:%Y-%m-%d}/profile.parquet", S.to_parquet_bytes(rows, PROFILE))
     return len(rows)

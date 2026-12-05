@@ -6,7 +6,12 @@ on:
   schedule:
     - cron: "10 1,7,13,19 * * *"
     - cron: "40 4 * * *"
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      force_keyframe:
+        description: "Aceptar un recuento muy inferior al de antes (la fuente cambio de verdad). Solo si se ha descartado un feed parcial."
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -24,6 +29,7 @@ jobs:
       - run: python -m jobs.run dynamic --sources es_reve
         if: ${{ github.event.schedule != '40 4 * * *' }}   # el cron de las 04:40 solo captura el catalogo (evita un 5.o barrido diario)
         env:
+          FORCE_KEYFRAME: ${{ inputs.force_keyframe && '1' || '0' }}
           HF_REPO: ${{ secrets.HF_REPO }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           REVE_API_KEY: ${{ secrets.REVE_API_KEY }}

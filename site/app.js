@@ -9,6 +9,8 @@ const fmt=new Intl.NumberFormat("es-ES");
 let SUM,SER,PTS,activeCountry="ALL",activeStates=new Set(["free","busy","ooo","nodata"]),map;
 
 const el=(t,a={},...ch)=>{const e=document.createElement(t);for(const[k,v]of Object.entries(a))k==="text"?e.textContent=v:e.setAttribute(k,v);ch.forEach(c=>e.append(c));return e};
+const SHAPE={"Libres":"","Operativos":"","Cargando":"sq","Ocupados":"sq","Fuera de servicio":"di","Desconocido":"ring"};
+const dotEl=(col,name)=>{const k=SHAPE[name]||"";return el("span",{class:"dot"+(k?" "+k:""),style:`background:${col}`})};
 const ago=iso=>{if(!iso)return null;const m=Math.round((Date.now()-new Date(iso))/60000);return m<1?"hace menos de 1 min":m<60?`hace ${m} min`:m<1440?`hace ${Math.floor(m/60)} h ${m%60} min`:`hace ${Math.floor(m/1440)} d`};
 const health=(iso,cad=15)=>{if(!iso)return["✕","Sin datos"];const m=(Date.now()-new Date(iso))/60000;return m<=cad*3?["✓","Al día"]:m<=Math.max(180,cad*4)?["!","Retrasado"]:["✕","Sin captura reciente"]};
 
@@ -60,12 +62,12 @@ function kpis(){const box=document.getElementById("kpis");
     else if(s.live){const[i,t]=health(s.last_capture_utc,s.cadence_min);
       c.append(el("div",{class:"lbl",text:`${i} ${t} · última captura ${ago(s.last_capture_utc)||"—"}`}));
       if(s.operational_only){c.append(el("div",{class:"big",text:`${(s.pct_operational||0).toFixed(1)} % operativos`}));c.append(el("div",{class:"lbl",text:`de ${fmt.format(s.evse_total)} puntos · solo informa operativo / fuera de servicio, no distingue libre u ocupado`}));
-        [["Operativos",s.pct_operational||0,COL.free],["Fuera de servicio",s.pct_out_of_order,COL.ooo],["Desconocido",s.pct_unknown,COL.nodata]].forEach(([n,v,col])=>{const r=el("div",{class:"row"});const l=el("span");l.append(el("span",{class:"dot",style:`background:${col}`}),n);r.append(l,el("b",{text:v.toFixed(1)+" %"}));c.append(r)});
+        [["Operativos",s.pct_operational||0,COL.free],["Fuera de servicio",s.pct_out_of_order,COL.ooo],["Desconocido",s.pct_unknown,COL.nodata]].forEach(([n,v,col])=>{const r=el("div",{class:"row"});const l=el("span");l.append(dotEl(col,n),n);r.append(l,el("b",{text:v.toFixed(1)+" %"}));c.append(r)});
         c.append(el("div",{class:"row"},el("span",{text:"Capturas 24 h"}),el("b",{text:`${s.runs_ok_24h}/${s.runs_24h}`})));box.append(c);return}
       c.append(el("div",{class:"big",text:s.has_charging?`${s.pct_charging.toFixed(1)} % cargando`:`${(s.pct_occupied).toFixed(1)} % ocupados`}));
       c.append(el("div",{class:"lbl",text:`de ${fmt.format(s.evse_total)} puntos`}));
       const rows=[["Libres",s.pct_available,COL.free],s.has_charging?["Cargando",s.pct_charging,COL.busy]:["Ocupados",s.pct_occupied,COL.busy],["Fuera de servicio",s.pct_out_of_order,COL.ooo],["Desconocido",s.pct_unknown,COL.nodata]];
-      rows.forEach(([n,v,col])=>{const r=el("div",{class:"row"});const l=el("span");l.append(el("span",{class:"dot",style:`background:${col}`}),n);r.append(l,el("b",{text:v.toFixed(1)+" %"}));c.append(r)});
+      rows.forEach(([n,v,col])=>{const r=el("div",{class:"row"});const l=el("span");l.append(dotEl(col,n),n);r.append(l,el("b",{text:v.toFixed(1)+" %"}));c.append(r)});
       c.append(el("div",{class:"row"},el("span",{text:"Capturas 24 h"}),el("b",{text:`${s.runs_ok_24h}/${s.runs_24h}`})));
     }else{
       c.append(el("div",{class:"lbl",text:"Solo catálogo (sin estado en vivo)"}));
@@ -89,8 +91,8 @@ function filters(){
   legend();
 }
 function legend(){const lg=document.getElementById("legend");lg.textContent="";
-  const items=colorMode==="power"?POW.map(x=>[x[1],x[2]]).concat([["#8a8a8a","Potencia desconocida"]]):Object.keys(STATE_LABEL).map(k=>[COL[k],STATE_LABEL[k]]);
-  items.forEach(([c,t])=>{const s=el("span");s.append(el("span",{class:"dot",style:`background:${c}`}),t);lg.append(s)})}
+  const items=colorMode==="power"?POW.map(x=>[x[1],x[2]]).concat([["#8a8a8a","Potencia desconocida"]]):Object.keys(STATE_LABEL).map(k=>[COL[k],STATE_LABEL[k],{free:"",busy:"sq",ooo:"di",nodata:"ring"}[k]]);
+  items.forEach(([c,t,k])=>{const s=el("span");s.append(el("span",{class:"dot"+(k?" "+k:""),style:`background:${c}`}),t);lg.append(s)})}
 function paint(){if(!map||!map.getLayer("pt"))return;
   map.setPaintProperty("pt","circle-color",colorMode==="power"?["step",["get","kw"],"#8a8a8a",.001,POW[0][1],22.001,POW[1][1],50.001,POW[2][1],150.001,POW[3][1]]
     :["match",["get","st"],"free",COL.free,"busy",COL.busy,"ooo",COL.ooo,COL.nodata])}
@@ -123,7 +125,7 @@ function refresh(){const s=map&&map.getSource("st");if(s)s.setData(features())}
 
 /* ---- gráficas SVG (una escala, leyenda siempre con >=2 series, tooltip con cruceta) ---- */
 function lineChart(boxId,tipId,series,field,colors){
-  const box=document.getElementById(boxId),tip=document.getElementById(tipId);box.textContent="";
+  const box=document.getElementById(boxId),tip=document.getElementById(tipId);const hadFocus=box.contains(document.activeElement);box.textContent="";tip.setAttribute("aria-live","polite");tip.setAttribute("role","status");
   const data=series.map(s=>({name:s.name,color:s.color,pts:(SER[s.id]||[]).map(d=>({t:new Date(d.t).getTime(),v:d[field]}))})).filter(s=>s.pts.length>1);
   if(!data.length){box.append(el("p",{class:"sub",text:"Aún no hay suficientes capturas (se necesitan al menos 2)."}));return}
   const W=520,H=230,m={l:40,r:12,t:10,b:24};const all=data.flatMap(s=>s.pts);
@@ -148,7 +150,7 @@ function lineChart(boxId,tipId,series,field,colors){
   hit.addEventListener("pointermove",e=>show(e.clientX));hit.addEventListener("pointerleave",hide);
   hit.addEventListener("focus",()=>atIdx(ki));hit.addEventListener("blur",hide);
   hit.addEventListener("keydown",e=>{const k=e.key;if(k==="ArrowLeft")atIdx(ki-1);else if(k==="ArrowRight")atIdx(ki+1);else if(k==="Home")atIdx(0);else if(k==="End")atIdx(data[0].pts.length-1);else return;e.preventDefault()});
-  box.append(svg);
+  box.append(svg);if(hadFocus)hit.focus();
   if(data.length>=2){const lg=el("div",{class:"legend"});data.forEach(s=>{const sp=el("span");sp.append(el("span",{class:"key",style:`background:${s.color}`}),s.name);lg.append(sp)});box.append(lg)}
 }
 function charts(){
@@ -185,5 +187,5 @@ function quality(){const Q=SUM.quality||{},box=document.getElementById("qTable")
 function table(){document.getElementById("table").textContent="";const t=el("table"),h=el("tr");["Fuente","Puntos","Libres %","Cargando %","Ocupados %","Fuera serv. %","Desconocido %","Última captura (UTC)"].forEach(x=>h.append(el("th",{text:x})));t.append(h);
   SUM.sources.forEach(s=>{const r=el("tr");const v=x=>s.live?x.toFixed(1):"—";[s.name,fmt.format(s.evse_total),v(s.pct_available||0),s.live&&s.has_charging?v(s.pct_charging):"—",v(s.pct_occupied||0),v(s.pct_out_of_order||0),v(s.pct_unknown||0),s.last_capture_utc?s.last_capture_utc.replace("T"," ").slice(0,16):"—"].forEach(x=>r.append(el("td",{text:x})));t.append(r)});
   document.getElementById("table").append(t)}
-document.getElementById("toTable").addEventListener("click",()=>{document.getElementById("tableDetails").open=true});
+document.getElementById("toTable")?.addEventListener("click",()=>{document.getElementById("tableDetails").open=true});
 load();setInterval(()=>{if(SUM)header()},60000);setInterval(()=>{if(!document.hidden&&SUM)softRefresh()},600000);document.addEventListener("visibilitychange",()=>{if(!document.hidden&&SUM&&Date.now()-new Date(SUM.generated_utc)>900000)softRefresh()});

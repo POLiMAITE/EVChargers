@@ -3,7 +3,12 @@ name: dynamic-slow
 on:
   schedule:
     - cron: "20 */3 * * *"
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      force_keyframe:
+        description: "Aceptar un recuento muy inferior al de antes (la fuente cambio de verdad). Solo si se ha descartado un feed parcial."
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -20,6 +25,7 @@ jobs:
       - run: pip install -r requirements.txt
       - run: python -m jobs.run dynamic --sources de_mobidata
         env:
+          FORCE_KEYFRAME: ${{ inputs.force_keyframe && '1' || '0' }}
           HF_REPO: ${{ secrets.HF_REPO }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
       # Autocuracion: si Alemania aun no tiene catalogo (static-slow solo corre los domingos y el cron de GitHub falla), se captura ahora.

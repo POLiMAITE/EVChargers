@@ -92,7 +92,8 @@ def run_layer(storage, conn, layer):
         if n == 0:
             raise ValueError("respuesta vacia")
         if layer == "dynamic":
-            rec["events_written"] = cdc.write_cycle(storage, conn.name, conn.country, data, rec["run_id"], ts)
+            rec["events_written"] = cdc.write_cycle(storage, conn.name, conn.country, data, rec["run_id"], ts,
+                                                     confirm_missing=conn.confirm_missing)
         else:
             hkey, h = f"state/{layer}_hash_{conn.name}.txt", _hash_rows(data, layer)
             old = storage.get(hkey)

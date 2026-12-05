@@ -219,7 +219,7 @@ def test_compactacion_recupera_dias_saltados(tmp_path):
     monkey_sources = ["x"]
     from jobs import compact as K
     orig = K.compact_day
-    K.compact_day = lambda storage, day, sources=None: orig(storage, day, sources=monkey_sources)
+    K.compact_day = lambda storage, day, sources=None, listings=None: orig(storage, day, sources=monkey_sources)
     try:
         compact_previous_day(st)
     finally:
@@ -300,3 +300,78 @@ def test_fichero_borrado_por_la_compactacion_no_rompe_el_ciclo(tmp_path):
 def test_solo_reve_activa_el_enfriamiento():
     from jobs.run import REGISTRY
     assert {n for n, c in REGISTRY.items() if c.cooldown_on_429} == {"es_reve"}
+
+
+def test_tombstone_solo_si_falta_en_dos_barridos_seguidos(tmp_path):
+    st = LocalStorage(str(tmp_path))
+    full = {"a": (1, "x"), "b": (1, "x"), "c": (1, "x")}
+    prefix = cdc.part_prefix("p", "ES", T(0))
+    cdc.write_cycle(st, "p", "ES", full, "r0", T(0, 1), confirm_missing=True)
+    sin_b = {"a": (1, "x"), "c": (1, "x")}
+    assert cdc.write_cycle(st, "p", "ES", sin_b, "r1", T(1), confirm_missing=True) == 0  # 1.er barrido sin b: pagina desplazada?
+    assert cdc.load_state(st, prefix)["b"] == (1, "x")
+    assert cdc.write_cycle(st, "p", "ES", full, "r2", T(2), confirm_missing=True) == 0  # b reaparece: sin evento ni hueco
+    assert cdc.write_cycle(st, "p", "ES", sin_b, "r3", T(3), confirm_missing=True) == 0
+    assert cdc.write_cycle(st, "p", "ES", sin_b, "r4", T(4), confirm_missing=True) == 1  # 2.o barrido seguido: ahora si
+    assert "b" not in cdc.load_state(st, prefix)
+    assert cdc.write_cycle(st, "p", "ES", {"a": (1, "x"), "b": (1, "x"), "c": (1, "x")}, "r5", T(5), confirm_missing=True) == 1  # vuelve como nuevo
+
+
+def test_force_keyframe_tambien_acepta_una_caida_intradia(tmp_path, monkeypatch):
+    st = LocalStorage(str(tmp_path))
+    cdc.write_cycle(st, "x", "NL", {str(i): (1, "A") for i in range(10)}, "r1", T(0, 1))
+    with pytest.raises(cdc.PartialFeedError, match="FORCE_KEYFRAME"):
+        cdc.write_cycle(st, "x", "NL", {"0": (1, "A")}, "r2", T(1))
+    monkeypatch.setenv("FORCE_KEYFRAME", "1")
+    assert cdc.write_cycle(st, "x", "NL", {"0": (1, "A")}, "r3", T(2)) == 9  # 9 tombstones: la fuente cayo de verdad
+
+
+def test_solo_las_fuentes_paginadas_confirman_desapariciones():
+    from jobs.run import REGISTRY
+    assert {n for n, c in REGISTRY.items() if c.confirm_missing} == {"es_reve", "de_mobidata"}
+
+
+def test_perfil_horario_guarda_la_edad_y_el_patron_semanal_descarta_las_antiguas(tmp_path):
+    from jobs import profiles as P, build_site as B
+    st = LocalStorage(str(tmp_path))
+    rows = [dict(source="nl_ndw", date="2026-12-01", hour=h, n=100, charging=50 if h == 5 else 10, available=0, occupied=0,
+                 out_of_order=0, unknown=0, operational=0, age_min=400 if h == 5 else 10) for h in (5, 6)]
+    st.put("meta/daily_profile/source=nl_ndw/date=2026-12-01/profile.parquet", S.to_parquet_bytes(rows, P.PROFILE))
+    g = B._weekly(st)["nl_ndw"]["grid"][1]  # 2026-12-01 es martes
+    assert g[5] is None and g[6] == 10.0  # la hora 5 hereda una captura de hace 400 min: no se promedia
+
+
+def test_compactacion_con_src_ts_mezclado(tmp_path):
+    from jobs.compact import compact_day
+    st = LocalStorage(str(tmp_path))
+    d = T(0)
+    cdc.write_cycle(st, "x", "ES", {"a": (6, "true", T(0, 1))}, "k", T(0, 1))
+    for h in range(1, 10):  # fusion intradia + compactacion con y sin src_ts
+        cdc.write_cycle(st, "x", "ES", {"a": (3 if h % 2 else 6, str(h), T(h) if h % 3 else None)}, "e%d" % h, T(h))
+    assert compact_day(st, d, sources=["x"]) > 0
+    ev = S.read_parquet_bytes(st.get(cdc.part_prefix("x", "ES", d) + "events.parquet"))
+    assert len(ev) == 9 and any(r["src_ts_utc"] is None for r in ev) and any(r["src_ts_utc"] is not None for r in ev)
+
+
+def test_http_get_retries_1_hace_un_solo_intento_y_el_defecto_tres(monkeypatch):
+    import httpx
+    from core import http
+    monkeypatch.setattr(http.time, "sleep", lambda s: None)
+    monkeypatch.setattr("tenacity.nap.time.sleep", lambda s: None)
+    intentos = []
+
+    class Cli:
+        def __init__(self, **kw): pass
+        def __enter__(self): return self
+        def __exit__(self, *a): pass
+        def get(self, url, headers=None, params=None):
+            intentos.append(1)
+            return httpx.Response(429, request=httpx.Request("GET", url))
+    monkeypatch.setattr(http.httpx, "Client", Cli)
+    with pytest.raises(httpx.HTTPStatusError):
+        http.get("http://x", retries=1)
+    assert len(intentos) == 1
+    intentos.clear()
+    with pytest.raises(httpx.HTTPStatusError):
+        http.get("http://x")
+    assert len(intentos) == 3

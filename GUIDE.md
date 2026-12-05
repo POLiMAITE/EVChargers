@@ -124,3 +124,11 @@ entre operadores; NAP = Punto de Acceso Nacional (reglamento AFIR de la UE); CDC
 - **Keyframe rechazado por recuento bajo:** `PartialFeedError` ("keyframe parcial") si el primer ciclo del día trae < 50 % de los EVSE de ayer. Si la fuente cambió de verdad: ejecutar `dynamic-15min` a mano con `force_keyframe` marcado (o `FORCE_KEYFRAME=1` en local).
 - **Captura:** `dynamic.yml` = cron `2,32 * * * *`, 2 ciclos por ejecución. Grupos de concurrencia: `datalogger` (dinámico), `datalogger-daily`, `datalogger-reve`, `datalogger-slow` (Alemania), `pages`. GitHub conserva UNA ejecución pendiente por grupo: no compartir grupo entre procesos largos y capturas.
 - **Tests aislados:** `tests/conftest.py` limpia credenciales y bloquea la red. `tests/test_workflows.py` valida YAML, SHA y secretos; `tests/test_site.py` valida CSP y contraste.
+
+
+## 11. Ronda 2026-12-05 (resumen operativo)
+- `confirm_missing`: tombstone solo tras dos barridos consecutivos sin el EVSE (REVE, Alemania).
+- Disparo manual: `force_keyframe` y `sources` en `workflow_dispatch`.
+- Perfil horario con `age_min`; el patrón semanal ignora celdas con más de 120 min de antigüedad.
+- La web versiona sus recursos con `?v=<hash>` (lo genera `jobs/build_site.py`).
+- Estados con forma además de color (círculo/cuadrado/rombo/anillo).

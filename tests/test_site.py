@@ -50,3 +50,26 @@ def test_colores_de_estado_con_contraste_minimo_3_a_1_en_ambos_temas():
 def test_metodologia_no_dice_que_reve_esta_en_preparacion():
     met = (SITE / "metodologia.html").read_text(encoding="utf-8")
     assert "en preparación" not in met and "OPERATIONAL" in met
+
+
+def test_formas_distintas_por_estado_ademas_del_color():
+    app = (SITE / "app.js").read_text(encoding="utf-8")
+    for clase in (".dot.sq", ".dot.di", ".dot.ring"):
+        assert clase in CSS
+    assert '"Fuera de servicio":"di"' in app and "ring" in app
+
+
+def test_build_versiona_los_recursos_y_copia_app_fuentes(tmp_path):
+    from core.storage import LocalStorage
+    from jobs.build_site import build
+    out = tmp_path / "out"
+    build(LocalStorage(str(tmp_path / "data")), out)
+    idx = (out / "index.html").read_text(encoding="utf-8")
+    assert re.search(r'src="app\.js\?v=[0-9a-f]{10}"', idx) and re.search(r'href="style\.css\?v=[0-9a-f]{10}"', idx)
+    assert (out / "app.js").exists() and (out / "fonts" / "sora-latin.woff2").exists()
+    assert re.search(r'href="style\.css\?v=', (out / "metodologia.html").read_text(encoding="utf-8"))
+
+
+def test_el_tooltip_de_las_graficas_se_anuncia_y_no_falla_si_falta_un_elemento():
+    app = (SITE / "app.js").read_text(encoding="utf-8")
+    assert 'aria-live","polite"' in app and 'getElementById("toTable")?.addEventListener' in app

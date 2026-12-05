@@ -29,3 +29,32 @@ def test_acciones_fijadas_por_sha_y_secretos_conocidos():
 def test_workflows_de_captura_comparten_concurrencia_para_no_solaparse():
     d = yaml.safe_load(open(Path(WF[0]).parent / "dynamic.yml", encoding="utf-8"))
     assert d["concurrency"]["cancel-in-progress"] is False
+
+
+def test_el_bucle_de_dynamic_ejecuta_n_ciclos_segun_el_evento_y_pasa_las_fuentes():
+    """Ejecuta de verdad el script bash del paso (python y sleep simulados)."""
+    import shutil
+    import subprocess
+    import tempfile
+    bash = shutil.which("bash")
+    if not bash:
+        import pytest
+        pytest.skip("bash no disponible")
+    d = yaml.safe_load(open(Path(WF[0]).parent / "dynamic.yml", encoding="utf-8"))
+    run = next(s["run"] for s in d["jobs"]["capture"]["steps"] if "seq" in s.get("run", ""))
+    with tempfile.TemporaryDirectory() as tmp:
+        script = Path(tmp) / "step.sh"
+        script.write_text('python(){ echo "CAPTURA $*"; return ${FAIL:-0}; }\nsleep(){ echo "SLEEP $1"; }\n' + run, encoding="utf-8")
+
+        def go(event, sources="", fail="0"):
+            env = {"EVENT": event, "SOURCES": sources, "FAIL": fail, "PATH": "/usr/bin:/bin"}
+            p = subprocess.run([bash, str(script)], capture_output=True, text=True, env=env)
+            return p.returncode, p.stdout
+        rc, out = go("schedule")
+        assert rc == 0 and out.count("CAPTURA") == 2 and "SLEEP 840" in out
+        rc, out = go("workflow_dispatch")
+        assert rc == 0 and out.count("CAPTURA") == 1 and "SLEEP" not in out
+        rc, out = go("workflow_dispatch", sources="nl_ndw")
+        assert "--sources nl_ndw" in out
+        rc, out = go("schedule", fail="1")
+        assert rc == 1 and out.count("CAPTURA") == 2  # un ciclo fallido no impide el siguiente, y el job termina en error

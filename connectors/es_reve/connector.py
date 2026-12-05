@@ -62,6 +62,7 @@ class EsReve(Connector):
     country = "ES"
     layers = ("dynamic", "static")
     cooldown_on_429 = True
+    confirm_missing = True
     max_requests_per_hour = 3  # ejecuciones (barridos) por hora y fuente; protege la cuota de 5 consultas/h por pagina
     slow = True  # cadencia propia (workflow reve.yml); fuera de los ciclos por defecto
     mapping_file = Path(__file__).with_name("mapping.yaml")

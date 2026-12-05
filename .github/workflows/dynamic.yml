@@ -11,6 +11,10 @@ on:
         description: "Aceptar un recuento muy inferior al de ayer (la fuente cambio de verdad). Solo si el feed parcial esta descartado."
         type: boolean
         default: false
+      sources:
+        description: "Solo estas fuentes (separadas por comas, p. ej. nl_ndw). Vacio = todas las rapidas. Util junto a force_keyframe."
+        type: string
+        default: ""
 permissions:
   contents: read
 concurrency:
@@ -31,11 +35,12 @@ jobs:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           EVENT: ${{ github.event_name }}
           FORCE_KEYFRAME: ${{ inputs.force_keyframe && '1' || '0' }}
+          SOURCES: ${{ inputs.sources }}
         run: |
           N=1; [ "$EVENT" = schedule ] && N=2
           rc=0
           for i in $(seq 1 $N); do
-            python -m jobs.run dynamic || rc=1   # un ciclo fallido no impide el siguiente
+            python -m jobs.run dynamic ${SOURCES:+--sources "$SOURCES"} || rc=1   # un ciclo fallido no impide el siguiente
             [ "$i" = "$N" ] || sleep 840
           done
           exit $rc
