@@ -5,7 +5,12 @@ name: dynamic-15min
 on:
   schedule:
     - cron: "2,32 * * * *"
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      force_keyframe:
+        description: "Aceptar un recuento muy inferior al de ayer (la fuente cambio de verdad). Solo si el feed parcial esta descartado."
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -25,6 +30,7 @@ jobs:
           HF_REPO: ${{ secrets.HF_REPO }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           EVENT: ${{ github.event_name }}
+          FORCE_KEYFRAME: ${{ inputs.force_keyframe && '1' || '0' }}
         run: |
           N=1; [ "$EVENT" = schedule ] && N=2
           rc=0

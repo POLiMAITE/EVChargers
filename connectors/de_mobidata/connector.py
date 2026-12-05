@@ -21,20 +21,35 @@ LIVE_SOURCES = ("datex2_chargecloud", "datex2_e_clearing_net", "datex2_ecomoveme
 PAGE = 400
 PAUSE_S = 8.0  # medido: con pausas cortas la API devuelve 429 (ventana de uso muy estricta, respuestas de 3-11 s)
 RETRY_429 = 8   # reintentos por pagina ante 429, con espera creciente (30 s, 60 s...)
+RETRY_TRANSIENT = 3  # reintentos por pagina ante 5xx o errores de red/timeout
 MAX_PAGES_PER_SOURCE = 200  # tope de seguridad (80k ubicaciones por fuente)
 
 
 class DeMobidata(OcpiConnector):
     def _page(self, uid, offset):
-        for attempt in range(RETRY_429 + 1):
+        """Un solo nivel de reintento (este bucle; http.get con retries=1). 429: espera larga y respeta Retry-After.
+        5xx y errores de red/timeout: hasta RETRY_TRANSIENT reintentos con espera corta (antes los hacia tenacity)."""
+        n429 = nerr = 0
+        while True:
             try:
                 return http.get(BASE, params={"source_uid": uid, "limit": PAGE, "offset": offset},
-                                headers={"Accept-Encoding": "gzip"}, timeout=120, retries=1)  # un solo nivel de reintento (este bucle)
+                                headers={"Accept-Encoding": "gzip"}, timeout=120, retries=1)
             except httpx.HTTPStatusError as e:
-                if e.response.status_code != 429 or attempt == RETRY_429:
+                code = e.response.status_code
+                if code == 429 and n429 < RETRY_429:
+                    ra = e.response.headers.get("retry-after", "")
+                    time.sleep(min(300, int(ra)) if ra.isdigit() else 30 * (n429 + 1))  # respeta Retry-After si existe
+                    n429 += 1
+                elif code >= 500 and nerr < RETRY_TRANSIENT:
+                    nerr += 1
+                    time.sleep(5 * nerr)
+                else:
                     raise
-                ra = e.response.headers.get("retry-after", "")
-                time.sleep(min(300, int(ra)) if ra.isdigit() else 30 * (attempt + 1))  # respeta Retry-After si existe
+            except httpx.TransportError:
+                if nerr >= RETRY_TRANSIENT:
+                    raise
+                nerr += 1
+                time.sleep(5 * nerr)
 
 
     name = "de_mobidata"

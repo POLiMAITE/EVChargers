@@ -77,7 +77,8 @@ def run_layer(storage, conn, layer):
     rec = dict(run_id=new_run_id(), ts_utc=datetime.now(timezone.utc).replace(microsecond=0),
                source=conn.name, layer=layer, ok=False)
     try:
-        check_cooldown(storage, conn.name)
+        if conn.cooldown_on_429:
+            check_cooldown(storage, conn.name)
         if conn.max_requests_per_hour:
             http.check_budget(storage, conn.name, conn.max_requests_per_hour)
         f = getattr(conn, f"fetch_{layer}")()
@@ -106,9 +107,10 @@ def run_layer(storage, conn, layer):
         rec["ok"] = True
     except Exception as e:  # aislamiento de fallos
         rec["error"] = f"{type(e).__name__}: {e}"[:500]
-        if getattr(e, "status", None):
-            rec["http_status"] = e.status
-        if getattr(e, "status", None) == 429 and not isinstance(e, http.RateLimitExceeded):
+        code = getattr(e, "status", None) or getattr(getattr(e, "response", None), "status_code", None)
+        if code:
+            rec["http_status"] = code
+        if code == 429 and conn.cooldown_on_429 and not isinstance(e, http.RateLimitExceeded):
             set_cooldown(storage, conn.name)
         traceback.print_exc()
     log_run(storage, rec)

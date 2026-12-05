@@ -10,6 +10,9 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
+    permissions:
+      contents: read
+      pages: write   # actions/configure-pages consulta la API de Pages (con solo `contents: read` puede dar 403 y parar la publicacion)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

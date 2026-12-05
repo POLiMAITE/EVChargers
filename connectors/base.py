@@ -21,6 +21,7 @@ class Connector:
     country: str = ""
     layers: tuple = ()           # ("static",), ("dynamic", "static")...
     max_requests_per_hour: int | None = None
+    cooldown_on_429: bool = False  # True: un 429 bloquea las ejecuciones siguientes hasta la hora siguiente (cuota estricta)
     slow: bool = False           # True: fuente pesada/limitada; no entra en las ejecuciones por defecto (workflow propio, --sources)
     mapping_file: Path | None = None
 

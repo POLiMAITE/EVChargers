@@ -1,0 +1,52 @@
+"""Integridad estatica de la web: CSP, sin scripts en linea, recursos propios, colores de estado accesibles."""
+import re
+from pathlib import Path
+
+SITE = Path(__file__).resolve().parent.parent / "site"
+IDX = (SITE / "index.html").read_text(encoding="utf-8")
+CSS = (SITE / "style.css").read_text(encoding="utf-8")
+
+
+def _lum(h):
+    h = h.lstrip("#")
+    r, g, b = (int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))
+    f = lambda c: c / 12.92 if c <= .03928 else ((c + .055) / 1.055) ** 2.4
+    return .2126 * f(r) + .7152 * f(g) + .0722 * f(b)
+
+
+def _contrast(a, b):
+    la, lb = _lum(a), _lum(b)
+    return (max(la, lb) + .05) / (min(la, lb) + .05)
+
+
+def test_csp_sin_scripts_en_linea_y_sin_terceros_de_fuentes():
+    m = re.search(r'Content-Security-Policy" content="([^"]+)"', IDX)
+    assert m and "script-src 'self' https://unpkg.com" in m.group(1)
+    assert "script-src 'self' 'unsafe-inline'" not in m.group(1)
+    assert not re.search(r"<script(?![^>]*\bsrc=)[^>]*>", IDX), "hay un <script> en linea"
+    assert "fonts.googleapis.com" not in IDX and "fonts.googleapis.com" not in CSS
+    assert not re.search(r"\son(click|load|error)=", IDX)
+
+
+def test_recursos_locales_existen():
+    for ref in re.findall(r'(?:src|href)="((?:app\.js|style\.css|metodologia\.html|fonts/[^"]+))"', IDX):
+        assert (SITE / ref).exists(), ref
+    for f in re.findall(r"url\((fonts/[^)]+)\)", CSS):
+        assert (SITE / f).exists(), f
+
+
+def test_colores_de_estado_con_contraste_minimo_3_a_1_en_ambos_temas():
+    def tokens(block):
+        return {k: v for k, v in re.findall(r"--(good|busy|bad):(#[0-9a-fA-F]{6})", block)}
+    light = tokens(CSS[CSS.index(":root{"):CSS.index("@media")])
+    dark = tokens(CSS[CSS.index("@media"):])
+    assert set(light) == set(dark) == {"good", "busy", "bad"}
+    for name, col in light.items():
+        assert _contrast(col, "#ffffff") >= 3, f"claro {name} {col}"
+    for name, col in dark.items():
+        assert _contrast(col, "#111b2e") >= 3, f"oscuro {name} {col}"
+
+
+def test_metodologia_no_dice_que_reve_esta_en_preparacion():
+    met = (SITE / "metodologia.html").read_text(encoding="utf-8")
+    assert "en preparación" not in met and "OPERATIONAL" in met

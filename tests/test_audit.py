@@ -176,6 +176,7 @@ def test_429_activa_enfriamiento_y_bloquea_ejecuciones_siguientes(tmp_path):
 
     class Quemado(Connector):
         name, country, layers = "x429", "ES", ("dynamic",)
+        cooldown_on_429 = True
         calls = 0
         def fetch_dynamic(self):
             Quemado.calls += 1
@@ -240,3 +241,62 @@ def test_perfil_horario_omite_horas_sin_captura_reciente(tmp_path):
     rows = S.read_parquet_bytes(st.get("meta/daily_profile/source=nl_ndw/date=2026-12-04/profile.parquet"))
     hours = sorted(r["hour"] for r in rows)
     assert hours == [2, 3, 9, 10]  # cada hora necesita una captura ok en los 90 min ANTERIORES; la de 01:01 no cubre las 01:00; 04-08 y 11+ quedan vacias
+
+
+def test_alemania_reintenta_5xx_y_errores_de_red_pero_no_indefinidamente(monkeypatch):
+    import httpx
+    from connectors.de_mobidata import connector as D
+    monkeypatch.setattr(D.time, "sleep", lambda s: None)
+    req = httpx.Request("GET", "http://x")
+
+    def resp(code, headers=None):
+        return httpx.Response(code, request=req, headers=headers or {})
+
+    secuencia = [httpx.ConnectError("corte"), resp(502), resp(429, {"retry-after": "7"}), "OK"]
+    esperas = []
+    monkeypatch.setattr(D.time, "sleep", lambda s: esperas.append(s))
+
+    def fake_get(*a, **k):
+        x = secuencia.pop(0)
+        if isinstance(x, Exception):
+            raise x
+        if x == "OK":
+            return "RESULT"
+        raise httpx.HTTPStatusError("e", request=req, response=x)
+    monkeypatch.setattr(D.http, "get", fake_get)
+    assert D.DeMobidata()._page("uid", 0) == "RESULT"
+    assert 7 in esperas  # respeta Retry-After
+
+    secuencia[:] = [httpx.ConnectError("x")] * 10
+    with pytest.raises(httpx.ConnectError):
+        D.DeMobidata()._page("uid", 0)
+    assert len(secuencia) == 10 - (D.RETRY_TRANSIENT + 1)  # 1 intento + RETRY_TRANSIENT reintentos, no mas
+
+
+def test_force_keyframe_acepta_un_recuento_que_baja_de_verdad(tmp_path, monkeypatch):
+    st = LocalStorage(str(tmp_path))
+    full = {str(i): (1, "AVAILABLE") for i in range(10)}
+    cdc.write_cycle(st, "x", "NL", full, "r1", datetime(2026, 12, 3, 5, 0, tzinfo=timezone.utc))
+    few = {"0": (1, "AVAILABLE")}
+    with pytest.raises(cdc.PartialFeedError, match="FORCE_KEYFRAME"):
+        cdc.write_cycle(st, "x", "NL", few, "r2", datetime(2026, 12, 4, 0, 2, tzinfo=timezone.utc))
+    monkeypatch.setenv("FORCE_KEYFRAME", "1")
+    assert cdc.write_cycle(st, "x", "NL", few, "r3", datetime(2026, 12, 4, 0, 17, tzinfo=timezone.utc)) == 1
+
+
+def test_fichero_borrado_por_la_compactacion_no_rompe_el_ciclo(tmp_path):
+    st = LocalStorage(str(tmp_path))
+    cdc.write_cycle(st, "x", "NL", {"a": (1, "A")}, "r1", T(0, 1))
+    cdc.write_cycle(st, "x", "NL", {"a": (2, "B")}, "r2", T(1))
+    prefix = cdc.part_prefix("x", "NL", T(0))
+    real_get = st.get
+    fantasma = prefix + "events_999999.parquet"
+    real_list = st.list
+    st.list = lambda p: real_list(p) + ([fantasma] if p == prefix else [])  # se lista un fichero que ya no existe
+    st.get = lambda k: None if k == fantasma else real_get(k)
+    assert cdc.load_state(st, prefix)["a"] == (2, "B")
+
+
+def test_solo_reve_activa_el_enfriamiento():
+    from jobs.run import REGISTRY
+    assert {n for n, c in REGISTRY.items() if c.cooldown_on_429} == {"es_reve"}

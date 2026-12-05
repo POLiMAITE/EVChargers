@@ -1,0 +1,189 @@
+"use strict";
+const COL={};
+function readCOL(){const c=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();COL.free=c("--good");COL.busy=c("--busy");COL.ooo=c("--bad");COL.nodata=c("--nodata")}
+readCOL();
+const POW=[[22,"#9ec5f4","≤ 22 kW (lenta)"],[50,"#5aa0ec","22–50 kW"],[150,"#257de0","50–150 kW (rápida)"],[1e9,"#0b4a99","> 150 kW (ultrarrápida)"]];
+let colorMode="state";
+const STATE_LABEL={free:"Con puntos libres",busy:"Sin libres (ocupados o cargando)",ooo:"Fuera de servicio",nodata:"Sin datos de ocupación en vivo"};
+const fmt=new Intl.NumberFormat("es-ES");
+let SUM,SER,PTS,activeCountry="ALL",activeStates=new Set(["free","busy","ooo","nodata"]),map;
+
+const el=(t,a={},...ch)=>{const e=document.createElement(t);for(const[k,v]of Object.entries(a))k==="text"?e.textContent=v:e.setAttribute(k,v);ch.forEach(c=>e.append(c));return e};
+const ago=iso=>{if(!iso)return null;const m=Math.round((Date.now()-new Date(iso))/60000);return m<1?"hace menos de 1 min":m<60?`hace ${m} min`:m<1440?`hace ${Math.floor(m/60)} h ${m%60} min`:`hace ${Math.floor(m/1440)} d`};
+const health=(iso,cad=15)=>{if(!iso)return["✕","Sin datos"];const m=(Date.now()-new Date(iso))/60000;return m<=cad*3?["✓","Al día"]:m<=Math.max(180,cad*4)?["!","Retrasado"]:["✕","Sin captura reciente"]};
+
+async function fetchData(){
+  [SUM,SER,PTS]=await Promise.all(["summary","series","points"].map(n=>fetch(`data/${n}.json?`+Math.floor(Date.now()/60000)).then(r=>{if(!r.ok)throw new Error(n+" "+r.status);return r.json()})));
+}
+async function load(){
+  try{await fetchData()}
+  catch(e){const g=document.getElementById("gen");g.textContent="No se pudieron cargar los datos";g.classList.add("err");console.error(e);
+    const k=document.getElementById("kpis");k.textContent="";const b=el("button",{class:"chip",type:"button",text:"Reintentar"});b.onclick=()=>location.reload();
+    k.append(el("div",{class:"card"},el("p",{class:"err",text:"Error al cargar los datos ("+e.message+"). Puede ser un fallo temporal."}),b));return}
+  document.getElementById("kpis").textContent="";
+  header();hero();kpis();filters();initMap();charts();weekly();quality();table();
+}
+/* Actualiza cifras, gráficas y mapa SIN recargar la página (se conserva la vista del mapa y los filtros). */
+async function softRefresh(){
+  try{await fetchData()}catch(e){console.error("actualización omitida:",e);return}
+  document.getElementById("gen").classList.remove("err");
+  document.getElementById("kpis").textContent="";
+  header();hero();kpis();charts();weekly();quality();table();refresh();
+}
+function hero(){const box=document.getElementById("hero");box.textContent="";
+  const live=SUM.sources.filter(s=>s.live&&s.evse_total&&!s.operational_only),chS=live.filter(s=>s.has_charging);
+  const sum=(a,f)=>a.reduce((t,s)=>t+f(s),0);
+  const chg=sum(chS,s=>(s.counts.charging||0)),avail=sum(live,s=>(s.counts.available||0)),tot=sum(live,s=>s.evse_total);
+  let mw=0;for(const p of PTS){if(p[10]&&SUM.sources[p[2]].has_charging)mw+=p[5]*p[9]}mw/=1000;
+  const allLive=SUM.sources.filter(s=>s.live&&s.evse_total);const ok=allLive.filter(s=>s.stale_minutes!=null&&s.stale_minutes<=(s.cadence_min||15)*3).length;
+  [[fmt.format(chg),"puntos cargando ahora","en "+chS.map(s=>s.country).join(", ")+" (fuentes que lo distinguen)"],
+   [fmt.format(avail),"puntos libres","de "+fmt.format(tot)+" monitorizados en "+new Set(live.map(s=>s.country)).size+" países (Lituania cuenta ranuras de estado; Alemania es parcial)"],
+   [fmt.format(Math.round(mw))+" MW","potencia nominal de los puntos cargando","Techo teórico (kW máx. × puntos), no medida: el consumo real es menor"],
+   [ok+"/"+allLive.length,"fuentes al día","Última captura dentro de 3 ciclos"]].forEach(([n,t,note])=>{
+    const c=el("div",{class:"card"});c.append(el("div",{class:"t",text:t}),el("div",{class:"n",text:n}),el("div",{class:"note",text:note}));box.append(c)})}
+function themeInit(){const r=document.documentElement,btn=document.getElementById("theme");
+  const cur=()=>r.dataset.theme||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");
+  const apply=t=>{r.dataset.theme=t;try{localStorage.setItem("theme",t)}catch(e){}readCOL();dimMap();if(SER){charts();document.getElementById("kpis").textContent="";kpis();quality();paint();legend()}};
+  try{const t=localStorage.getItem("theme");if(t)r.dataset.theme=t}catch(e){}readCOL();
+  btn.onclick=()=>apply(cur()==="dark"?"light":"dark")}
+function dimMap(){if(!map||!map.getLayer("osm"))return;const d=(document.documentElement.dataset.theme||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light"))==="dark";
+  map.setPaintProperty("osm","raster-brightness-max",d?.38:1);map.setPaintProperty("osm","raster-saturation",d?-.5:0)}
+themeInit();
+function header(){const g=SUM.generated_utc;if(!g)return;const[i,t]=health(g);
+  document.getElementById("gen").textContent=`${i} Página generada ${ago(g)}`;
+  document.getElementById("genAbs").textContent=new Date(g).toLocaleString("es-ES",{dateStyle:"medium",timeStyle:"short"})+" (hora local)"}
+
+function kpis(){const box=document.getElementById("kpis");
+  SUM.sources.forEach(s=>{const c=el("div",{class:"card kpi"});
+    c.append(el("h3",{text:s.name}));
+    if(s.live&&!s.evse_total){c.append(el("div",{class:"lbl",text:"Fuente en preparación"}));c.append(el("div",{class:"big",text:"Sin capturas aún"}));c.append(el("div",{class:"lbl",text:"Aparecerá tras la primera captura correcta"}))}
+    else if(s.live){const[i,t]=health(s.last_capture_utc,s.cadence_min);
+      c.append(el("div",{class:"lbl",text:`${i} ${t} · última captura ${ago(s.last_capture_utc)||"—"}`}));
+      if(s.operational_only){c.append(el("div",{class:"big",text:`${(s.pct_operational||0).toFixed(1)} % operativos`}));c.append(el("div",{class:"lbl",text:`de ${fmt.format(s.evse_total)} puntos · solo informa operativo / fuera de servicio, no distingue libre u ocupado`}));
+        [["Operativos",s.pct_operational||0,COL.free],["Fuera de servicio",s.pct_out_of_order,COL.ooo],["Desconocido",s.pct_unknown,COL.nodata]].forEach(([n,v,col])=>{const r=el("div",{class:"row"});const l=el("span");l.append(el("span",{class:"dot",style:`background:${col}`}),n);r.append(l,el("b",{text:v.toFixed(1)+" %"}));c.append(r)});
+        c.append(el("div",{class:"row"},el("span",{text:"Capturas 24 h"}),el("b",{text:`${s.runs_ok_24h}/${s.runs_24h}`})));box.append(c);return}
+      c.append(el("div",{class:"big",text:s.has_charging?`${s.pct_charging.toFixed(1)} % cargando`:`${(s.pct_occupied).toFixed(1)} % ocupados`}));
+      c.append(el("div",{class:"lbl",text:`de ${fmt.format(s.evse_total)} puntos`}));
+      const rows=[["Libres",s.pct_available,COL.free],s.has_charging?["Cargando",s.pct_charging,COL.busy]:["Ocupados",s.pct_occupied,COL.busy],["Fuera de servicio",s.pct_out_of_order,COL.ooo],["Desconocido",s.pct_unknown,COL.nodata]];
+      rows.forEach(([n,v,col])=>{const r=el("div",{class:"row"});const l=el("span");l.append(el("span",{class:"dot",style:`background:${col}`}),n);r.append(l,el("b",{text:v.toFixed(1)+" %"}));c.append(r)});
+      c.append(el("div",{class:"row"},el("span",{text:"Capturas 24 h"}),el("b",{text:`${s.runs_ok_24h}/${s.runs_24h}`})));
+    }else{
+      c.append(el("div",{class:"lbl",text:"Solo catálogo (sin estado en vivo)"}));
+      c.append(el("div",{class:"big",text:fmt.format(s.evse_total)}));c.append(el("div",{class:"lbl",text:`puntos en ${fmt.format(s.stations)} ubicaciones`}));
+      c.append(el("div",{class:"row"},el("span",{text:"Catálogo del"}),el("b",{text:s.static_date||"—"})));
+    }
+    box.append(c)})}
+
+function stateOf(p){/* p=[lat,lon,src,tot,av,chg,occ,ooo,unk,kw,live]. Prioridad: libres > ocupados/cargando > fuera de servicio > sin datos */
+  if(!p[10]||!p[3])return"nodata";if(SUM.sources[p[2]].operational_only)return p[7]===p[3]?"ooo":"nodata";const av=p[4],chg=p[5],occ=p[6],ooo=p[7];if(av>0)return"free";if(chg+occ>0)return"busy";if(ooo>0)return"ooo";return"nodata"}
+function filters(){
+  const fc=document.getElementById("fCountry");
+  const mk=(box,label,on,fn)=>{const b=el("button",{class:"chip","aria-pressed":on,type:"button",text:label});b.onclick=()=>{fn(b)};box.append(b);return b};
+  const cbtns=[];
+  const add=(code,label)=>{const b=mk(fc,label,code===activeCountry,()=>{activeCountry=code;cbtns.forEach(([c,x])=>x.setAttribute("aria-pressed",c===code));refresh()});cbtns.push([code,b])};
+  add("ALL","Todos");SUM.sources.forEach((s,i)=>add(String(i),s.name));
+  const fs=document.getElementById("fState");
+  const fm=document.getElementById("fMode"),mbtns=[];
+  [["state","Color: estado"],["power","Color: potencia"]].forEach(([k,l])=>{const b=mk(fm,l,k===colorMode,()=>{colorMode=k;mbtns.forEach(([c,x])=>x.setAttribute("aria-pressed",c===k));paint();legend()});mbtns.push([k,b])});
+  Object.keys(STATE_LABEL).forEach(k=>mk(fs,STATE_LABEL[k],true,b=>{activeStates.has(k)?activeStates.delete(k):activeStates.add(k);b.setAttribute("aria-pressed",activeStates.has(k));refresh()}));
+  legend();
+}
+function legend(){const lg=document.getElementById("legend");lg.textContent="";
+  const items=colorMode==="power"?POW.map(x=>[x[1],x[2]]).concat([["#8a8a8a","Potencia desconocida"]]):Object.keys(STATE_LABEL).map(k=>[COL[k],STATE_LABEL[k]]);
+  items.forEach(([c,t])=>{const s=el("span");s.append(el("span",{class:"dot",style:`background:${c}`}),t);lg.append(s)})}
+function paint(){if(!map||!map.getLayer("pt"))return;
+  map.setPaintProperty("pt","circle-color",colorMode==="power"?["step",["get","kw"],"#8a8a8a",.001,POW[0][1],22.001,POW[1][1],50.001,POW[2][1],150.001,POW[3][1]]
+    :["match",["get","st"],"free",COL.free,"busy",COL.busy,"ooo",COL.ooo,COL.nodata])}
+function features(){const f=[];for(const p of PTS){if(activeCountry!=="ALL"&&String(p[2])!==activeCountry)continue;const st=stateOf(p);if(!activeStates.has(st))continue;
+  f.push({type:"Feature",geometry:{type:"Point",coordinates:[p[1],p[0]]},properties:{st,src:p[2],tot:p[3],av:p[4],chg:p[5],occ:p[6],ooo:p[7],unk:p[8],kw:p[9]}})}return{type:"FeatureCollection",features:f}}
+function initMap(){
+  map=new maplibregl.Map({container:"map",center:[8,49],zoom:4,style:{version:8,sources:{osm:{type:"raster",tiles:["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],tileSize:256,attribution:"© OpenStreetMap"}},layers:[{id:"osm",type:"raster",source:"osm"}]}});
+  map.addControl(new maplibregl.NavigationControl({showCompass:false}));
+  map.on("error",e=>{const m=document.getElementById("mapmsg");if(m&&e&&e.error&&!m.dataset.shown){m.dataset.shown=1;m.textContent="Aviso: el mapa de fondo no se pudo cargar completamente; los puntos pueden verse sin mapa."}});
+  map.on("load",()=>{
+    map.addSource("st",{type:"geojson",data:features(),cluster:true,clusterRadius:42,clusterMaxZoom:11});
+    map.addLayer({id:"cl",type:"circle",source:"st",filter:["has","point_count"],paint:{"circle-color":"#5b6b7a","circle-opacity":.85,"circle-stroke-width":2,"circle-stroke-color":"#ffffff","circle-radius":["step",["get","point_count"],14,50,18,500,24,5000,30]}});
+    map.addLayer({id:"clt",type:"symbol",source:"st",filter:["has","point_count"],layout:{"text-field":["get","point_count_abbreviated"],"text-size":12},paint:{"text-color":"#ffffff"}});
+    map.addLayer({id:"pt",type:"circle",source:"st",filter:["!",["has","point_count"]],paint:{"circle-radius":["interpolate",["linear"],["zoom"],5,4,12,8],"circle-stroke-width":2,"circle-stroke-color":"#ffffff",
+      "circle-color":["match",["get","st"],"free",COL.free,"busy",COL.busy,"ooo",COL.ooo,COL.nodata]}});
+    paint();dimMap();
+    map.on("click","cl",e=>{const id=e.features[0].properties.cluster_id;map.getSource("st").getClusterExpansionZoom(id).then(z=>map.easeTo({center:e.features[0].geometry.coordinates,zoom:z+.5}))});
+    map.on("click","pt",e=>{const p=e.features[0].properties,s=SUM.sources[p.src];
+      const box=el("div");box.append(el("b",{text:s.name}));
+      const line=(n,v)=>box.append(el("div",{text:`${n}: ${v}`}));
+      line("Puntos",p.tot);
+      if(s.live&&s.operational_only){line("Operativos",p.unk);line("Fuera de servicio",p.ooo);line("Estado","solo operativo / fuera de servicio (no distingue libre u ocupado)");line("Última captura",ago(s.last_capture_utc)||"—")}
+      else if(s.live){line("Libres",p.av);line(s.has_charging?"Cargando":"Ocupados",s.has_charging?p.chg:(+p.occ+ +p.chg));if(s.has_charging&&p.occ>0)line("Bloqueados/reservados",p.occ);line("Fuera de servicio",p.ooo);if(p.unk>0)line("Desconocido",p.unk);line("Última captura",ago(s.last_capture_utc)||"—")}
+      else line("Estado","sin datos en vivo");
+      if(p.kw>0)line("Potencia máx.",`${p.kw} kW (${p.kw<=22?"lenta":p.kw<=50?"semirrápida":p.kw<=150?"rápida":"ultrarrápida"})`);
+      new maplibregl.Popup({closeButton:true}).setLngLat(e.features[0].geometry.coordinates).setDOMContent(box).addTo(map)});
+    ["cl","pt"].forEach(l=>{map.on("mouseenter",l,()=>map.getCanvas().style.cursor="pointer");map.on("mouseleave",l,()=>map.getCanvas().style.cursor="")});
+  })}
+function refresh(){const s=map&&map.getSource("st");if(s)s.setData(features())}
+
+/* ---- gráficas SVG (una escala, leyenda siempre con >=2 series, tooltip con cruceta) ---- */
+function lineChart(boxId,tipId,series,field,colors){
+  const box=document.getElementById(boxId),tip=document.getElementById(tipId);box.textContent="";
+  const data=series.map(s=>({name:s.name,color:s.color,pts:(SER[s.id]||[]).map(d=>({t:new Date(d.t).getTime(),v:d[field]}))})).filter(s=>s.pts.length>1);
+  if(!data.length){box.append(el("p",{class:"sub",text:"Aún no hay suficientes capturas (se necesitan al menos 2)."}));return}
+  const W=520,H=230,m={l:40,r:12,t:10,b:24};const all=data.flatMap(s=>s.pts);
+  const x0=Math.min(...all.map(p=>p.t)),x1=Math.max(...all.map(p=>p.t)),ymax=Math.max(1,Math.ceil(Math.max(...all.map(p=>p.v))*1.15));
+  const X=t=>m.l+(W-m.l-m.r)*(t-x0)/((x1-x0)||1),Y=v=>H-m.b-(H-m.t-m.b)*v/ymax;
+  const ns="http://www.w3.org/2000/svg",S=(n,a={},t)=>{const e=document.createElementNS(ns,n);for(const[k,v]of Object.entries(a))e.setAttribute(k,v);if(t!==undefined)e.textContent=t;return e};
+  const svg=S("svg",{viewBox:`0 0 ${W} ${H}`,width:"100%",role:"img","aria-label":"Evolución en las últimas 24 horas"});
+  for(let i=0;i<=4;i++){const v=ymax*i/4;svg.append(S("line",{x1:m.l,x2:W-m.r,y1:Y(v),y2:Y(v),stroke:"var(--grid)","stroke-width":1}),S("text",{x:m.l-6,y:Y(v)+4,"text-anchor":"end"},v.toFixed(ymax<5?1:0)+" %"))}
+  svg.append(S("line",{x1:m.l,x2:W-m.r,y1:H-m.b,y2:H-m.b,stroke:"var(--axis)"}));
+  for(let i=0;i<=4;i++){const t=x0+(x1-x0)*i/4;svg.append(S("text",{x:X(t),y:H-6,"text-anchor":"middle"},new Date(t).toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"})))}
+  data.forEach(s=>{svg.append(S("polyline",{points:s.pts.map(p=>`${X(p.t)},${Y(p.v)}`).join(" "),fill:"none",stroke:s.color,"stroke-width":2,"stroke-linejoin":"round","stroke-linecap":"round"}));
+    const l=s.pts[s.pts.length-1];if(data.length<=4)svg.append(S("text",{x:W-m.r-2,y:Y(l.v)-6,"text-anchor":"end"},s.name))});
+  const cross=S("line",{y1:m.t,y2:H-m.b,stroke:"var(--axis)","stroke-width":1,visibility:"hidden"});svg.append(cross);
+  const hit=S("rect",{x:m.l,y:m.t,width:W-m.l-m.r,height:H-m.t-m.b,fill:"transparent",tabindex:0,role:"group","aria-label":"Gráfica interactiva: usa las flechas izquierda y derecha para recorrer los valores, Inicio y Fin para los extremos"});svg.append(hit);
+  const show=cx=>{const r=svg.getBoundingClientRect(),t=x0+(x1-x0)*((cx-r.left)/r.width*W-m.l)/(W-m.l-m.r);
+    let ref=data[0].pts.reduce((a,p)=>Math.abs(p.t-t)<Math.abs(a.t-t)?p:a);cross.setAttribute("x1",X(ref.t));cross.setAttribute("x2",X(ref.t));cross.setAttribute("visibility","visible");
+    tip.textContent="";tip.append(el("div",{class:"k",text:new Date(ref.t).toLocaleString("es-ES",{dateStyle:"short",timeStyle:"short"})}));
+    data.forEach(s=>{const p=s.pts.reduce((a,q)=>Math.abs(q.t-ref.t)<Math.abs(a.t-ref.t)?q:a);const row=el("div");const k=el("span",{class:"key",style:`background:${s.color}`});row.append(k,el("span",{class:"v",text:p.v.toFixed(1)+" %"}),el("span",{class:"k",text:" "+s.name}));tip.append(row)});
+    const cr=box.parentElement.getBoundingClientRect();tip.style.display="block";tip.style.left=Math.min(cx-cr.left+12,cr.width-170)+"px";tip.style.top="48px"};
+  const hide=()=>{tip.style.display="none";cross.setAttribute("visibility","hidden")};
+  let ki=data[0].pts.length-1;const atIdx=i=>{ki=Math.max(0,Math.min(data[0].pts.length-1,i));const r=svg.getBoundingClientRect();show(r.left+X(data[0].pts[ki].t)/W*r.width)};
+  hit.addEventListener("pointermove",e=>show(e.clientX));hit.addEventListener("pointerleave",hide);
+  hit.addEventListener("focus",()=>atIdx(ki));hit.addEventListener("blur",hide);
+  hit.addEventListener("keydown",e=>{const k=e.key;if(k==="ArrowLeft")atIdx(ki-1);else if(k==="ArrowRight")atIdx(ki+1);else if(k==="Home")atIdx(0);else if(k==="End")atIdx(data[0].pts.length-1);else return;e.preventDefault()});
+  box.append(svg);
+  if(data.length>=2){const lg=el("div",{class:"legend"});data.forEach(s=>{const sp=el("span");sp.append(el("span",{class:"key",style:`background:${s.color}`}),s.name);lg.append(sp)});box.append(lg)}
+}
+function charts(){
+  const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  lineChart("c1","t1",[{id:"nl_ndw",name:"Países Bajos",color:css("--s1")},{id:"ie_tii",name:"Irlanda",color:css("--s2")}],"charging");
+  lineChart("c2","t2",[{id:"ch_ichtanke",name:"Suiza",color:css("--s1")}],"occupied")}
+const DOW=["Lun","Mar","Mié","Jue","Vie","Sáb","Dom"];
+let weeklySel=null;
+function weekly(){const W=SUM.weekly||{},ids=Object.keys(W),chips=document.getElementById("wSrc"),grid=document.getElementById("wGrid"),note=document.getElementById("wNote");
+  chips.textContent="";grid.textContent="";note.textContent="";
+  if(!ids.length){grid.append(el("p",{class:"sub",text:"Aún no hay un día completo acumulado. El primer perfil aparece tras la compactación nocturna (03:30 UTC)."}));return}
+  const draw=id=>{const w=W[id],src=SUM.sources.find(x=>x.id===id);grid.textContent="";const WM={charging:"puntos cargando",occupied:"puntos ocupados (esta fuente no distingue «cargando»)",out_of_order:"puntos fuera de servicio (esta fuente solo informa operativo / fuera de servicio)"};document.getElementById("wDesc").textContent=`Porcentaje medio de ${WM[w.metric]||"puntos"} por día de la semana y hora (UTC), en ${src?src.name:id}. Se va completando con los días que se acumulan.`;
+    const vals=w.grid.flat().filter(v=>v!=null),max=Math.max(1,...vals);
+    const t=el("table",{"aria-label":"Patrón semanal de "+(src?src.name:id)});t.append(el("caption",{text:`Patrón semanal de ${src?src.name:id}: porcentaje medio por día de la semana y hora UTC (cada celda es un valor; las vacías no tienen datos)`,style:"position:absolute;left:-9999px"}));t.style.cssText="border-collapse:separate;border-spacing:2px;font-size:11px;min-width:640px";
+    const h=el("tr");h.append(el("th",{scope:"col",text:"Día"}));for(let i=0;i<24;i++)h.append(el("th",{scope:"col",text:String(i).padStart(2,"0"),style:"text-align:center;font-weight:400;padding:0 2px;color:var(--ink2)"}));t.append(h);
+    w.grid.forEach((row,d)=>{const tr=el("tr");tr.append(el("th",{scope:"row",text:DOW[d],style:"text-align:left;padding-right:6px;color:var(--ink2);font-weight:400"}));
+      row.forEach((v,hh)=>{const lbl=v==null?`${DOW[d]} ${String(hh).padStart(2,"0")}:00 UTC — sin datos`:`${DOW[d]} ${String(hh).padStart(2,"0")}:00 UTC — ${v.toFixed(1)} %`;const td=el("td",{title:lbl,"aria-label":lbl});
+        td.style.cssText=`height:22px;min-width:22px;border-radius:3px;background:${v==null?"var(--grid)":`color-mix(in srgb,var(--s1) ${Math.round(12+88*v/max)}%,var(--surface))`}`;tr.append(td)});t.append(tr)});
+    grid.append(t);
+    if(!vals.length){note.textContent="Aún no hay celdas con datos suficientes.";return}const lo=Math.min(...vals),hi=Math.max(...vals);
+    note.textContent=`${w.days} ${w.days===1?"día":"días"} de histórico · mínimo ${lo.toFixed(1)} %, máximo ${hi.toFixed(1)} %`+(w.days<7?" · con menos de 7 días el patrón aún no es representativo":"");};
+  const first=ids.includes(weeklySel)?weeklySel:ids[0];
+  const btns=[];ids.forEach(id=>{const src=SUM.sources.find(x=>x.id===id);const b=el("button",{class:"chip",type:"button","aria-pressed":id===first,text:src?src.name:id});
+    b.onclick=()=>{weeklySel=id;btns.forEach(x=>x.setAttribute("aria-pressed",x===b));draw(id)};btns.push(b);chips.append(b)});draw(first)}
+function quality(){const Q=SUM.quality||{},box=document.getElementById("qTable");box.textContent="";
+  const t=el("table"),h=el("tr");["Fuente","Día","Correctas / esperadas","Cobertura"].forEach(x=>h.append(el("th",{text:x})));t.append(h);
+  let any=false;
+  Object.entries(Q).forEach(([id,rows])=>{const src=SUM.sources.find(x=>x.id===id);rows.slice().reverse().forEach(r=>{any=true;
+    const pct=Math.min(100,100*r.ok/r.expected),col=pct>=90?COL.free:pct>=60?"#f0a912":COL.ooo,icon=pct>=90?"✓":pct>=60?"!":"✕";
+    const tr=el("tr");tr.append(el("td",{text:src?src.name:id}),el("td",{text:r.date}),el("td",{text:`${r.ok} / ${r.expected}`}));
+    const c=el("td",{style:"min-width:160px"});const bar=el("span",{style:`display:inline-block;height:8px;width:${Math.round(pct)}px;max-width:100px;background:${col};border-radius:4px;margin-right:6px;vertical-align:middle`});
+    c.append(bar,`${icon} ${pct.toFixed(0)} %`);tr.append(c);t.append(tr)})});
+  if(!any){box.append(el("p",{class:"sub",text:"Sin datos de ejecuciones todavía."}));return}box.append(t)}
+function table(){document.getElementById("table").textContent="";const t=el("table"),h=el("tr");["Fuente","Puntos","Libres %","Cargando %","Ocupados %","Fuera serv. %","Desconocido %","Última captura (UTC)"].forEach(x=>h.append(el("th",{text:x})));t.append(h);
+  SUM.sources.forEach(s=>{const r=el("tr");const v=x=>s.live?x.toFixed(1):"—";[s.name,fmt.format(s.evse_total),v(s.pct_available||0),s.live&&s.has_charging?v(s.pct_charging):"—",v(s.pct_occupied||0),v(s.pct_out_of_order||0),v(s.pct_unknown||0),s.last_capture_utc?s.last_capture_utc.replace("T"," ").slice(0,16):"—"].forEach(x=>r.append(el("td",{text:x})));t.append(r)});
+  document.getElementById("table").append(t)}
+document.getElementById("toTable").addEventListener("click",()=>{document.getElementById("tableDetails").open=true});
+load();setInterval(()=>{if(SUM)header()},60000);setInterval(()=>{if(!document.hidden&&SUM)softRefresh()},600000);document.addEventListener("visibilitychange",()=>{if(!document.hidden&&SUM&&Date.now()-new Date(SUM.generated_utc)>900000)softRefresh()});
