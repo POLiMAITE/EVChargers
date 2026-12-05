@@ -3,15 +3,16 @@
 Los datos en bruto son privados; estas consultas sirven sobre una copia local (`python -m jobs.backup`, carpeta `./backup`) o sobre cualquier muestra con el mismo esquema (ver `DATA_DICTIONARY.md`).
 
 ```sql
--- Eventos por país y estado normalizado
+-- Particiones Hive: dynamic/source=<fuente>/country=<pais>/year=/month=/day=/{keyframe,events*}.parquet
+-- Eventos por fuente y estado normalizado (keyframe + eventos)
 SELECT source, status, count(*) AS n
-FROM read_parquet('backup/**/events/**/*.parquet', union_by_name=true)
+FROM read_parquet('backup/dynamic/**/*.parquet', hive_partitioning=true, union_by_name=true)
 GROUP BY ALL ORDER BY n DESC;
 
--- Último estado conocido por EVSE (los tombstones tienen status_raw = '__MISSING__')
+-- Ultimo estado conocido por EVSE (el keyframe diario cuenta, los tombstones tienen status_raw = '__MISSING__')
 SELECT * EXCLUDE rn FROM (
   SELECT *, row_number() OVER (PARTITION BY source, evse_id ORDER BY ts_utc DESC) AS rn
-  FROM read_parquet('backup/**/events/**/*.parquet', union_by_name=true)
+  FROM read_parquet('backup/dynamic/**/*.parquet', hive_partitioning=true, union_by_name=true)
 ) WHERE rn = 1 AND status_raw <> '__MISSING__';
 ```
 

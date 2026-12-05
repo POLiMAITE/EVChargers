@@ -6,7 +6,8 @@
 - **Perfil horario:** campo `age_min`; el patrón semanal descarta celdas con más de 120 min desde la última captura correcta.
 - **Compactación:** un solo listado por fuente y ventana de 7 días.
 - **Web:** `?v=<hash>` en `app.js`/`style.css`; la forma (círculo, cuadrado, rombo, anillo) distingue el estado además del color; el tooltip de las gráficas se anuncia (`aria-live`) y el foco se conserva al refrescar.
-- Tests: 66.
+- Cuarta auditoría (8,2): `FORCE_KEYFRAME` omite la confirmación (evita fuente atascada); `sources` de dynamic.yml rechaza `es_reve`/`de_mobidata`; recursos con hash en el nombre (`app.<hash>.js`); consultas de `samples/README.md` corregidas y probadas con DuckDB; `age_min`, 120 min y `missing_*.json` documentados.
+- Tests: 68.
 
 ## 2026-12-04 (ampliación)
 - **Alemania** (`de_mobidata`, MobiData BW): conector parcial con paginación, pausas y reintentos ante 429; workflows `dynamic-slow` (3 h) y `static-slow` (semanal). Conectores marcados `slow` quedan fuera de los ciclos por defecto.

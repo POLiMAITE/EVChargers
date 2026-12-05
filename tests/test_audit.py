@@ -375,3 +375,28 @@ def test_http_get_retries_1_hace_un_solo_intento_y_el_defecto_tres(monkeypatch):
     with pytest.raises(httpx.HTTPStatusError):
         http.get("http://x")
     assert len(intentos) == 3
+
+
+def test_force_keyframe_con_confirm_missing_emite_los_tombstones_al_instante(tmp_path, monkeypatch):
+    st = LocalStorage(str(tmp_path))
+    cdc.write_cycle(st, "x", "ES", {str(i): (1, "A") for i in range(10)}, "r1", T(0, 1), confirm_missing=True)
+    monkeypatch.setenv("FORCE_KEYFRAME", "1")
+    assert cdc.write_cycle(st, "x", "ES", {"0": (1, "A")}, "r2", T(1), confirm_missing=True) == 9
+    monkeypatch.delenv("FORCE_KEYFRAME")
+    assert cdc.write_cycle(st, "x", "ES", {"0": (1, "A")}, "r3", T(2), confirm_missing=True) == 0  # no queda atascada
+
+
+def test_las_consultas_duckdb_del_readme_funcionan_con_el_layout_real(tmp_path):
+    import re
+    import duckdb
+    st = LocalStorage(str(tmp_path / "backup"))
+    cdc.write_cycle(st, "nl_ndw", "NL", {"a": (1, "AVAILABLE"), "b": (5, "CHARGING")}, "r1", T(0, 1))
+    cdc.write_cycle(st, "nl_ndw", "NL", {"a": (5, "CHARGING"), "b": (5, "CHARGING")}, "r2", T(1))
+    md = open("samples/README.md", encoding="utf-8").read()
+    qs = re.findall(r"```sql\n(.*?)```", md, re.S)[0].split(";")
+    qs = [q.strip().replace("backup/", str(tmp_path / "backup").replace("\\", "/") + "/") for q in qs if "SELECT" in q]
+    assert len(qs) == 2
+    tot = {(r[0], r[1]): r[2] for r in duckdb.sql(qs[0]).fetchall()}
+    assert tot[("nl_ndw", 5)] == 2  # b en el keyframe + a en el evento
+    last = duckdb.sql(qs[1]).fetchall()
+    assert len(last) == 2  # a (evento) y b (solo en el keyframe): el keyframe cuenta

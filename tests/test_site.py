@@ -65,9 +65,9 @@ def test_build_versiona_los_recursos_y_copia_app_fuentes(tmp_path):
     out = tmp_path / "out"
     build(LocalStorage(str(tmp_path / "data")), out)
     idx = (out / "index.html").read_text(encoding="utf-8")
-    assert re.search(r'src="app\.js\?v=[0-9a-f]{10}"', idx) and re.search(r'href="style\.css\?v=[0-9a-f]{10}"', idx)
+    assert re.search(r'src="app\.[0-9a-f]{10}\.js"', idx) and re.search(r'href="style\.[0-9a-f]{10}\.css"', idx)
     assert (out / "app.js").exists() and (out / "fonts" / "sora-latin.woff2").exists()
-    assert re.search(r'href="style\.css\?v=', (out / "metodologia.html").read_text(encoding="utf-8"))
+    assert re.search(r'href="style\.[0-9a-f]{10}\.css"', (out / "metodologia.html").read_text(encoding="utf-8"))
 
 
 def test_el_tooltip_de_las_graficas_se_anuncia_y_no_falla_si_falta_un_elemento():

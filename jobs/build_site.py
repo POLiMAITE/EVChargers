@@ -131,7 +131,6 @@ def _weekly(storage):
                 continue
             if (r.get("age_min") or 0) > MAX_AGE_MIN:
                 continue  # la hora hereda un estado de una captura demasiado antigua (p. ej. REVE cada 6 h): no se promedia
-                continue
             if src in OPERATIONAL_ONLY:  # solo informa operativo/averiado: el patron util es el % fuera de servicio
                 num = r["out_of_order"]
             else:
@@ -273,10 +272,13 @@ def build(storage, out: Path, now: datetime | None = None):
     shutil.copytree(page.with_name("fonts"), out / "fonts", dirs_exist_ok=True)
     # Version por contenido en los recursos: GitHub Pages cachea ~10 min y un index.html antiguo con un app.js nuevo (o al reves) rompe la web
     ver = hashlib.sha256((out / "app.js").read_bytes() + (out / "style.css").read_bytes()).hexdigest()[:10]
+    # copias con el hash en el nombre: un index.html antiguo en cache sigue pidiendo SU app.<hash>.js (se conservan las sin hash)
+    shutil.copy(out / "app.js", out / f"app.{ver}.js")
+    shutil.copy(out / "style.css", out / f"style.{ver}.css")
     for name in ("index.html", "metodologia.html"):
         f = out / name
-        f.write_text(f.read_text(encoding="utf-8").replace('src="app.js"', f'src="app.js?v={ver}"')
-                     .replace('href="style.css"', f'href="style.css?v={ver}"'), encoding="utf-8")
+        f.write_text(f.read_text(encoding="utf-8").replace('src="app.js"', f'src="app.{ver}.js"')
+                     .replace('href="style.css"', f'href="style.{ver}.css"'), encoding="utf-8")
     (out / ".nojekyll").write_text("")
     return summary
 

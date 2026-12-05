@@ -106,7 +106,8 @@ function initMap(){
     map.addSource("st",{type:"geojson",data:features(),cluster:true,clusterRadius:42,clusterMaxZoom:11});
     map.addLayer({id:"cl",type:"circle",source:"st",filter:["has","point_count"],paint:{"circle-color":"#5b6b7a","circle-opacity":.85,"circle-stroke-width":2,"circle-stroke-color":"#ffffff","circle-radius":["step",["get","point_count"],14,50,18,500,24,5000,30]}});
     map.addLayer({id:"clt",type:"symbol",source:"st",filter:["has","point_count"],layout:{"text-field":["get","point_count_abbreviated"],"text-size":12},paint:{"text-color":"#ffffff"}});
-    map.addLayer({id:"pt",type:"circle",source:"st",filter:["!",["has","point_count"]],paint:{"circle-radius":["interpolate",["linear"],["zoom"],5,4,12,8],"circle-stroke-width":2,"circle-stroke-color":"#ffffff",
+    map.addLayer({id:"pt",type:"circle",source:"st",filter:["!",["has","point_count"]],paint:{"circle-radius":["interpolate",["linear"],["zoom"],5,4,12,8],"circle-stroke-width":["match",["get","st"],"ooo",3.5,"nodata",3,2],"circle-stroke-color":["match",["get","st"],"ooo","#111111","nodata",COL.nodata,"#ffffff"],
+      /* ademas del color: fuera de servicio = borde grueso oscuro, sin datos = anillo */
       "circle-color":["match",["get","st"],"free",COL.free,"busy",COL.busy,"ooo",COL.ooo,COL.nodata]}});
     paint();dimMap();
     map.on("click","cl",e=>{const id=e.features[0].properties.cluster_id;map.getSource("st").getClusterExpansionZoom(id).then(z=>map.easeTo({center:e.features[0].geometry.coordinates,zoom:z+.5}))});

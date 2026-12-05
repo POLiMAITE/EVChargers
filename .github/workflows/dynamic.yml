@@ -37,6 +37,7 @@ jobs:
           FORCE_KEYFRAME: ${{ inputs.force_keyframe && '1' || '0' }}
           SOURCES: ${{ inputs.sources }}
         run: |
+          case ",$SOURCES," in *,es_reve,*|*,de_mobidata,*) echo "es_reve y de_mobidata tienen su propio workflow (reve.yml / dynamic-slow.yml)"; exit 1;; esac
           N=1; [ "$EVENT" = schedule ] && N=2
           rc=0
           for i in $(seq 1 $N); do

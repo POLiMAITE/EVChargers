@@ -110,7 +110,7 @@ def write_cycle(storage, source, country, new, run_id, ts: datetime | None = Non
     if prev and len(new) < PARTIAL_FEED_RATIO * len(prev) and not _force():
         raise PartialFeedError(f"feed parcial: {len(new)} EVSE frente a {len(prev)} activos; no se escribe (si la caida es real: FORCE_KEYFRAME=1)")
     changes = diff(prev, new)
-    if confirm_missing:
+    if confirm_missing and not _force():  # forzado = el recuento nuevo es el correcto: sin espera de confirmacion
         changes = _confirm_missing(storage, source, changes)
     if changes:
         evs = mk(changes)
