@@ -33,11 +33,13 @@ SOURCES = {  # nombre mostrado, pais, tiene_estado_en_vivo, distingue_CHARGING
     "lt_vialietuva": ("Lituania", "LT", True, True),
     "de_mobidata": ("Alemania (parcial)", "DE", True, True),
     "ch_ichtanke": ("Suiza", "CH", True, False),
-    "es_nap": ("España", "ES", False, False),
+    "es_reve": ("España (REVE)", "ES", True, False),
+    "es_nap": ("España (catálogo DGT)", "ES", False, False),
     "fr_irve": ("Francia", "FR", False, False),
 }
 ST = S.STATUS
-CADENCE_MIN = {"de_mobidata": 180}  # cadencia nominal en minutos (por defecto 15)
+OPERATIONAL_ONLY = {"es_reve"}  # solo informan operativo / fuera de servicio (sin libre/ocupado/cargando)
+CADENCE_MIN = {"de_mobidata": 180, "es_reve": 360}  # cadencia nominal en minutos (por defecto 15)
 
 
 def _read(storage, key):
@@ -171,8 +173,13 @@ def build(storage, out: Path, now: datetime | None = None):
     summary, series, points = {"sources": []}, {}, []
     all_runs = _load_runs(storage, days)
 
-    for idx, (src, (label, cc, live, has_charging)) in enumerate(SOURCES.items()):
-        entry = dict(id=src, name=label, country=cc, live=live, has_charging=has_charging, cadence_min=CADENCE_MIN.get(src, 15))
+    reve_static = latest_static(storage, "es_reve")[0]
+    for src, (label, cc, live, has_charging) in SOURCES.items():
+        if src == "es_nap" and reve_static:
+            continue  # el catalogo de REVE (mismo pais) lo sustituye: evita puntos duplicados en el mapa
+        idx = len(summary["sources"])  # indice de la fuente en summary.sources (lo usa points.json)
+        entry = dict(id=src, name=label, country=cc, live=live, has_charging=has_charging, cadence_min=CADENCE_MIN.get(src, 15),
+                     operational_only=src in OPERATIONAL_ONLY)
         state = {}
         if live:
             runs = [r for r in all_runs if r["source"] == src and r["layer"] == "dynamic"]
@@ -198,6 +205,7 @@ def build(storage, out: Path, now: datetime | None = None):
                 pct_available=_pct(counts, ST["AVAILABLE"]), pct_charging=_pct(counts, ST["CHARGING"]),
                 pct_occupied=_pct(counts, ST["OCCUPIED"]) + _pct(counts, ST["RESERVED"]),
                 pct_out_of_order=_pct(counts, ST["OUT_OF_ORDER"]), pct_unknown=_pct(counts, ST["UNKNOWN"]),
+                pct_operational=_pct(counts, ST["OPERATIONAL"]),
                 last_capture_utc=last["ts_utc"].isoformat() if last else None,
                 last_latency_ms=last["latency_ms"] if last else None,
                 runs_24h=len(last24), runs_ok_24h=sum(1 for r in last24 if r["ok"]),

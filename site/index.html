@@ -72,7 +72,7 @@
 const COL={free:"#0aac23",busy:getComputedStyle(document.documentElement).getPropertyValue("--busy").trim()||"#257de0",ooo:"#dc3c3d",nodata:"#8a8a8a"};
 const POW=[[22,"#9ec5f4","≤ 22 kW (lenta)"],[50,"#5aa0ec","22–50 kW"],[150,"#257de0","50–150 kW (rápida)"],[1e9,"#0b4a99","> 150 kW (ultrarrápida)"]];
 let colorMode="state";
-const STATE_LABEL={free:"Con puntos libres",busy:"Sin libres (ocupados o cargando)",ooo:"Fuera de servicio",nodata:"Sin datos en vivo"};
+const STATE_LABEL={free:"Con puntos libres",busy:"Sin libres (ocupados o cargando)",ooo:"Fuera de servicio",nodata:"Sin datos de ocupación en vivo"};
 const fmt=new Intl.NumberFormat("es-ES");
 let SUM,SER,PTS,activeCountry="ALL",activeStates=new Set(["free","busy","ooo","nodata"]),map;
 
@@ -90,15 +90,15 @@ async function load(){
   header();hero();kpis();filters();initMap();charts();weekly();quality();table();
 }
 function hero(){const box=document.getElementById("hero");box.textContent="";
-  const live=SUM.sources.filter(s=>s.live&&s.evse_total),chS=live.filter(s=>s.has_charging);
+  const live=SUM.sources.filter(s=>s.live&&s.evse_total&&!s.operational_only),chS=live.filter(s=>s.has_charging);
   const sum=(a,f)=>a.reduce((t,s)=>t+f(s),0);
   const chg=sum(chS,s=>(s.counts.charging||0)),avail=sum(live,s=>(s.counts.available||0)),tot=sum(live,s=>s.evse_total);
   let mw=0;for(const p of PTS){if(p[10]&&SUM.sources[p[2]].has_charging)mw+=p[5]*p[9]}mw/=1000;
-  const ok=live.filter(s=>s.stale_minutes!=null&&s.stale_minutes<=(s.cadence_min||15)*3).length;
+  const allLive=SUM.sources.filter(s=>s.live&&s.evse_total);const ok=allLive.filter(s=>s.stale_minutes!=null&&s.stale_minutes<=(s.cadence_min||15)*3).length;
   [[fmt.format(chg),"puntos cargando ahora","en "+chS.map(s=>s.country).join(", ")+" (fuentes que lo distinguen)"],
    [fmt.format(avail),"puntos libres","de "+fmt.format(tot)+" monitorizados en "+live.length+" países"],
    [fmt.format(Math.round(mw))+" MW","potencia nominal de los puntos cargando","Techo teórico (kW máx. × puntos), no medida: el consumo real es menor"],
-   [ok+"/"+live.length,"fuentes al día","Última captura dentro de 3 ciclos"]].forEach(([n,t,note])=>{
+   [ok+"/"+allLive.length,"fuentes al día","Última captura dentro de 3 ciclos"]].forEach(([n,t,note])=>{
     const c=el("div",{class:"card"});c.append(el("div",{class:"t",text:t}),el("div",{class:"n",text:n}),el("div",{class:"note",text:note}));box.append(c)})}
 function themeInit(){const r=document.documentElement,btn=document.getElementById("theme");
   const cur=()=>r.dataset.theme||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");
@@ -118,6 +118,9 @@ function kpis(){const box=document.getElementById("kpis");
     if(s.live&&!s.evse_total){c.append(el("div",{class:"lbl",text:"Fuente en preparación"}));c.append(el("div",{class:"big",text:"Sin capturas aún"}));c.append(el("div",{class:"lbl",text:"Aparecerá tras la primera captura correcta"}))}
     else if(s.live){const[i,t]=health(s.last_capture_utc,s.cadence_min);
       c.append(el("div",{class:"lbl",text:`${i} ${t} · última captura ${ago(s.last_capture_utc)||"—"}`}));
+      if(s.operational_only){c.append(el("div",{class:"big",text:`${(s.pct_operational||0).toFixed(1)} % operativos`}));c.append(el("div",{class:"lbl",text:`de ${fmt.format(s.evse_total)} puntos · solo informa operativo / fuera de servicio, no distingue libre u ocupado`}));
+        [["Operativos",s.pct_operational||0,COL.free],["Fuera de servicio",s.pct_out_of_order,COL.ooo],["Desconocido",s.pct_unknown,COL.nodata]].forEach(([n,v,col])=>{const r=el("div",{class:"row"});const l=el("span");l.append(el("span",{class:"dot",style:`background:${col}`}),n);r.append(l,el("b",{text:v.toFixed(1)+" %"}));c.append(r)});
+        c.append(el("div",{class:"row"},el("span",{text:"Capturas 24 h"}),el("b",{text:`${s.runs_ok_24h}/${s.runs_24h}`})));box.append(c);return}
       c.append(el("div",{class:"big",text:s.has_charging?`${s.pct_charging.toFixed(1)} % cargando`:`${(s.pct_occupied).toFixed(1)} % ocupados`}));
       c.append(el("div",{class:"lbl",text:`de ${fmt.format(s.evse_total)} puntos`}));
       const rows=[["Libres",s.pct_available,COL.free],s.has_charging?["Cargando",s.pct_charging,COL.busy]:["Ocupados",s.pct_occupied,COL.busy],["Fuera de servicio",s.pct_out_of_order,COL.ooo],["Desconocido",s.pct_unknown,COL.nodata]];
@@ -131,7 +134,7 @@ function kpis(){const box=document.getElementById("kpis");
     box.append(c)})}
 
 function stateOf(p){/* p=[lat,lon,src,tot,av,chg,occ,ooo,unk,kw,live]. Prioridad: libres > ocupados/cargando > fuera de servicio > sin datos */
-  if(!p[10]||!p[3])return"nodata";const av=p[4],chg=p[5],occ=p[6],ooo=p[7];if(av>0)return"free";if(chg+occ>0)return"busy";if(ooo>0)return"ooo";return"nodata"}
+  if(!p[10]||!p[3])return"nodata";if(SUM.sources[p[2]].operational_only)return p[7]===p[3]?"ooo":"nodata";const av=p[4],chg=p[5],occ=p[6],ooo=p[7];if(av>0)return"free";if(chg+occ>0)return"busy";if(ooo>0)return"ooo";return"nodata"}
 function filters(){
   const fc=document.getElementById("fCountry");
   const mk=(box,label,on,fn)=>{const b=el("button",{class:"chip","aria-pressed":on,type:"button",text:label});b.onclick=()=>{fn(b)};box.append(b);return b};

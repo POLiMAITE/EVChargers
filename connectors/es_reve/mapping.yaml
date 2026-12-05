@@ -1,0 +1,6 @@
+# Mapa REVE (Red Electrica de Espana), API externa v1, /evses/operational_status (verificado 2026-12-05).
+# El campo operational_status es un BOOLEANO: dice si el EVSE esta operativo, NO si esta libre u ocupado.
+# Por eso "true" se guarda como OPERATIONAL (nuevo estado) y no como AVAILABLE. CHARGING no existe en esta ruta masiva.
+status:
+  "true": OPERATIONAL
+  "false": OUT_OF_ORDER

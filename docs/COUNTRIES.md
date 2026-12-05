@@ -7,7 +7,7 @@
 | Finlandia | FUNCIONA (integrado) | Sí | Sí, CHARGING (25k EVSE) | Sí | Abierto (Digitraffic) | Licencia a confirmar |
 | Lituania | FUNCIONA (integrado; estados por ranura) | Sí | Sí, CHARGING | Sí (importes sin inspeccionar) | Abierto, DATEX II XML | CC BY 4.0 (D) |
 | Suiza | FUNCIONA (integrado) | 19,7k EVSE | Sí, sin CHARGING (solo Occupied) | No | Abierto | Atribución obligatoria |
-| España | PARCIAL | 36k puntos (NAP) | NAP no trae estado; REVE por confirmar | NAP no; REVE por confirmar | NAP abierto; REVE con acceso solicitado | Ver REVE |
+| España | PARCIAL (integrado vía REVE) | 44,8k EVSE (REVE `/locations`) + 36k puntos (NAP) | REVE: solo operativo/fuera de servicio (booleano, sin CHARGING) | REVE: `/connectors/tariffs` (sin integrar) | REVE con clave personal; límites 5 consultas/h por ruta + global | Sin uso comercial; citar a Red Eléctrica de España. Ver GUIDE |
 | Francia | PARCIAL | 168k puntos | No | Texto libre | Abierto | Ver histórico en transport.data.gouv.fr |
 | Dinamarca | PARCIAL | Solo Spirii (abierto) | Sí, sin CHARGING | Sí (pricePerKWh) | Resto de operadores con token | |
 | Bélgica | PARCIAL | NAP fragmentado | Solo algunos CPO | Solo barómetro | DATEX II consolidado da 401 | |

@@ -4,7 +4,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 # Estados normalizados (int8 en disco). Ver DATA_DICTIONARY.md
-STATUS = {"UNKNOWN": 0, "AVAILABLE": 1, "OCCUPIED": 2, "OUT_OF_ORDER": 3, "RESERVED": 4, "CHARGING": 5}
+STATUS = {"UNKNOWN": 0, "AVAILABLE": 1, "OCCUPIED": 2, "OUT_OF_ORDER": 3, "RESERVED": 4, "CHARGING": 5, "OPERATIONAL": 6}
 STATUS_NAME = {v: k for k, v in STATUS.items()}
 
 EVENTS = pa.schema([("evse_id", pa.string()), ("ts_utc", pa.timestamp("s", tz="UTC")),

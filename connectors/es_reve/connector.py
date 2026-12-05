@@ -1,0 +1,113 @@
+"""Espana: Mapa REVE (Red Electrica de Espana), API externa v1. Acceso personal por clave (x-api-key en REVE_API_KEY).
+
+Condiciones (correo de Red Electrica): clave personal e intransferible, SIN uso comercial, mencion explicita de Red Electrica
+de Espana como fuente. NO se reparten peticiones entre varias claves.
+Limites oficiales: cada consulta max. 5 veces/hora + limite global (valor desconocido); maximo 100 elementos por pagina.
+Por eso: pausa entre paginas, SIN reintentos ante 429 (se aborta el ciclo y se espera a la hora siguiente) y cadencia baja
+(dinamico cada 6 h ~448 paginas; estatico diario ~140 paginas).
+Dinamico: solo /evses/operational_status (booleano operativo/no); el estado completo (CHARGING...) solo existe por EVSE.
+"""
+import json
+import os
+import time
+from pathlib import Path
+
+import httpx
+
+from connectors.base import Connector, Fetched
+from core.http import UA, HttpStatusError
+from core.util import utc_today
+
+BASE = "https://www.mapareve.es/api/external/v1"
+PAGE = 100
+PAUSE_S = float(os.getenv("REVE_PAUSE_S", "1.5"))
+MAX_PAGES = int(os.getenv("REVE_MAX_PAGES", "700"))  # tope de seguridad (el feed real: ~450 / ~140 paginas)
+
+
+class RateLimited(Exception):
+    status = 429
+
+
+def _key() -> str:
+    k = os.getenv("REVE_API_KEY")
+    if not k:
+        raise RuntimeError("falta REVE_API_KEY (clave personal de la API de Mapa REVE)")
+    return k
+
+
+def _num(x):
+    try:
+        return float(x)
+    except (TypeError, ValueError):
+        return None
+
+
+class EsReve(Connector):
+    name = "es_reve"
+    country = "ES"
+    layers = ("dynamic", "static")
+    slow = True  # cadencia propia (workflow reve.yml); fuera de los ciclos por defecto
+    mapping_file = Path(__file__).with_name("mapping.yaml")
+
+    def _get(self, client, path, params):
+        t0 = time.perf_counter()
+        r = client.get(BASE + path, params=params)
+        ms = int((time.perf_counter() - t0) * 1000)
+        if r.status_code == 429:
+            raise RateLimited("REVE limite de uso alcanzado (429): se aborta el ciclo, sin reintentos")
+        if r.status_code >= 400:
+            raise HttpStatusError(r.status_code, BASE + path)
+        return r, ms
+
+    def _pages(self, path, extra=None):
+        """Itera los elementos de todas las paginas. Devuelve (lista, bytes, latencia_total_ms, ultimo_status)."""
+        items, nbytes, lat, status = [], 0, 0, 200
+        headers = {"User-Agent": UA, "x-api-key": _key()}
+        with httpx.Client(headers=headers, timeout=120, follow_redirects=True) as c:
+            page, total_pages = 1, None
+            while page <= MAX_PAGES:
+                r, ms = self._get(c, path, {**(extra or {}), "page": page, "limit": PAGE})
+                batch = json.loads(r.content)
+                if not isinstance(batch, list):
+                    raise ValueError(f"respuesta inesperada en {path}: {type(batch).__name__}")
+                items += batch
+                nbytes += len(r.content)
+                lat += ms
+                status = r.status_code
+                total_pages = int(r.headers.get("total-pages") or page)
+                if page >= total_pages or not batch:
+                    break
+                page += 1
+                time.sleep(PAUSE_S)
+            else:
+                raise RuntimeError(f"tope de paginas ({MAX_PAGES}) alcanzado en {path}")
+        return items, nbytes, lat, status
+
+    def fetch_dynamic(self) -> Fetched:
+        items, nbytes, lat, status = self._pages("/evses/operational_status")
+        out = {}
+        for e in items:
+            eid, op = e.get("evse_id"), e.get("operational_status")
+            if eid and isinstance(op, bool):
+                raw = "true" if op else "false"
+                out[eid] = (self.normalize_status(raw), raw)
+        return Fetched(out, status, lat, nbytes)
+
+    def fetch_static(self) -> Fetched:
+        items, nbytes, lat, status = self._pages("/locations")
+        rows, today = [], utc_today()
+        for loc in items:
+            co = loc.get("coordinates") or {}
+            for e in loc.get("evses") or []:
+                cons = e.get("connectors") or []
+                kws = [w / 1000 for w in (_num(c.get("max_electric_power")) for c in cons) if w]
+                dc = any((c.get("power_type") or "").startswith("DC") for c in cons)
+                rows.append(dict(
+                    source=self.name, country="ES", station_id=loc.get("id"), evse_id=e.get("evse_id"),
+                    lat=_num(co.get("latitude")), lon=_num(co.get("longitude")), operator=loc.get("cpo_name"),
+                    address=loc.get("address"), postcode=loc.get("postal_code"), municipality=loc.get("city"),
+                    region=loc.get("region"), max_power_kw=max(kws) if kws else None,
+                    current_type="DC" if dc else ("AC" if cons else None),
+                    connector_types=";".join(sorted({c.get("standard") or "" for c in cons})),
+                    access_24h=None, tariff_ids=None, capture_date=today))
+        return Fetched(rows, status, lat, nbytes)
