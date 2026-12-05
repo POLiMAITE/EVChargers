@@ -99,3 +99,11 @@ def test_intraday_merge_bounds_event_files_and_keeps_state(tmp_path):
     n_events = [k for k in st.list(prefix) if "events" in k]
     assert len(n_events) <= cdc.MERGE_AT
     assert cdc.load_state(st, prefix) == cur
+
+
+def test_parquet_convierte_numeros_a_texto():
+    import pyarrow as pa
+    from core import schemas as S
+    rows = [{"x": 8001, "y": "a"}, {"x": None, "y": "b"}]
+    out = S.read_parquet_bytes(S.to_parquet_bytes(rows, pa.schema([("x", pa.string()), ("y", pa.string())])))
+    assert out[0]["x"] == "8001" and out[1]["x"] is None

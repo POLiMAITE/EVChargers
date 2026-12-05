@@ -34,6 +34,14 @@ WEATHER = pa.schema([("location", pa.string()), ("country", pa.string()), ("ts_u
 
 
 def to_parquet_bytes(rows: list[dict], schema: pa.Schema) -> bytes:
+    # Algunas fuentes mandan a veces un numero donde el esquema espera texto (p. ej. codigo postal en Suiza): se convierte
+    # a texto en vez de perder el dia entero de captura.
+    str_cols = [f.name for f in schema if pa.types.is_string(f.type)]
+    for r in rows:
+        for c in str_cols:
+            v = r.get(c)
+            if v is not None and not isinstance(v, str):
+                r[c] = str(v)
     table = pa.Table.from_pylist(rows, schema=schema)
     buf = io.BytesIO()
     pq.write_table(table, buf, compression="zstd", compression_level=9, use_dictionary=True)
