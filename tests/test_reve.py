@@ -10,13 +10,16 @@ class FakeResp:
 
 
 class FakeClient:
-    def __init__(self, pages, status=200):
-        self.pages, self.status = pages, status
-        self.calls = []
+    def __init__(self, pages, status=200, bad_keys=()):
+        self.pages, self.status, self.bad_keys = pages, status, set(bad_keys)
+        self.calls, self.key = [], None
+    def close(self): pass
     def __enter__(self): return self
     def __exit__(self, *a): pass
     def get(self, url, params=None):
-        self.calls.append(params["page"])
+        self.calls.append((self.key, params["page"]) if self.bad_keys else params["page"])
+        if self.key in self.bad_keys:
+            return FakeResp([], 1, 401)
         if self.status == 429:
             return FakeResp([], 1, 429)
         return FakeResp(self.pages[params["page"] - 1], len(self.pages))
@@ -25,7 +28,11 @@ class FakeClient:
 def _patch(monkeypatch, client):
     monkeypatch.setenv("REVE_API_KEY", "k")
     monkeypatch.setattr(C, "PAUSE_S", 0)
-    monkeypatch.setattr(C.httpx, "Client", lambda **kw: client)
+
+    def make(**kw):
+        client.key = kw["headers"]["x-api-key"]
+        return client
+    monkeypatch.setattr(C.httpx, "Client", make)
 
 
 def test_dynamic_mapea_booleano_y_pagina(monkeypatch):
@@ -58,3 +65,30 @@ def test_static_extrae_filas(monkeypatch):
     _patch(monkeypatch, FakeClient([[loc]]))
     r = C.EsReve().fetch_static().data[0]
     assert r["evse_id"] == "ES*X*1" and r["max_power_kw"] == 150 and r["current_type"] == "DC" and r["lat"] == 37.35
+
+
+def test_failover_solo_ante_401_y_repite_la_pagina(monkeypatch):
+    cl = FakeClient([[{"evse_id": "A", "operational_status": True}]], bad_keys={"k1"})
+    monkeypatch.setenv("REVE_API_KEY_2", "k2")
+    _patch(monkeypatch, cl)
+    monkeypatch.setenv("REVE_API_KEY", "k1")
+    f = C.EsReve().fetch_dynamic()
+    assert cl.calls == [("k1", 1), ("k2", 1)] and f.data == {"A": (6, "true")}
+
+
+def test_429_no_cambia_de_clave(monkeypatch):
+    cl = FakeClient([[]], status=429)
+    monkeypatch.setenv("REVE_API_KEY_2", "k2")
+    _patch(monkeypatch, cl)
+    with pytest.raises(C.RateLimited):
+        C.EsReve().fetch_dynamic()
+    assert cl.calls == [1]
+
+
+def test_todas_las_claves_invalidas_falla(monkeypatch):
+    cl = FakeClient([[]], bad_keys={"k1", "k2"})
+    monkeypatch.setenv("REVE_API_KEY_2", "k2")
+    _patch(monkeypatch, cl)
+    monkeypatch.setenv("REVE_API_KEY", "k1")
+    with pytest.raises(C.HttpStatusError):
+        C.EsReve().fetch_dynamic()

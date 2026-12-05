@@ -28,11 +28,14 @@ class RateLimited(Exception):
     status = 429
 
 
-def _key() -> str:
-    k = os.getenv("REVE_API_KEY")
-    if not k:
+def _keys() -> list[str]:
+    """Claves en orden de prioridad: REVE_API_KEY, REVE_API_KEY_2, REVE_API_KEY_3. Las de reserva solo se usan si la
+    anterior es rechazada por ser invalida/caducada/revocada (401/403). NUNCA ante un 429: no se reparte el limite de uso."""
+    ks = [os.getenv(n, "").strip() for n in ("REVE_API_KEY", "REVE_API_KEY_2", "REVE_API_KEY_3")]
+    ks = [k for k in ks if k]
+    if not ks:
         raise RuntimeError("falta REVE_API_KEY (clave personal de la API de Mapa REVE)")
-    return k
+    return ks
 
 
 def _num(x):
@@ -62,11 +65,21 @@ class EsReve(Connector):
     def _pages(self, path, extra=None):
         """Itera los elementos de todas las paginas. Devuelve (lista, bytes, latencia_total_ms, ultimo_status)."""
         items, nbytes, lat, status = [], 0, 0, 200
-        headers = {"User-Agent": UA, "x-api-key": _key()}
-        with httpx.Client(headers=headers, timeout=120, follow_redirects=True) as c:
+        keys, ki = _keys(), 0
+        c = httpx.Client(headers={"User-Agent": UA, "x-api-key": keys[0]}, timeout=120, follow_redirects=True)
+        try:
             page, total_pages = 1, None
             while page <= MAX_PAGES:
-                r, ms = self._get(c, path, {**(extra or {}), "page": page, "limit": PAGE})
+                try:
+                    r, ms = self._get(c, path, {**(extra or {}), "page": page, "limit": PAGE})
+                except HttpStatusError as e:
+                    if e.status in (401, 403) and ki + 1 < len(keys):  # clave rechazada: pasa a la de reserva
+                        ki += 1
+                        print(f"[es_reve] clave {ki} rechazada ({e.status}); se usa la clave de reserva {ki + 1}/{len(keys)}")
+                        c.close()
+                        c = httpx.Client(headers={"User-Agent": UA, "x-api-key": keys[ki]}, timeout=120, follow_redirects=True)
+                        continue  # repite la MISMA pagina con la nueva clave
+                    raise
                 batch = json.loads(r.content)
                 if not isinstance(batch, list):
                     raise ValueError(f"respuesta inesperada en {path}: {type(batch).__name__}")
@@ -81,6 +94,8 @@ class EsReve(Connector):
                 time.sleep(PAUSE_S)
             else:
                 raise RuntimeError(f"tope de paginas ({MAX_PAGES}) alcanzado en {path}")
+        finally:
+            c.close()
         return items, nbytes, lat, status
 
     def fetch_dynamic(self) -> Fetched:
