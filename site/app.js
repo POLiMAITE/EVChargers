@@ -56,7 +56,7 @@ function header(){const g=SUM.generated_utc;if(!g)return;const[i,t]=health(g);
   document.getElementById("gen").textContent=`${i} ${tt("gen",ago(g))}`;
   document.getElementById("genAbs").textContent=new Date(g).toLocaleString(LOC[LANG],{dateStyle:"medium",timeStyle:"short"})+" "+tt("local")}
 
-function kpis(){const box=document.getElementById("kpis"),cat=document.getElementById("kpisCat");box.textContent="";cat.textContent="";
+function kpis(){const box=document.getElementById("kpis"),cat=document.getElementById("kpisCat"),cats=[];box.textContent="";cat.textContent="";
   SUM.sources.forEach(s=>{const c=el("div",{class:"card kpi"});
     c.append(el("h3",{text:SN(s)}));
     if(s.live&&!s.evse_total){c.append(el("div",{class:"lbl",text:tt("kpi.prep")}));c.append(el("div",{class:"big",text:tt("kpi.nocap")}));c.append(el("div",{class:"lbl",text:tt("kpi.first")}))}
@@ -64,19 +64,14 @@ function kpis(){const box=document.getElementById("kpis"),cat=document.getElemen
       c.append(el("div",{class:"lbl",text:tt("kpi.last",i,t,ago(s.last_capture_utc)||"—")}));
       if(s.operational_only){c.append(el("div",{class:"big",text:tt("kpi.op",(s.pct_operational||0).toFixed(1))}));c.append(el("div",{class:"lbl",text:tt("kpi.opnote",fmt.format(s.evse_total))}));
         [["lbl.op",s.pct_operational||0,COL.free],["lbl.ooo",s.pct_out_of_order,COL.ooo],["lbl.unk",s.pct_unknown,COL.nodata]].forEach(([n,v,col])=>{const r=el("div",{class:"row"});const l=el("span");l.append(dotEl(col,n),tt(n));r.append(l,el("b",{text:v.toFixed(1)+" %"}));c.append(r)});
-        c.append(el("div",{class:"row"},el("span",{text:tt("kpi.runs")}),el("b",{text:`${s.runs_ok_24h}/${s.runs_24h}`})));box.append(c);return}
+        box.append(c);return}
       c.append(el("div",{class:"big",text:s.has_charging?tt("kpi.pctchg",s.pct_charging.toFixed(1)):tt("kpi.pctocc",(s.pct_occupied).toFixed(1))}));
       c.append(el("div",{class:"lbl",text:tt("kpi.of",fmt.format(s.evse_total))}));
       const rows=[["lbl.free",s.pct_available,COL.free],s.has_charging?["lbl.chg",s.pct_charging,COL.busy]:["lbl.occ",s.pct_occupied,COL.busy],["lbl.ooo",s.pct_out_of_order,COL.ooo],["lbl.unk",s.pct_unknown,COL.nodata]];
       rows.forEach(([n,v,col])=>{const r=el("div",{class:"row"});const l=el("span");l.append(dotEl(col,n),tt(n));r.append(l,el("b",{text:v.toFixed(1)+" %"}));c.append(r)});
-      c.append(el("div",{class:"row"},el("span",{text:tt("kpi.runs")}),el("b",{text:`${s.runs_ok_24h}/${s.runs_24h}`})));
-    }else{
-      c.append(el("div",{class:"lbl",text:tt("kpi.cat")}));
-      c.append(el("div",{class:"big",text:fmt.format(s.evse_total)}));c.append(el("div",{class:"lbl",text:tt("kpi.cat2",fmt.format(s.stations))}));
-      c.append(el("div",{class:"row"},el("span",{text:tt("kpi.catdate")}),el("b",{text:s.static_date||"—"})));
-    }
-    (s.live?box:cat).append(c)});
-  const none=!cat.children.length;cat.hidden=none;document.getElementById("h-cat").hidden=none}
+    }else{cats.push(tt("kpi.catline",SN(s),fmt.format(s.evse_total),fmt.format(s.stations),s.static_date||"—"));return}
+    box.append(c)});
+  cat.hidden=!cats.length;cat.textContent=cats.length?tt("kpi.catlabel")+" "+cats.join(" · "):""}
 
 function stateOf(p){/* p=[lat,lon,src,tot,av,chg,occ,ooo,unk,kw,live]. Prioridad: libres > ocupados/cargando > fuera de servicio > sin datos */
   if(!p[10]||!p[3])return"nodata";if(SUM.sources[p[2]].operational_only)return p[7]===p[3]?"ooo":"nodata";const av=p[4],chg=p[5],occ=p[6],ooo=p[7];if(av>0)return"free";if(chg+occ>0)return"busy";if(ooo>0)return"ooo";return"nodata"}
@@ -87,10 +82,11 @@ function filters(){
   const add=(code,label)=>{const b=mk(fc,label,code===activeCountry,()=>{activeCountry=code;cbtns.forEach(([c,x])=>x.setAttribute("aria-pressed",c===code));refresh()});cbtns.push([code,b])};
   add("ALL",tt("f.all"));SUM.sources.forEach((s,i)=>add(String(i),SN(s)));
   const mbtns=[];
-  [["state",tt("f.mstate")],["power",tt("f.mpower")]].forEach(([k,l])=>{const b=mk(fm,l,k===colorMode,()=>{colorMode=k;mbtns.forEach(([c,x])=>x.setAttribute("aria-pressed",c===k));paint();legend()});mbtns.push([k,b])});
-  STATE_KEYS.forEach(k=>mk(fs,SL(k),activeStates.has(k),b=>{activeStates.has(k)?activeStates.delete(k):activeStates.add(k);b.setAttribute("aria-pressed",activeStates.has(k));refresh()}));
-  legend();
+  [["state",tt("f.mstate")],["power",tt("f.mpower")]].forEach(([k,l])=>{const b=mk(fm,l,k===colorMode,()=>{colorMode=k;mbtns.forEach(([c,x])=>x.setAttribute("aria-pressed",c===k));paint();legend();fsum()});mbtns.push([k,b])});
+  STATE_KEYS.forEach(k=>mk(fs,SL(k),activeStates.has(k),b=>{activeStates.has(k)?activeStates.delete(k):activeStates.add(k);b.setAttribute("aria-pressed",activeStates.has(k));refresh();fsum()}));
+  legend();fsum();
 }
+const fsum=()=>{const e=document.getElementById("fSum");if(e)e.textContent=" · "+(colorMode==="power"?tt("f.mpower"):tt("f.mstate"))+" · "+tt("f.sum",activeStates.size)};
 function legend(){const lg=document.getElementById("legend");lg.textContent="";
   const items=colorMode==="power"?POW.map(x=>[x[1],tt(x[2])]).concat([["#8a8a8a",tt("pow.unk")]]):STATE_KEYS.map(k=>[COL[k],SL(k),{free:"",busy:"sq",ooo:"di",nodata:"ring"}[k]]);
   items.forEach(([c,t,k])=>{const s=el("span");s.append(el("span",{class:"dot"+(k?" "+k:""),style:`background:${c}`}),t);lg.append(s)})}

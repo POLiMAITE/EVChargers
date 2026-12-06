@@ -189,3 +189,15 @@ footer{padding-top:22px;padding-bottom:36px}
 .langmenu .check{visibility:hidden;color:var(--link);font-weight:700}
 .langmenu li[aria-selected=true] .check{visibility:visible}
 @media (prefers-reduced-motion:reduce){.chev svg,.langbtn{transition:none}}
+
+/* resumen de fuentes solo catalogo: una linea */
+.catline{margin:2px 0 0;font-size:13px;color:var(--ink2)}
+/* filtros plegables */
+.fmore{margin-top:10px;border-top:1px dashed var(--grid);padding-top:8px}
+.fmore summary{display:flex;align-items:center;gap:6px;flex-wrap:wrap;cursor:pointer;font-size:13px;font-weight:600;color:var(--ink);list-style:none;padding:2px 0}
+.fmore summary::-webkit-details-marker{display:none}
+.fmore summary::before{content:"";width:7px;height:7px;border-right:2px solid var(--ink2);border-bottom:2px solid var(--ink2);transform:rotate(-45deg);transition:transform .15s;margin-right:4px}
+.fmore[open] summary::before{transform:rotate(45deg)}
+.fmore summary:focus-visible{outline:2px solid var(--brand);outline-offset:3px;border-radius:4px}
+.fsum{font-weight:400;color:var(--ink2)}
+@media (prefers-reduced-motion:reduce){.fmore summary::before{transition:none}}

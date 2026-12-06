@@ -35,10 +35,8 @@
   <section class="block" id="resumen" aria-labelledby="h-resumen">
     <h2 class="sec" id="h-resumen"><span class="num">1</span><span data-i18n="s1">Resumen por fuente</span></h2>
     <p class="lead" data-i18n="s1.lead">Último estado conocido de cada fuente. Algunas distinguen «cargando»; otras solo «ocupado» u «operativo».</p>
-    <h3 class="subsec"><span class="num">1.1</span><span data-i18n="s11">Estado en vivo</span></h3>
     <div class="grid kpis" id="kpis"><div class="card skel"></div><div class="card skel"></div><div class="card skel"></div></div>
-    <h3 class="subsec" id="h-cat"><span class="num">1.2</span><span data-i18n="s12">Solo catálogo</span></h3>
-    <div class="grid kpis" id="kpisCat" aria-labelledby="h-cat"></div>
+    <p class="catline" id="kpisCat" hidden></p>
   </section>
 
   <section class="block" id="mapa" aria-labelledby="h-mapa">
@@ -47,8 +45,11 @@
     <section class="card">
       <h3 class="subsec"><span class="num">2.1</span><span data-i18n="s21">Filtros</span></h3>
       <div class="controls" id="fCountry" role="group" aria-label="País" data-i18n-attr="aria-label=f.country.aria"></div>
-      <div class="controls" id="fMode" role="group" aria-label="Colorear por" data-i18n-attr="aria-label=f.mode.aria"></div>
-      <div class="controls" id="fState" role="group" aria-label="Estado" data-i18n-attr="aria-label=f.state.aria"></div>
+      <details class="fmore" id="fMore">
+        <summary><span data-i18n="f.adv">Color y estado</span><span class="fsum" id="fSum"></span></summary>
+        <div class="controls" id="fMode" role="group" aria-label="Colorear por" data-i18n-attr="aria-label=f.mode.aria"></div>
+        <div class="controls" id="fState" role="group" aria-label="Estado" data-i18n-attr="aria-label=f.state.aria"></div>
+      </details>
     </section>
     <section class="card">
       <div class="maphead"><h3 class="subsec"><span class="num">2.2</span><span data-i18n="s22">Mapa interactivo</span></h3><div class="mapact"><input class="search" id="q" type="search" list="cities" placeholder="Buscar ciudad…" aria-label="Buscar ciudad en el mapa" autocomplete="off" data-i18n-attr="placeholder=q.ph;aria-label=q.aria"><datalist id="cities"></datalist><button class="chip" id="locate" type="button" data-i18n="locate">Mi ubicación</button></div></div>

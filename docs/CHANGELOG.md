@@ -1,5 +1,10 @@
 # Changelog (más reciente arriba)
 
+## 2026-12-06 (limpieza 2)
+- **Tarjetas de fuentes:** sin la fila «Capturas 24 h» (está en Calidad de los datos).
+- **Filtros del mapa:** el país sigue a la vista; «Color y estado» queda plegado con un resumen de lo activo («Color: estado · 4 de 4 estados»).
+- **Solo catálogo (Francia):** una línea bajo las tarjetas en lugar de una tarjeta, y se quitan los subapartados 1.1 y 1.2. La página pasa de ~4.900 px a ~4.640 px (escritorio). Tests: 86.
+
 ## 2026-12-06 (limpieza de la página principal)
 - **«Fuentes y licencias» sale de la página principal**: vive solo en la metodología (`metodologia.html#fuentes`). El pie queda en un párrafo con las atribuciones obligatorias (incluida Red Eléctrica de España y OpenStreetMap) y los enlaces a fuentes y licencias, metodología y código. Se eliminan las «Notas de lectura» del pie (su contenido ya está en la metodología).
 - **Calidad de los datos compacta:** una fila por fuente con un cuadro por día (✓ ! ✕, no solo color) y la cobertura media, en lugar de 21 filas.
