@@ -5,7 +5,7 @@ readCOL();
 const POW=[[22,"#9ec5f4","pow.0"],[50,"#5aa0ec","pow.1"],[150,"#257de0","pow.2"],[1e9,"#0b4a99","pow.3"]];
 let colorMode="state";
 const STATE_KEYS=["free","busy","ooo","nodata"],SL=k=>tt("st."+k);
-const NF={},fmt={format:n=>(NF[LANG]||(NF[LANG]=new Intl.NumberFormat(LOC[LANG]))).format(n)};
+const NF={},fmt={format:n=>(NF[LANG]||(NF[LANG]=new Intl.NumberFormat(LOC[LANG],{useGrouping:"always"}))).format(n)};
 let SUM,SER,PTS,activeCountry="ALL",activeStates=new Set(["free","busy","ooo","nodata"]),map;
 
 const el=(t,a={},...ch)=>{const e=document.createElement(t);for(const[k,v]of Object.entries(a))k==="text"?e.textContent=v:e.setAttribute(k,v);ch.forEach(c=>e.append(c));return e};
@@ -57,37 +57,31 @@ function header(){const g=SUM.generated_utc;if(!g)return;const[i,t]=health(g);
   document.getElementById("genAbs").textContent=new Date(g).toLocaleString(LOC[LANG],{dateStyle:"medium",timeStyle:"short"})+" "+tt("local")}
 
 const pct=v=>v.toLocaleString(LOC[LANG],{minimumFractionDigits:1,maximumFractionDigits:1});
-let donutReset=null;
-document.addEventListener("pointerdown",e=>{if(donutReset&&!(e.target.closest&&e.target.closest(".donut,.kpi .sl"))){donutReset();donutReset=null}});
-function donut(c,rows,main,label){const R=48,C=2*Math.PI*R,ns="http://www.w3.org/2000/svg",S=(n,a)=>{const e=document.createElementNS(ns,n);for(const[k,v]of Object.entries(a))e.setAttribute(k,v);return e};
-  const svg=S("svg",{viewBox:"0 0 120 120",class:"donut",role:"img","aria-label":rows.map(([n,v])=>tt(n)+" "+pct(v)+" %").join(", ")});
-  const ring=S("circle",{cx:60,cy:60,r:R,fill:"none",stroke:"var(--grid)","stroke-width":16});ring.style.pointerEvents="none";svg.append(ring);
-  const tot=rows.reduce((t,[,v])=>t+v,0)||1,segs=[];let off=0;
-  const a=S("text",{x:60,y:56,class:"dn","aria-hidden":"true"}),b=S("text",{x:60,y:73,class:"dl","aria-hidden":"true"});
-  const setC=(v,l)=>{a.textContent=pct(v)+" %";b.textContent="";let parts=[l];if(l.length>13){const sp=[...l].map((ch,ix)=>ch===" "?ix:-1).filter(x=>x>0),mid=sp.reduce((m,x)=>Math.abs(x-l.length/2)<Math.abs(m-l.length/2)?x:m,sp[0]);if(sp.length)parts=[l.slice(0,mid),l.slice(mid+1)]}
-    parts.forEach((t,ix)=>{const ts=S("tspan",{x:60,dy:ix?11:0});ts.textContent=t;b.append(ts)})};
-  rows.forEach(([n,v,col],ix)=>{if(v<=0){segs[ix]=null;return}const len=C*v/tot,gap=len>4?1.6:0;
-    const seg=S("circle",{cx:60,cy:60,r:R,fill:"none",stroke:col,"stroke-width":16,"stroke-dasharray":`${Math.max(len-gap,.5)} ${C}`,"stroke-dashoffset":-off,transform:"rotate(-90 60 60)"});seg.style.cursor="pointer";svg.append(seg);segs[ix]=seg;off+=len});
-  svg.append(a,b);c.append(svg);setC(main,label);
-  const g=el("div",{class:"slegend"}),lrows=[];
-  rows.forEach(([n,v,col],ix)=>{const r=el("div",{class:"sl"}),l=el("span");l.append(dotEl(col,n),tt(n));r.append(l,el("b",{text:pct(v)+" %"}));g.append(r);lrows[ix]=r});
-  const reset=()=>{segs.forEach(s=>{if(s){s.style.opacity=1;s.setAttribute("stroke-width",16)}});lrows.forEach(r=>r.classList.remove("on"));setC(main,label)};
-  const focus=ix=>{if(donutReset&&donutReset!==reset)donutReset();segs.forEach((s,k)=>{if(s){s.style.opacity=k===ix?1:.3;s.setAttribute("stroke-width",k===ix?19:16)}});lrows.forEach((r,k)=>r.classList.toggle("on",k===ix));setC(rows[ix][1],tt(rows[ix][0]));donutReset=reset};
-  const wire=(e,ix)=>{e.addEventListener("pointerenter",()=>focus(ix));e.addEventListener("pointerdown",()=>focus(ix));e.addEventListener("pointerleave",ev=>{if(ev.pointerType!=="touch"){reset();if(donutReset===reset)donutReset=null}})};
-  segs.forEach((s,ix)=>{if(s)wire(s,ix)});lrows.forEach((r,ix)=>wire(r,ix));c.append(g)}
-function kpis(){const box=document.getElementById("kpis"),cat=document.getElementById("kpisCat"),cats=[];box.textContent="";cat.textContent="";
-  SUM.sources.forEach(s=>{const c=el("div",{class:"card kpi"});
-    c.append(el("h3",{text:SN(s)}));
-    if(s.live&&!s.evse_total){c.append(el("div",{class:"lbl",text:tt("kpi.prep")}));c.append(el("div",{class:"big",text:tt("kpi.nocap")}));c.append(el("div",{class:"lbl",text:tt("kpi.first")}))}
-    else if(s.live){const[i,t]=health(s.last_capture_utc,s.cadence_min);
-      c.append(el("div",{class:"lbl",text:tt("kpi.last",i,t,ago(s.last_capture_utc)||"—")}));
-      if(s.operational_only){donut(c,[["lbl.op",s.pct_operational||0,COL.free],["lbl.ooo",s.pct_out_of_order,COL.ooo],["lbl.unk",s.pct_unknown,COL.nodata]],s.pct_operational||0,tt("kpi.c.op"));
-        c.append(el("div",{class:"lbl",text:tt("kpi.opnote",fmt.format(s.evse_total))}));box.append(c);return}
-      const rows=[["lbl.free",s.pct_available,COL.free],s.has_charging?["lbl.chg",s.pct_charging,COL.busy]:["lbl.occ",s.pct_occupied,COL.busy],["lbl.ooo",s.pct_out_of_order,COL.ooo],["lbl.unk",s.pct_unknown,COL.nodata]];
-      donut(c,rows,s.has_charging?s.pct_charging:s.pct_occupied,tt(s.has_charging?"kpi.c.chg":"kpi.c.occ"));
-      c.append(el("div",{class:"lbl",text:tt("kpi.of",fmt.format(s.evse_total))}));
-    }else{cats.push(tt("kpi.catline",SN(s),fmt.format(s.evse_total),fmt.format(s.stations),s.static_date||"—"));return}
-    box.append(c)});
+/* Resumen por fuente: una tabla con puntos totales, libres, en uso, fuera de servicio y desconocidos (numero y %), mas una mini barra */
+function kpis(){const box=document.getElementById("kpis"),cat=document.getElementById("kpisCat"),cats=[],notes=[];box.textContent="";cat.textContent="";
+  const COLS=[["t.src"],["sm.total"],["lbl.free",COL.free,"lbl.free"],["sm.use",COL.busy,"lbl.chg"],["lbl.ooo",COL.ooo,"lbl.ooo"],["lbl.unk",COL.nodata,"lbl.unk"],["sm.dist"]];
+  const t=el("table",{class:"sumt"}),hr=el("tr");
+  COLS.forEach(([k,col,shape],ix)=>{const th=el("th",{scope:"col"});if(col)th.append(dotEl(col,shape));th.append(tt(k));if(k==="sm.use")th.title=tt("sm.use.tip");hr.append(th)});
+  const thead=el("thead");thead.append(hr);t.append(thead);const tb=el("tbody");t.append(tb);
+  const num=(td,n,tot,label,tip)=>{td.setAttribute("data-label",label);if(n==null){td.append(el("span",{class:"n",text:"—"}));if(tip)td.title=tip;return}td.append(el("span",{class:"n",text:fmt.format(n)}),el("span",{class:"p",text:pct(tot?100*n/tot:0)+" %"}))};
+  const mini=(vals)=>{const w=el("span",{class:"mb","aria-hidden":"true"});vals.forEach(([n,col,k])=>{if(n>0)w.append(el("span",{style:`flex:${n} 1 0;background:${col}`,title:tt(k)+" "+fmt.format(n)}))});return w};
+  const sum={tot:0,free:0,use:0,ooo:0,unk:0};
+  SUM.sources.forEach(s=>{
+    if(!s.live){cats.push(tt("kpi.catline",SN(s),fmt.format(s.evse_total),fmt.format(s.stations),s.static_date||"—"));return}
+    const tr=el("tr"),th=el("th",{scope:"row"});th.append(el("span",{text:SN(s)}));
+    if(!s.evse_total){th.append(el("span",{class:"st",text:tt("kpi.prep")}));tr.append(th);const td=el("td",{colspan:6,text:tt("kpi.nocap")});tr.append(td);tb.append(tr);return}
+    const[i,h]=health(s.last_capture_utc,s.cadence_min);th.append(el("span",{class:"st",text:`${i} ${h} · ${ago(s.last_capture_utc)||"—"}`}));tr.append(th);
+    const c=s.counts||{},tot=s.evse_total,free=c.available||0,use=(c.charging||0)+(c.occupied||0)+(c.reserved||0),ooo=c.out_of_order||0,unk=c.unknown||0,rep=!!s.operational_only;
+    const td0=el("td");num(td0,tot,0,tt("sm.total"));td0.querySelector(".p")?.remove();tr.append(td0);
+    [[free,"lbl.free"],[use,"sm.use"],[ooo,"lbl.ooo"],[unk,"lbl.unk"]].forEach(([n,k],ix)=>{const td=el("td");const na=rep&&(ix===0||ix===1);num(td,na?null:n,tot,tt(k),tt("sm.tip.reve"));tr.append(td)});
+    const dt=el("td",{class:"dist"});dt.append(mini(rep?[[c.operational||0,COL.free,"lbl.op"],[ooo,COL.ooo,"lbl.ooo"],[unk,COL.nodata,"lbl.unk"]]:[[free,COL.free,"lbl.free"],[use,COL.busy,"sm.use"],[ooo,COL.ooo,"lbl.ooo"],[unk,COL.nodata,"lbl.unk"]]));tr.append(dt);tb.append(tr);
+    if(rep)notes.push(tt("sm.repnote",SN(s),pct(s.pct_operational||0),fmt.format(tot)));
+    else{sum.tot+=tot;sum.free+=free;sum.use+=use;sum.ooo+=ooo;sum.unk+=unk}});
+  const tf=el("tr",{class:"tot"}),tth=el("th",{scope:"row"});tth.append(el("span",{text:tt("sm.totalrow")}));tf.append(tth);
+  const t0=el("td");num(t0,sum.tot,0,tt("sm.total"));t0.querySelector(".p")?.remove();tf.append(t0);
+  [[sum.free,"lbl.free"],[sum.use,"sm.use"],[sum.ooo,"lbl.ooo"],[sum.unk,"lbl.unk"]].forEach(([n,k])=>{const td=el("td");num(td,n,sum.tot,tt(k));tf.append(td)});
+  const dtt=el("td",{class:"dist"});dtt.append(mini([[sum.free,COL.free,"lbl.free"],[sum.use,COL.busy,"sm.use"],[sum.ooo,COL.ooo,"lbl.ooo"],[sum.unk,COL.nodata,"lbl.unk"]]));tf.append(dtt);tb.append(tf);
+  box.append(t);if(notes.length)box.append(el("p",{class:"sumnote",text:notes.join(" ")}));
   cat.hidden=!cats.length;cat.textContent=cats.length?tt("kpi.catlabel")+" "+cats.join(" · "):""}
 
 function stateOf(p){/* p=[lat,lon,src,tot,av,chg,occ,ooo,unk,kw,live]. Prioridad: libres > ocupados/cargando > fuera de servicio > sin datos */

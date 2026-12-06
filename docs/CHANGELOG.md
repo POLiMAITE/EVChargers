@@ -1,5 +1,9 @@
 # Changelog (más reciente arriba)
 
+## 2026-12-06 (resumen en tabla)
+- **El Resumen por fuente pasa de tarjetas con quesitos a una tabla** con lo que pidió el usuario: **puntos totales, libres, en uso (cargando u ocupados), fuera de servicio y desconocidos**, cada uno con su **número y su %**, más una mini barra de distribución y una fila de **total** (fuentes con ocupación en vivo). Antes solo se veían porcentajes. España (REVE) muestra «—» en libres y en uso (solo informa operativo / fuera de servicio; nunca se suma a libres) y una nota con su % operativo. En móvil cada fila se apila con sus etiquetas. Los quesitos se retiran (están en el historial de git).
+- Los miles se agrupan siempre (4.147 en vez de 4147). Tests: 90.
+
 ## 2026-12-06 (quesitos interactivos)
 - **Los quesitos reaccionan al ratón y al toque:** al pasar sobre una porción (o sobre su fila de la leyenda) el centro muestra el nombre y el porcentaje de esa porción, la porción se resalta y las demás se atenúan; al salir vuelve el valor principal. En pantallas táctiles el toque lo fija hasta tocar fuera. Sin paradas de tabulador extra (el desglose está en la leyenda y en la etiqueta accesible). Tests: 92.
 

@@ -223,14 +223,6 @@ def test_filtros_en_panel_flotante_sobre_el_mapa_y_catalogo_en_una_linea():
     assert "kpi.runs" not in app and "fsum()" in app and "function initFPanel" in app
 
 
-def test_tarjetas_con_grafico_de_quesitos_y_leyenda_con_formas():
-    app = (SITE / "app.js").read_text(encoding="utf-8")
-    css = (SITE / "style.css").read_text(encoding="utf-8")
-    assert "function donut" in app and 'class:"donut"' in app and 'class:"slegend"' in app and "dotEl(col,n)" in app  # la leyenda lleva formas ademas de color
-    assert "toLocaleString(LOC[LANG]" in app and ".donut{" in css and ".slegend{" in css  # decimales segun el idioma (24,8 en espanol)
-    assert "statusBlock" not in app
-
-
 def test_cabecera_compacta_una_sola_barra_con_marca_pestanas_y_controles():
     html = (SITE / "index.html").read_text(encoding="utf-8")
     met = (SITE / "metodologia.html").read_text(encoding="utf-8")
@@ -265,9 +257,13 @@ def test_titulo_y_cifras_globales_solo_en_el_resumen_y_h1_siempre_presente():
     assert ".fbadge[hidden]{display:none}" in css
 
 
-def test_quesitos_interactivos_con_raton_tactil_y_leyenda():
+def test_resumen_en_tabla_con_totales_libres_en_uso_fuera_de_servicio_y_desconocidos():
     app = (SITE / "app.js").read_text(encoding="utf-8")
     css = (SITE / "style.css").read_text(encoding="utf-8")
-    for t in ('"pointerenter"', '"pointerdown"', '"pointerleave"', 'ev.pointerType!=="touch"', "const focus=ix=>", "const reset=()=>"):
-        assert t in app, t
-    assert ".kpi .sl.on{" in css and "tabindex" not in app[app.index("function donut"):app.index("function kpis")]  # sin 28 paradas de tabulador: el desglose ya esta en la leyenda y en aria-label
+    html = (SITE / "index.html").read_text(encoding="utf-8")
+    assert 'class:"sumt"' in app and '"sm.total"' in app and '"sm.use"' in app and '"lbl.free"' in app and '"lbl.ooo"' in app and '"lbl.unk"' in app
+    assert "dotEl(col,shape)" in app  # cabeceras con forma ademas de color
+    assert "sm.tip.reve" in app and "operational_only" in app  # REVE: no se suma «operativo» a los libres
+    assert 'id="kpis"' in html and ".sumt{" in css and "attr(data-label)" in css  # en movil cada fila se apila con su etiqueta
+    assert "function donut" not in app and "statusBlock" not in app
+
