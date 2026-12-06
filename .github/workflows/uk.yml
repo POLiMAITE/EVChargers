@@ -1,0 +1,43 @@
+name: uk
+# Reino Unido (agregador de feeds OCPI de operadores, ver connectors/uk_ocpi/feeds.yaml). Dinamico cada 30 min y catalogo (ubicaciones,
+# potencia) una vez al dia. Si un feed devuelve 403/429 se espera a la hora siguiente (enfriamiento). La web oculta el Reino Unido
+# hasta la primera captura correcta.
+on:
+  schedule:
+    - cron: "25,55 * * * *"
+    - cron: "50 4 * * *"
+  workflow_dispatch:
+    inputs:
+      layer:
+        description: "Capa a capturar (manual)"
+        type: choice
+        options: [dynamic, static]
+        default: dynamic
+permissions:
+  contents: read
+concurrency:
+  group: datalogger-uk
+  cancel-in-progress: false
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements.txt
+      - run: python -m jobs.run dynamic --sources uk_ocpi
+        if: ${{ github.event_name == 'schedule' || inputs.layer == 'dynamic' }}
+        env:
+          HF_REPO: ${{ secrets.HF_REPO }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          UK_ECOMOVEMENT_TOKEN: ${{ secrets.UK_ECOMOVEMENT_TOKEN }}
+          UK_GRIDSERVE_TOKEN: ${{ secrets.UK_GRIDSERVE_TOKEN }}
+      - run: python -m jobs.run static --sources uk_ocpi
+        if: ${{ !cancelled() && ((github.event_name == 'schedule' && github.event.schedule == '50 4 * * *') || inputs.layer == 'static') }}
+        env:
+          HF_REPO: ${{ secrets.HF_REPO }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          UK_ECOMOVEMENT_TOKEN: ${{ secrets.UK_ECOMOVEMENT_TOKEN }}
+          UK_GRIDSERVE_TOKEN: ${{ secrets.UK_GRIDSERVE_TOKEN }}

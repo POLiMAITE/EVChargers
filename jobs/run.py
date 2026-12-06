@@ -23,12 +23,13 @@ from connectors.ie_tii.connector import IeTii
 from connectors.kr_ev.connector import KrEv
 from connectors.lt_vialietuva.connector import LtViaLietuva
 from connectors.nl_ndw.connector import NlNdw
+from connectors.uk_ocpi.connector import UkOcpi
 from core import cdc, http, schemas as S
 from core.clean import clean_static
 from core.runlog import log_run, new_run_id
 from core.storage import get_storage
 
-REGISTRY = {c.name: c for c in (ChIchTankeStrom(), NlNdw(), IeTii(), FiDigitraffic(), LtViaLietuva(), DeMobidata(), EsNap(), EsReve(), FrIrve(), KrEv())}
+REGISTRY = {c.name: c for c in (ChIchTankeStrom(), NlNdw(), IeTii(), FiDigitraffic(), LtViaLietuva(), DeMobidata(), EsNap(), EsReve(), FrIrve(), KrEv(), UkOcpi())}
 NON_OPERATIONAL = {"REMOVED", "PLANNED", "EvseNotFound"}
 
 

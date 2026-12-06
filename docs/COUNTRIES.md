@@ -25,6 +25,6 @@
 
 ## Fuera de Europa y Reino Unido (investigado 2026-12-06)
 - **Corea del Sur (K-eco / data.go.kr, 15076352): PREPARADA, SIN ACTIVAR.** Estado por cargador casi en directo, clave gratuita, KOGL tipo 1. Conector, sonda y workflow listos; ver `docs/KOREA_SETUP.md`.
-- **Reino Unido: sin fuente única.** El Registro Nacional (NCR) se desmanteló el 28-11-2024. Los operadores están obligados por ley a publicar datos abiertos (incluida la disponibilidad en tiempo real), pero cada uno por su cuenta y no hay un agregador nacional: haría falta un conector por operador. Descartado por ahora.
+- **Reino Unido: agregador propio en marcha, parcial.** El NCR se desmanteló el 28-11-2024 y no hay feed nacional abierto (los operadores deben publicar OCPI bajo OGL desde el 24-11-2024; Zapmap lo recopila para el Gobierno pero no lo publica abierto). Conector `uk_ocpi` con una lista de feeds: hoy char.gy (abierto); el resto requiere solicitud al operador. Ver `docs/UK_OPERATORS.md`.
 - **EE. UU. / Canadá (AFDC/NREL):** catálogo muy completo, estado en vivo casi inexistente (se empuja el estándar OCPI, aún sin feed abierto agregado).
 - **Australia, Nueva Zelanda, Japón, China, India:** sin feed abierto de estado encontrado (solo datos comerciales de pago). Sin verificar a fondo.

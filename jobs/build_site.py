@@ -38,12 +38,13 @@ SOURCES = {  # nombre mostrado, pais, tiene_estado_en_vivo, distingue_CHARGING
     "es_reve": ("España (REVE)", "ES", True, False),
     "es_nap": ("España (catálogo DGT)", "ES", False, False),
     "fr_irve": ("Francia", "FR", False, False),
+    "uk_ocpi": ("Reino Unido (parcial)", "GB", True, True),  # agregador propio de feeds OCPI de operadores; oculto mientras no tenga datos
     "kr_ev": ("Corea del Sur", "KR", True, True),  # preparada, sin activar: se oculta mientras no tenga datos (HIDE_IF_EMPTY)
 }
-HIDE_IF_EMPTY = {"kr_ev"}
+HIDE_IF_EMPTY = {"kr_ev", "uk_ocpi"}
 ST = S.STATUS
 OPERATIONAL_ONLY = {"es_reve"}  # solo informan operativo / fuera de servicio (sin libre/ocupado/cargando)
-CADENCE_MIN = {"de_mobidata": 180, "es_reve": 30, "kr_ev": 120}  # cadencia nominal en minutos (por defecto 15)
+CADENCE_MIN = {"de_mobidata": 180, "es_reve": 30, "kr_ev": 120, "uk_ocpi": 30}  # cadencia nominal en minutos (por defecto 15)
 
 
 def _read(storage, key):

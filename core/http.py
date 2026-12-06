@@ -21,8 +21,9 @@ class HttpStatusError(Exception):
 
 
 class HttpResult:
-    def __init__(self, content: bytes, status: int, latency_ms: int):
+    def __init__(self, content: bytes, status: int, latency_ms: int, headers: dict | None = None):
         self.content, self.status, self.latency_ms = content, status, latency_ms
+        self.headers = {k.lower(): v for k, v in (headers or {}).items()}  # nombres en minusculas (X-Total-Count, Link...)
 
 
 @retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=2, min=2, max=20),
@@ -35,7 +36,7 @@ def _get(url, headers, params, timeout):
         r.raise_for_status()  # reintentable
     if r.status_code >= 400:
         raise HttpStatusError(r.status_code, url)  # no reintentable; evita parsear paginas de error
-    return HttpResult(r.content, r.status_code, int((time.perf_counter() - t0) * 1000))
+    return HttpResult(r.content, r.status_code, int((time.perf_counter() - t0) * 1000), dict(r.headers))
 
 
 def get(url, *, headers=None, params=None, timeout=120, retries=3) -> HttpResult:

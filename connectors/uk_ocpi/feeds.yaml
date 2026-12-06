@@ -1,0 +1,33 @@
+# Agregador propio del Reino Unido: feeds OCPI 2.2.1 de los operadores (obligados por las Public Charge Point Regulations 2023 a publicar
+# datos abiertos, licencia OGL). No existe un registro nacional abierto (el NCR se cerro el 28-11-2024; el Departamento de Transporte
+# contrato a Zapmap, que no los publica abiertos), asi que cada operador es un feed. Solo se usan los `enabled: true` con `url`.
+# auth: none | token (cabecera "Authorization: Token <base64(token)>", clave en la variable `env`) | basic (variable `env` = usuario:clave)
+# Detalle y plantilla de solicitud: docs/UK_OPERATORS.md
+feeds:
+  - id: chargy
+    name: char.gy
+    enabled: true
+    url: https://char.gy/open-ocpi/locations
+    auth: none
+    limit: 100
+    note: "Abierto sin credenciales (comprobado 2026-12-06: ~6.200 ubicaciones, X-Total-Count en la cabecera)."
+  - id: ecomovement
+    name: Eco-Movement (PCPR API; recoge a varios operadores, p. ej. BP Pulse y Shell Recharge)
+    enabled: false
+    url: https://open-chargepoints.com/api/ocpi/cpo/2.2.1/locations/
+    auth: token
+    env: UK_ECOMOVEMENT_TOKEN
+    limit: 100
+    note: "Sin token responde 401 (comprobado). Hay que pedirlo; cobertura por verificar."
+  - {id: gridserve, name: GRIDSERVE, enabled: false, auth: token, env: UK_GRIDSERVE_TOKEN, request: "https://www.gridserve.com/open-data/", note: "Clave por formulario; la URL del feed la da tras la solicitud."}
+  - {id: geniepoint, name: GeniePoint, enabled: false, auth: token, env: UK_GENIEPOINT_TOKEN, request: "https://drivers.geniepoint.co.uk/open-data"}
+  - {id: mfg, name: MFG EV Power, enabled: false, auth: token, env: UK_MFG_TOKEN, request: "https://www.motorfuelgroup.com/ev-power/"}
+  - {id: ionity, name: IONITY, enabled: false, auth: token, env: UK_IONITY_TOKEN, request: "https://www.ionity.eu/open-data-request"}
+  - {id: blink, name: Blink Charging UK, enabled: false, auth: token, env: UK_BLINK_TOKEN, request: "https://blinkcharging.com/en-gb/getintouch/blink-open-data-request"}
+  - {id: shell, name: Shell Recharge (incl. ubitricity), enabled: false, auth: token, env: UK_SHELL_TOKEN, request: "https://www.shell.co.uk/electric-vehicle-charging/shell-recharge-open-data-request.html"}
+  - {id: bppulse, name: BP Pulse, enabled: false, auth: token, env: UK_BPPULSE_TOKEN, request: "https://www.bppulse.co.uk/help-centre/charging/faq/public-charge-point-regulations"}
+  - {id: clenergy, name: Clenergy EV, enabled: false, auth: token, env: UK_CLENERGY_TOKEN, request: "https://www.clenergy-ev.com/open-data/"}
+  - {id: gozero, name: Go Zero, enabled: false, auth: token, env: UK_GOZERO_TOKEN, request: "https://gozerocharge.com/public-charge-point-open-data/"}
+  - {id: osprey, name: Osprey, enabled: false, auth: basic, env: UK_OSPREY_BASIC, request: "correo al soporte de Osprey (URL y credenciales Basic bajo peticion)"}
+  - {id: instavolt, name: InstaVolt, enabled: false, auth: token, env: UK_INSTAVOLT_TOKEN, request: "correo (sin pagina publica)"}
+  - {id: tesla, name: Tesla Supercharger, enabled: false, auth: token, env: UK_TESLA_TOKEN, request: "correo (sin pagina publica)"}

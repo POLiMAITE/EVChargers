@@ -29,6 +29,10 @@ class OcpiConnector(Connector):
     def _load(self, kind):  # kind: static|dynamic|tariffs -> (json, HttpResult)
         raise NotImplementedError
 
+    @staticmethod
+    def _nb(r):  # bytes descargados (un resultado agregado de varias peticiones lo informa en `nbytes`)
+        return getattr(r, "nbytes", None) or len(r.content)
+
     def _locations(self, doc):
         return doc
 
@@ -44,7 +48,7 @@ class OcpiConnector(Connector):
                 if eid:
                     raw = e.get("status")
                     out[eid] = (self.normalize_status(raw), raw)
-        return Fetched(out, r.status, r.latency_ms, len(r.content))
+        return Fetched(out, r.status, r.latency_ms, self._nb(r))
 
     def fetch_static(self) -> Fetched:
         doc, r = self._load("static")
@@ -66,7 +70,7 @@ class OcpiConnector(Connector):
                     max_power_kw=max(kws) if kws else None, current_type=("DC" if dc else ("AC" if cons else None)),
                     connector_types=";".join(c.get("standard") or "" for c in cons), access_24h=tz24,
                     tariff_ids=";".join(tids) or None, capture_date=today))
-        return Fetched(rows, r.status, r.latency_ms, len(r.content))
+        return Fetched(rows, r.status, r.latency_ms, self._nb(r))
 
     def fetch_tariffs(self) -> Fetched:
         doc, r = self._load("tariffs")
@@ -81,4 +85,4 @@ class OcpiConnector(Connector):
                 price_energy_kwh=pick("ENERGY"), price_time_h=pick("TIME"), price_flat=pick("FLAT"),
                 has_time_windows=windowed, elements_json=json.dumps(t.get("elements"), separators=(",", ":")),
                 capture_date=today))
-        return Fetched(rows, r.status, r.latency_ms, len(r.content))
+        return Fetched(rows, r.status, r.latency_ms, self._nb(r))

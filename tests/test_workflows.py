@@ -17,7 +17,7 @@ def test_todos_los_workflows_son_yaml_valido_y_tienen_jobs():
 
 
 def test_acciones_fijadas_por_sha_y_secretos_conocidos():
-    known = {"HF_REPO", "HF_TOKEN", "REVE_API_KEY", "REVE_API_KEY_2", "REVE_API_KEY_3", "KR_API_KEY", "GITHUB_TOKEN"}
+    known = {"HF_REPO", "HF_TOKEN", "REVE_API_KEY", "REVE_API_KEY_2", "REVE_API_KEY_3", "KR_API_KEY", "UK_ECOMOVEMENT_TOKEN", "UK_GRIDSERVE_TOKEN", "GITHUB_TOKEN"}
     for f in WF:
         txt = open(f, encoding="utf-8").read()
         for ref in re.findall(r"uses:\s*(\S+)", txt):
@@ -65,3 +65,13 @@ def test_workflow_de_corea_es_solo_manual_hasta_activarlo():
     on = d.get("on") or d.get(True)  # PyYAML lee «on» como True
     assert "schedule" not in on and "workflow_dispatch" in on  # sin cron: no falla cada 2 h sin clave
     assert d["concurrency"]["group"] == "datalogger-kr" and d["concurrency"]["cancel-in-progress"] is False
+
+
+def test_workflow_del_reino_unido_dinamico_cada_30_min_y_catalogo_diario():
+    d = yaml.safe_load(open(Path(WF[0]).parent / "uk.yml", encoding="utf-8"))
+    on = d.get("on") or d.get(True)
+    crons = [s["cron"] for s in on["schedule"]]
+    assert "25,55 * * * *" in crons and "50 4 * * *" in crons
+    assert d["concurrency"]["group"] == "datalogger-uk" and d["concurrency"]["cancel-in-progress"] is False
+    pasos = [s for s in d["jobs"]["capture"]["steps"] if "jobs.run" in s.get("run", "")]
+    assert any("static" in s["run"] and "50 4 * * *" in s["if"] for s in pasos)  # el catalogo solo con el cron diario

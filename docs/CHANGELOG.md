@@ -1,5 +1,9 @@
 # Changelog (más reciente arriba)
 
+## 2026-12-06 (Reino Unido: agregador propio)
+- **Conector `uk_ocpi`**: agregador de feeds OCPI 2.2.1 de operadores (obligados por las Public Charge Point Regulations 2023 desde el 24-11-2024). Lista de feeds en `connectors/uk_ocpi/feeds.yaml` (anónimo, token OCPI en base64 o Basic, claves solo en variables de entorno), paginación `offset/limit` con `X-Total-Count`, deduplicación entre operadores, ubicaciones no publicadas descartadas, 99,5 % de completitud, **403 y 429 = cuota (enfriamiento)** y pausa de 2 s entre páginas (el WAF de char.gy bloqueó a esta IP con ~8 peticiones seguidas). Hoy activo: **char.gy** (abierto, ~6.200 ubicaciones). Workflow `uk.yml` (dinámico cada 30 min, catálogo diario) y la web muestra «Reino Unido (parcial)» solo cuando haya datos. 12 feeds más pendientes de solicitud al operador (plantilla y URLs en `docs/UK_OPERATORS.md`).
+- `core.http.HttpResult` expone ahora las cabeceras (`headers`, en minúsculas). Tests: 108.
+
 ## 2026-12-06 (Corea del Sur preparada)
 - **Corea del Sur (`kr_ev`) preparada y sin activar**: conector XML de K-eco / data.go.kr (instantánea con `stat` y hora de último cambio en KST→UTC, paginación de 9.999 filas, errores de la pasarela con HTTP 200, `confirm_missing`, 99,5 % de completitud, cuota agotada → enfriamiento), `probes/kr_probe.py`, workflow `kr.yml` solo manual, `docs/KOREA_SETUP.md`, caja geográfica de KR y fuente oculta en la web hasta su primera captura correcta. Faltan la clave `KR_API_KEY` (gratuita) y verificar con la sonda el significado real de `stat`. Reino Unido descartado por ahora (sin agregador nacional); resultados en `docs/COUNTRIES.md`. Tests: 98.
 

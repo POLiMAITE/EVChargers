@@ -1,0 +1,14 @@
+# Reino Unido (OCPI 2.2.1 segun las Public Charge Point Regulations 2023): estados OCPI estandar de cada EVSE.
+# char.gy usa ademas "WORKING" (visto en una muestra real); su significado exacto NO esta verificado: se guarda tal cual como UNKNOWN
+# hasta ver la distribucion real de valores (probes/uk_probe.py).
+status:
+  AVAILABLE: AVAILABLE
+  CHARGING: CHARGING
+  BLOCKED: OCCUPIED
+  RESERVED: RESERVED
+  OUTOFORDER: OUT_OF_ORDER
+  INOPERATIVE: OUT_OF_ORDER
+  PLANNED: UNKNOWN
+  REMOVED: UNKNOWN
+  UNKNOWN: UNKNOWN
+  WORKING: UNKNOWN
