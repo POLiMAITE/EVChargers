@@ -250,3 +250,16 @@ footer{padding-top:22px;padding-bottom:36px}
 #evCard .note{margin-top:10px}
 @media (max-width:640px){#evMetric,#evSeries{flex-wrap:wrap;overflow:visible}}
 .fbadge[hidden]{display:none}
+
+/* ---------- tarjetas: grafico de quesitos (anillo) ---------- */
+.donut{display:block;width:128px;height:128px;margin:10px auto 6px}
+.donut .dn{font:650 21px var(--display);fill:var(--ink);text-anchor:middle;font-variant-numeric:tabular-nums}
+.donut .dl{font:500 10.5px Figtree,system-ui,sans-serif;fill:var(--ink2);text-anchor:middle}
+.kpi .lbl:last-child{text-align:center}
+.slegend{display:grid;grid-template-columns:1fr 1fr;gap:5px 12px;margin-top:6px}
+.sl{display:flex;justify-content:space-between;gap:6px;white-space:normal}
+@media (max-width:360px){.slegend{grid-template-columns:1fr}}
+.kpi .slegend{display:flex;flex-wrap:wrap;justify-content:center;gap:5px 14px;margin-top:4px}
+.kpi .sl{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;justify-content:flex-start}
+.kpi .sl .dot{margin-right:0}
+.kpi .sl .dot{margin-right:5px}

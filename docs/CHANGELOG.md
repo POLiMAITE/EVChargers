@@ -1,5 +1,9 @@
 # Changelog (más reciente arriba)
 
+## 2026-12-06 (quesitos)
+- **Las tarjetas de fuente usan un gráfico de quesitos (anillo)** en lugar de la barra apilada: el porcentaje principal va en el centro («24,8 % cargando»), cada porción lleva su título y la leyenda mantiene formas y porcentajes. Etiqueta accesible con el desglose completo.
+- **Decimales según el idioma** en tarjetas y leyendas (24,8 en español y francés, 24.8 en inglés; antes siempre con punto). Tests: 91.
+
 ## 2026-12-06 (título solo en Resumen)
 - El titular, el subtítulo con el sello de frescura y la tira de cifras globales **ya no están fijos en todas las pestañas**: solo aparecen en Resumen. Mapa, Evolución, Calidad y Datos empiezan directamente por su contenido (el mapa sube ~190 px). El `h1` se mantiene oculto visualmente en todas las pestañas para lectores de pantalla.
 - Corregida la insignia «Filtros 0», que se veía aunque no hubiera filtros activos. Tests: 90.

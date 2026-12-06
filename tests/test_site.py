@@ -223,11 +223,12 @@ def test_filtros_en_panel_flotante_sobre_el_mapa_y_catalogo_en_una_linea():
     assert "kpi.runs" not in app and "fsum()" in app and "function initFPanel" in app
 
 
-def test_tarjetas_con_barra_apilada_y_leyenda_con_formas():
+def test_tarjetas_con_grafico_de_quesitos_y_leyenda_con_formas():
     app = (SITE / "app.js").read_text(encoding="utf-8")
     css = (SITE / "style.css").read_text(encoding="utf-8")
-    assert "function statusBlock" in app and 'class:"sbar"' in app and 'class:"slegend"' in app and "dotEl(col,n)" in app
-    assert ".sbar{" in css and ".slegend{" in css
+    assert "function donut" in app and 'class:"donut"' in app and 'class:"slegend"' in app and "dotEl(col,n)" in app  # la leyenda lleva formas ademas de color
+    assert "toLocaleString(LOC[LANG]" in app and ".donut{" in css and ".slegend{" in css  # decimales segun el idioma (24,8 en espanol)
+    assert "statusBlock" not in app
 
 
 def test_cabecera_compacta_una_sola_barra_con_marca_pestanas_y_controles():

@@ -56,22 +56,28 @@ function header(){const g=SUM.generated_utc;if(!g)return;const[i,t]=health(g);
   document.getElementById("gen").textContent=`${i} ${tt("gen",ago(g))}`;
   document.getElementById("genAbs").textContent=new Date(g).toLocaleString(LOC[LANG],{dateStyle:"medium",timeStyle:"short"})+" "+tt("local")}
 
-function statusBlock(c,rows){const bar=el("div",{class:"sbar",role:"img","aria-label":rows.map(([n,v])=>tt(n)+" "+v.toFixed(1)+" %").join(", ")});
-  rows.forEach(([n,v,col])=>{if(v>0)bar.append(el("span",{style:`width:${v}%;background:${col}`}))});c.append(bar);
-  const g=el("div",{class:"slegend"});rows.forEach(([n,v,col])=>{const r=el("div",{class:"sl"}),l=el("span");l.append(dotEl(col,n),tt(n));r.append(l,el("b",{text:v.toFixed(1)+" %"}));g.append(r)});c.append(g)}
+const pct=v=>v.toLocaleString(LOC[LANG],{minimumFractionDigits:1,maximumFractionDigits:1});
+function donut(c,rows,main,label){const R=48,C=2*Math.PI*R,ns="http://www.w3.org/2000/svg",S=(n,a)=>{const e=document.createElementNS(ns,n);for(const[k,v]of Object.entries(a))e.setAttribute(k,v);return e};
+  const svg=S("svg",{viewBox:"0 0 120 120",class:"donut",role:"img","aria-label":rows.map(([n,v])=>tt(n)+" "+pct(v)+" %").join(", ")});
+  svg.append(S("circle",{cx:60,cy:60,r:R,fill:"none",stroke:"var(--grid)","stroke-width":16}));
+  const tot=rows.reduce((t,[,v])=>t+v,0)||1;let off=0;
+  rows.forEach(([n,v,col])=>{if(v<=0)return;const len=C*v/tot,gap=len>4?1.6:0;
+    const seg=S("circle",{cx:60,cy:60,r:R,fill:"none",stroke:col,"stroke-width":16,"stroke-dasharray":`${Math.max(len-gap,.5)} ${C}`,"stroke-dashoffset":-off,transform:"rotate(-90 60 60)"});
+    const t=S("title",{});t.textContent=tt(n)+" "+pct(v)+" %";seg.append(t);svg.append(seg);off+=len});
+  const a=S("text",{x:60,y:60,class:"dn","aria-hidden":"true"});a.textContent=pct(main)+" %";const b=S("text",{x:60,y:77,class:"dl","aria-hidden":"true"});b.textContent=label;
+  svg.append(a,b);c.append(svg);
+  const g=el("div",{class:"slegend"});rows.forEach(([n,v,col])=>{const r=el("div",{class:"sl"}),l=el("span");l.append(dotEl(col,n),tt(n));r.append(l,el("b",{text:pct(v)+" %"}));g.append(r)});c.append(g)}
 function kpis(){const box=document.getElementById("kpis"),cat=document.getElementById("kpisCat"),cats=[];box.textContent="";cat.textContent="";
   SUM.sources.forEach(s=>{const c=el("div",{class:"card kpi"});
     c.append(el("h3",{text:SN(s)}));
     if(s.live&&!s.evse_total){c.append(el("div",{class:"lbl",text:tt("kpi.prep")}));c.append(el("div",{class:"big",text:tt("kpi.nocap")}));c.append(el("div",{class:"lbl",text:tt("kpi.first")}))}
     else if(s.live){const[i,t]=health(s.last_capture_utc,s.cadence_min);
       c.append(el("div",{class:"lbl",text:tt("kpi.last",i,t,ago(s.last_capture_utc)||"—")}));
-      if(s.operational_only){c.append(el("div",{class:"big",text:tt("kpi.op",(s.pct_operational||0).toFixed(1))}));c.append(el("div",{class:"lbl",text:tt("kpi.opnote",fmt.format(s.evse_total))}));
-        statusBlock(c,[["lbl.op",s.pct_operational||0,COL.free],["lbl.ooo",s.pct_out_of_order,COL.ooo],["lbl.unk",s.pct_unknown,COL.nodata]]);
-        box.append(c);return}
-      c.append(el("div",{class:"big",text:s.has_charging?tt("kpi.pctchg",s.pct_charging.toFixed(1)):tt("kpi.pctocc",(s.pct_occupied).toFixed(1))}));
-      c.append(el("div",{class:"lbl",text:tt("kpi.of",fmt.format(s.evse_total))}));
+      if(s.operational_only){donut(c,[["lbl.op",s.pct_operational||0,COL.free],["lbl.ooo",s.pct_out_of_order,COL.ooo],["lbl.unk",s.pct_unknown,COL.nodata]],s.pct_operational||0,tt("kpi.c.op"));
+        c.append(el("div",{class:"lbl",text:tt("kpi.opnote",fmt.format(s.evse_total))}));box.append(c);return}
       const rows=[["lbl.free",s.pct_available,COL.free],s.has_charging?["lbl.chg",s.pct_charging,COL.busy]:["lbl.occ",s.pct_occupied,COL.busy],["lbl.ooo",s.pct_out_of_order,COL.ooo],["lbl.unk",s.pct_unknown,COL.nodata]];
-      statusBlock(c,rows);
+      donut(c,rows,s.has_charging?s.pct_charging:s.pct_occupied,tt(s.has_charging?"kpi.c.chg":"kpi.c.occ"));
+      c.append(el("div",{class:"lbl",text:tt("kpi.of",fmt.format(s.evse_total))}));
     }else{cats.push(tt("kpi.catline",SN(s),fmt.format(s.evse_total),fmt.format(s.stations),s.static_date||"—"));return}
     box.append(c)});
   cat.hidden=!cats.length;cat.textContent=cats.length?tt("kpi.catlabel")+" "+cats.join(" · "):""}
