@@ -1,5 +1,10 @@
 # Changelog (más reciente arriba)
 
+## 2026-12-06 (francés)
+- **Tercer idioma: francés** (`fr`), en la página principal y en la metodología. El botón ES/EN pasa a ser un **desplegable** (Español, English, Français). El idioma inicial sigue el del navegador (es, fr o, en otro caso, en).
+- El buscador acepta los nombres de ciudad en los tres idiomas (p. ej. Genève, Geneva, Ginebra); la tabla de fuentes se ordena alfabéticamente también en francés.
+- Tests: 83 (el francés debe tener exactamente las mismas claves que el inglés).
+
 ## 2026-12-06 (idiomas)
 - **Web en español e inglés** (página principal y metodología). Selector ES/EN en la cabecera; el idioma se guarda en el navegador y, la primera vez, sigue el idioma del navegador. Cambia textos, nombres de fuentes, fechas, números, ejes y mensajes del mapa sin recargar y conservando filtros y vista.
 - **Tabla de fuentes y licencias única** (`SRC_ROWS` en `site/i18n.js`), usada por el pie y la metodología, **ordenada alfabéticamente en cada idioma**.

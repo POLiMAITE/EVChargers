@@ -141,7 +141,7 @@ entre operadores; NAP = Punto de Acceso Nacional (reglamento AFIR de la UE); CDC
 ## 13. Idiomas de la web (2026-12-06)
 - `site/i18n.js` contiene todo lo traducible. Los textos **en español de los elementos del HTML** viven en el propio HTML (respaldo sin JS); cada elemento lleva `data-i18n="clave"` (o `data-i18n-html` si contiene enlaces o negritas, o `data-i18n-attr="aria-label=clave"` para atributos). La traducción al inglés está en `T.en`. Los textos que genera `app.js` usan `tt("clave", ...)` y están en `T.es` y `T.en`.
 - **Añadir un texto:** ponle `data-i18n` en el HTML y añade la clave a `T.en`; si lo genera JS, añádela a `T.es` y `T.en`. Un test falla si falta alguna clave.
-- **Añadir un idioma:** añade `LANGS`, `LOC` y un `T.<código>` completo, y una tercera opción en el selector (hoy alterna ES/EN).
+- **Añadir un idioma:** añade `LANGS`, `LOC`, `IDX`, un `T.<código>` con las mismas claves que `T.en`, un tercer elemento en cada lista de `SRC_ROWS` (nombre, fuente, licencia) y una `<option>` en el desplegable `#lang` de las dos páginas. Hoy: es, en, fr.
 - Los nombres de las fuentes se traducen por su id (`src.<id>`); `build_site.py` sigue entregando el nombre en español como respaldo.
 - La tabla de fuentes y licencias (`SRC_ROWS`) se ordena sola alfabéticamente según el idioma activo.
 - Los CSV mantienen sus cabeceras en español (formato estable para quien ya los use).

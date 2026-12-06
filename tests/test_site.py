@@ -149,7 +149,7 @@ def test_todas_las_claves_i18n_existen_en_ingles_y_las_de_js_en_los_dos_idiomas(
 
 def test_tabla_de_fuentes_alfabetica_en_cada_idioma_y_con_los_dos_idiomas():
     js, rows = _i18n()
-    assert "localeCompare" in js and all(len(r["n"]) == 2 and len(r["s"]) == 2 and len(r["l"]) == 2 for r in rows)
+    assert "localeCompare" in js and all(len(r["n"]) == 3 and len(r["s"]) == 3 and len(r["l"]) == 3 for r in rows)
     es = sorted(r["n"][0] for r in rows)
     assert es[0] == "Alemania" and es[-1] == "Suiza"
     en = sorted(r["n"][1] for r in rows)
@@ -173,3 +173,17 @@ def test_build_versiona_tambien_i18n(tmp_path):
         h = (out / f).read_text(encoding="utf-8")
         m = re.search('src="i18n[.]([0-9a-f]{10})[.]js"', h)
         assert m and (out / f"i18n.{m.group(1)}.js").exists()
+
+
+def test_frances_completo_y_selector_desplegable():
+    import json
+    js = (SITE / "i18n.js").read_text(encoding="utf-8")
+    m = re.search("const T=" + "[{]es:(.*?),en:(.*?),fr:(.*?)[}];" + chr(10) + "const SRC_ROWS", js, re.S)
+    es, en, fr = (json.loads(m.group(i)) for i in (1, 2, 3))
+    assert set(en) == set(fr), (set(en) ^ set(fr))   # el frances tiene exactamente las mismas claves que el ingles
+    assert all(fr[k].strip() for k in fr) and fr["h1"] != en["h1"] and fr["dow"].count(",") == 6
+    _, rows = _i18n()
+    assert all(len(r["n"]) == 3 and len(r["s"]) == 3 and len(r["l"]) == 3 for r in rows)
+    for f in ("index.html", "metodologia.html"):
+        h = (SITE / f).read_text(encoding="utf-8")
+        assert '<select class="langsel" id="lang"' in h and 'value="fr">Français' in h
