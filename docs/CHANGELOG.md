@@ -1,5 +1,8 @@
 # Changelog (más reciente arriba)
 
+## 2026-12-06
+- **REVE cada hora** (antes cada 6 h): REVE no declara límite global y el oficial es de 5 por consulta y hora; un barrido por hora usa 1/5. `check_budget` sigue limitando a 3/h y el 429 sigue enfriando hasta la hora siguiente. Tombstones de España con ≈1 h de retraso.
+
 ## 2026-12-05 (tercera ronda de auditoría)
 - **Tombstones confirmados** (`confirm_missing`, REVE y Alemania): un EVSE solo se da por desaparecido si falta en dos barridos seguidos (`state/missing_<fuente>.json`).
 - **`FORCE_KEYFRAME=1`** también fuerza el keyframe ante caídas intradía; inputs `force_keyframe` (dynamic, reve, dynamic-slow) y `sources` (dynamic) en `workflow_dispatch`.

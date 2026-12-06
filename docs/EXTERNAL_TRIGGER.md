@@ -19,4 +19,4 @@ ejecutó 1 de ~5 capturas programadas. En repos con poca actividad GitHub retras
 3. Comprueba en la pestaña Actions que aparecen ejecuciones con evento `workflow_dispatch` cada 15 min.
 4. Anota la fecha de caducidad del token y renuévalo antes (si caduca, el respaldo vuelve a ser solo el cron interno).
 
-Alternativa sin servicios externos: ninguna fiable y gratuita; no se recomienda dejar un job de 6 h en bucle (uso discutible de Actions).
+Alternativa sin servicios externos: ninguna fiable y gratuita; no se recomienda dejar un job en bucle (uso discutible de Actions).

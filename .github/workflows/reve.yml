@@ -1,10 +1,10 @@
 name: reve
 # Espana (Mapa REVE, Red Electrica). Limites oficiales: cada consulta max. 5/h + limite global desconocido.
-# Dinamico (operativo/fuera de servicio, ~448 paginas) cada 6 h; catalogo (~140 paginas) una vez al dia.
+# Dinamico (operativo/fuera de servicio, ~448 paginas) cada hora (1 barrido/h = 1/5 del limite oficial por consulta; REVE no declara limite global); catalogo (~140 paginas) una vez al dia.
 # Se usa UNA clave a la vez. Las de reserva (_2, _3) solo entran si la anterior da 401/403; NUNCA ante un 429.
 on:
   schedule:
-    - cron: "10 1,7,13,19 * * *"
+    - cron: "10 * * * *"
     - cron: "40 4 * * *"
   workflow_dispatch:
     inputs:

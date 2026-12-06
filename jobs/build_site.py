@@ -41,7 +41,7 @@ SOURCES = {  # nombre mostrado, pais, tiene_estado_en_vivo, distingue_CHARGING
 }
 ST = S.STATUS
 OPERATIONAL_ONLY = {"es_reve"}  # solo informan operativo / fuera de servicio (sin libre/ocupado/cargando)
-CADENCE_MIN = {"de_mobidata": 180, "es_reve": 360}  # cadencia nominal en minutos (por defecto 15)
+CADENCE_MIN = {"de_mobidata": 180, "es_reve": 60}  # cadencia nominal en minutos (por defecto 15)
 
 
 def _read(storage, key):
@@ -130,7 +130,7 @@ def _weekly(storage):
             if src not in SOURCES or not r["n"]:
                 continue
             if (r.get("age_min") or 0) > MAX_AGE_MIN:
-                continue  # la hora hereda un estado de una captura demasiado antigua (p. ej. REVE cada 6 h): no se promedia
+                continue  # la hora hereda un estado de una captura demasiado antigua (p. ej. una fuente que fallo varias horas): no se promedia
             if src in OPERATIONAL_ONLY:  # solo informa operativo/averiado: el patron util es el % fuera de servicio
                 num = r["out_of_order"]
             else:
