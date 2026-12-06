@@ -102,13 +102,17 @@ function paint(){if(!map||!map.getLayer("pt"))return;
 function features(){const f=[];for(const p of PTS){if(activeCountry!=="ALL"&&String(p[2])!==activeCountry)continue;const st=stateOf(p);if(!activeStates.has(st))continue;
   f.push({type:"Feature",geometry:{type:"Point",coordinates:[p[1],p[0]]},properties:{st,src:p[2],tot:p[3],av:p[4],chg:p[5],occ:p[6],ooo:p[7],unk:p[8],kw:p[9]}})}return{type:"FeatureCollection",features:f}}
 function initMap(){
-  map=new maplibregl.Map({container:"map",center:[8,49],zoom:4,style:{version:8,sources:{osm:{type:"raster",tiles:["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],tileSize:256,attribution:"© OpenStreetMap"}},layers:[{id:"osm",type:"raster",source:"osm"}]}});
+  map=new maplibregl.Map({container:"map",center:[8,49],zoom:4,minZoom:3,maxBounds:[[-32,22],[45,74]],style:{version:8,sources:{osm:{type:"raster",tiles:["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],tileSize:256,attribution:"© OpenStreetMap"}},layers:[{id:"osm",type:"raster",source:"osm"}]}});
   map.addControl(new maplibregl.NavigationControl({showCompass:false}));
   map.on("error",e=>{const m=document.getElementById("mapmsg");if(m&&e&&e.error&&!m.dataset.shown){m.dataset.shown=1;m.textContent="Aviso: el mapa de fondo no se pudo cargar completamente; los puntos pueden verse sin mapa."}});
   map.on("load",()=>{
     map.addSource("st",{type:"geojson",data:features(),cluster:true,clusterRadius:42,clusterMaxZoom:11});
-    map.addLayer({id:"cl",type:"circle",source:"st",filter:["has","point_count"],paint:{"circle-color":"#5b6b7a","circle-opacity":.85,"circle-stroke-width":2,"circle-stroke-color":"#ffffff","circle-radius":["step",["get","point_count"],14,50,18,500,24,5000,30]}});
-    map.addLayer({id:"clt",type:"symbol",source:"st",filter:["has","point_count"],layout:{"text-field":["get","point_count_abbreviated"],"text-size":12},paint:{"text-color":"#ffffff"}});
+    /* grupos: icono con el numero dibujado en un canvas (sin servidor de tipografias externo) */
+    map.on("styleimagemissing",e=>{if(!e.id.startsWith("cl-"))return;const lab=e.id.slice(3),n=lab.endsWith("k")?parseFloat(lab)*1000:parseFloat(lab),r=n>=5000?30:n>=500?24:n>=50?18:14,px=2,sz=(r+3)*2*px,cv=document.createElement("canvas");cv.width=cv.height=sz;
+      const g=cv.getContext("2d");g.scale(px,px);const c=r+3;g.beginPath();g.arc(c,c,r,0,6.2832);g.fillStyle="rgba(52,68,90,.92)";g.fill();g.lineWidth=2;g.strokeStyle="#fff";g.stroke();
+      g.fillStyle="#fff";g.font="600 "+(r>=24?13:12)+"px Figtree, system-ui, sans-serif";g.textAlign="center";g.textBaseline="middle";g.fillText(lab,c,c+.5);
+      map.addImage(e.id,{width:sz,height:sz,data:g.getImageData(0,0,sz,sz).data},{pixelRatio:px})});
+    map.addLayer({id:"cl",type:"symbol",source:"st",filter:["has","point_count"],layout:{"icon-image":["concat","cl-",["get","point_count_abbreviated"]],"icon-allow-overlap":true,"icon-ignore-placement":true}});
     map.addLayer({id:"pt",type:"circle",source:"st",filter:["!",["has","point_count"]],paint:{"circle-radius":["interpolate",["linear"],["zoom"],5,4,12,8],"circle-stroke-width":["match",["get","st"],"ooo",3.5,"nodata",3,2],"circle-stroke-color":["match",["get","st"],"ooo","#111111","nodata",COL.nodata,"#ffffff"],
       /* ademas del color: fuera de servicio = borde grueso oscuro, sin datos = anillo */
       "circle-color":["match",["get","st"],"free",COL.free,"busy",COL.busy,"ooo",COL.ooo,COL.nodata]}});

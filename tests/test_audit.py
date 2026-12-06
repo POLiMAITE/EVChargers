@@ -82,8 +82,8 @@ def test_clean_static_nulls_coords_outside_country():
             dict(evse_id="c", country="NL", lat=0.0, lon=0.0, max_power_kw=22),
             dict(evse_id="d", country="FR", lat=-20.9, lon=55.5, max_power_kw=22)]
     out, _, bad = clean_static(rows)
-    assert (out[0]["lat"], out[1]["lat"], out[2]["lat"], out[3]["lat"]) == (None, 52.1, None, -20.9)
-    assert bad == 2
+    assert (out[0]["lat"], out[1]["lat"], out[2]["lat"], out[3]["lat"]) == (None, 52.1, None, None)  # Reunion (FR) tambien queda fuera: no es Europa
+    assert bad == 3
 
 
 def test_intraday_merge_bounds_event_files_and_keeps_state(tmp_path):
@@ -400,3 +400,29 @@ def test_las_consultas_duckdb_del_readme_funcionan_con_el_layout_real(tmp_path):
     assert tot[("nl_ndw", 5)] == 2  # b en el keyframe + a en el evento
     last = duckdb.sql(qs[1]).fetchall()
     assert len(last) == 2  # a (evento) y b (solo en el keyframe): el keyframe cuenta
+
+
+def test_coordenadas_de_ultramar_y_oceano_quedan_fuera_pero_canarias_no():
+    from core.clean import coord_ok
+    assert coord_ok("FR", 48.85, 2.35) and coord_ok("FR", 42.0, 9.0)  # Paris, Corcega
+    assert not coord_ok("FR", -17.5, -149.9) and not coord_ok("FR", -21.1, 55.5) and not coord_ok("FR", 16.2, -61.5)  # Polinesia, Reunion, Guadalupe
+    assert coord_ok("ES", 40.4, -3.7) and coord_ok("ES", 39.6, 2.9) and coord_ok("ES", 28.1, -15.4) and coord_ok("ES", 35.3, -2.94)
+    assert not coord_ok("ES", 36.0, -20.0) and not coord_ok("ES", 0.0, 0.0)
+
+
+def test_puntos_aislados_en_el_mar_se_detectan_y_las_islas_con_varias_estaciones_no():
+    from core.clean import isolated_mask
+    tierra = [(48.85 + i * 0.01, 2.35) for i in range(5)]
+    canarias = [(28.1 + i * 0.01, -15.4) for i in range(3)]
+    golfo = [(45.58, -4.86)]  # a ~250 km de cualquier otro punto
+    m = isolated_mask(tierra + canarias + golfo)
+    assert m == [False] * 8 + [True]
+
+
+def test_aislados_exime_laponia_y_melilla_y_es_rapido():
+    import time
+    from core.clean import isolated_mask
+    base = [(48.0 + (i % 300) * 0.002, 2.0 + (i // 300) * 0.002) for i in range(30000)]
+    t = time.time()
+    m = isolated_mask(base + [(70.08, 27.89), (35.28, -2.94), (45.58, -4.86)])
+    assert m[-3:] == [False, False, True] and not any(m[:-3]) and time.time() - t < 5

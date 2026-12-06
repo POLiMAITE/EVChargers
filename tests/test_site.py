@@ -96,3 +96,9 @@ def test_indice_de_apartados_enlaza_con_secciones_existentes():
 def test_la_rejilla_principal_no_desborda_en_movil():
     css = CSS
     assert "grid-template-columns:minmax(0,1fr)" in css and ".grid>*,.card,.block{min-width:0}" in css
+
+
+def test_el_mapa_dibuja_el_numero_de_los_grupos_y_limita_el_zoom_a_europa():
+    app = (SITE / "app.js").read_text(encoding="utf-8")
+    assert "styleimagemissing" in app and '"icon-image":["concat","cl-"' in app
+    assert "maxBounds" in app and "minZoom:3" in app

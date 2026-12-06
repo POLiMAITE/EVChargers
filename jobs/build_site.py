@@ -23,7 +23,7 @@ import pyarrow.parquet as pq
 from dotenv import load_dotenv
 
 from core import schemas as S
-from core.clean import coord_ok
+from core.clean import coord_ok, isolated_mask
 from core.storage import get_storage
 
 MAX_AGE_MIN = 120  # un valor horario del patron semanal solo cuenta si la ultima captura es de hace <= 120 min
@@ -256,6 +256,14 @@ def build(storage, out: Path, now: datetime | None = None):
         entry["stations"] = sum(1 for g in grp.values() if g[2])
         summary["sources"].append(entry)
 
+    # puntos aislados (>100 km de cualquier otro): errores de coordenadas en pleno mar que la caja del pais no atrapa
+    lonely = isolated_mask([(p[0], p[1]) for p in points])
+    for p, lone in zip(points, lonely):
+        if lone and not summary["sources"][p[2]].get("live"):
+            summary["sources"][p[2]]["evse_total"] -= p[3]
+        if lone:
+            summary["sources"][p[2]]["stations"] -= 1
+    points = [p for p, lone in zip(points, lonely) if not lone]
     summary["weekly"] = _weekly(storage)
     summary["quality"] = _quality(storage, now)
     summary["generated_utc"] = now.isoformat()

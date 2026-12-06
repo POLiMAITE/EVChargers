@@ -5,11 +5,18 @@
 BBOX = {"NL": (50.7, 53.7, 3.2, 7.3), "IE": (51.2, 55.5, -10.8, -5.3), "FI": (59.5, 70.2, 19.0, 32.0),
         "LT": (53.8, 56.5, 20.8, 26.9), "DE": (46.3, 55.2, 5.5, 17.2),  # DE incluye algun operador austriaco
          "CH": (45.7, 47.9, 5.9, 10.6)}
+# paises con mas de una caja: territorios de ultramar fuera de Europa (Polinesia, Reunion, Caledonia...) quedan fuera del mapa
+BOXES = {"FR": [(41.2, 51.3, -5.3, 9.7)],  # Francia metropolitana y Corcega
+         "ES": [(35.8, 43.9, -9.5, 4.5),  # peninsula y Baleares
+                (27.5, 29.6, -18.4, -13.2),  # Canarias
+                (35.2, 35.95, -5.5, -2.8)]}  # Ceuta y Melilla
 
 
 def coord_ok(country, lat, lon) -> bool:
     if lat is None or lon is None or (lat == 0 and lon == 0):
         return False
+    if country in BOXES:
+        return any(b[0] <= lat <= b[1] and b[2] <= lon <= b[3] for b in BOXES[country])
     b = BBOX.get(country)
     if b is None:
         return -90 <= lat <= 90 and -180 <= lon <= 180
@@ -41,3 +48,37 @@ def clean_static(rows: list[dict]):
             bad += 1
         out.append(r)
     return out, dups, bad
+
+
+def isolated_mask(coords, km: float = 100.0):
+    """True para los puntos sin ningun otro punto a menos de `km` km (en cualquier fuente). Atrapa errores de coordenadas
+    que caen dentro de la caja de un pais pero en pleno mar (p. ej. un punto frances en el golfo de Vizcaya).
+    Exentos: Laponia (lat >= 66) y Ceuta/Melilla, que son legitimos y estan lejos de todo."""
+    import math
+    fine = {}  # via rapida: celdas de 0,1 grados (~10 km); casi todos los puntos tienen vecino en su celda o las contiguas
+    for i, (la, lo) in enumerate(coords):
+        fine.setdefault((int(la // 0.1), int(lo // 0.1)), []).append(i)
+    out = [False] * len(coords)
+    slow = []
+    for i, (la, lo) in enumerate(coords):
+        a, b = int(la // 0.1), int(lo // 0.1)
+        if any(j != i for di in (-1, 0, 1) for dj in (-1, 0, 1) for j in fine.get((a + di, b + dj), ())):
+            continue
+        slow.append(i)
+    if not slow:
+        return out
+    cell = km / 111.0
+    coarse = {}
+    for i, (la, lo) in enumerate(coords):
+        coarse.setdefault((int(la // cell), int(lo // cell)), []).append(i)
+    for i in slow:
+        la, lo = coords[i]
+        if la >= 66 or (35.2 <= la <= 35.95 and -5.5 <= lo <= -2.8):
+            continue
+        lonkm = 111.0 * math.cos(math.radians(la))
+        reach = int(km / (lonkm * cell)) + 1 if lonkm > 1 else 400
+        a, b = int(la // cell), int(lo // cell)
+        near = any(j != i and ((coords[j][0] - la) * 111.0) ** 2 + ((coords[j][1] - lo) * lonkm) ** 2 <= km * km
+                   for di in (-1, 0, 1) for dj in range(-reach, reach + 1) for j in coarse.get((a + di, b + dj), ()))
+        out[i] = not near
+    return out
