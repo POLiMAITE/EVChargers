@@ -161,7 +161,7 @@ def test_selector_de_idioma_guarda_la_eleccion_y_cambia_el_atributo_lang():
     assert 'localStorage.setItem("lang"' in js and "document.documentElement.lang=LANG" in js
     for f in ("index.html", "metodologia.html"):
         h = (SITE / f).read_text(encoding="utf-8")
-        assert 'id="lang"' in h and '<script src="i18n.js">' in h
+        assert 'id="langBox"' in h and '<script src="i18n.js">' in h
 
 
 def test_build_versiona_tambien_i18n(tmp_path):
@@ -186,4 +186,15 @@ def test_frances_completo_y_selector_desplegable():
     assert all(len(r["n"]) == 3 and len(r["s"]) == 3 and len(r["l"]) == 3 for r in rows)
     for f in ("index.html", "metodologia.html"):
         h = (SITE / f).read_text(encoding="utf-8")
-        assert '<select class="langsel" id="lang"' in h and 'value="fr">Français' in h
+        assert 'id="langBox"' in h
+
+
+def test_selector_de_idioma_con_banderas_svg_y_teclado():
+    js = (SITE / "i18n.js").read_text(encoding="utf-8")
+    css = (SITE / "style.css").read_text(encoding="utf-8")
+    for code in ("es", "en", "fr"):
+        assert f" {code}:'<svg" in js  # una bandera SVG propia por idioma (los emoji de bandera no se ven en Windows)
+    for t in ('role","listbox"', '"aria-haspopup","listbox"', '"aria-expanded"', 'e.key==="Escape"', 'e.key==="ArrowDown"', 'e.key==="Home"'):
+        assert t in js, t
+    for c in (".langbtn", ".langmenu", ".flag svg"):
+        assert c in css

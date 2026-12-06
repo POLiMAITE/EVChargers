@@ -1,5 +1,8 @@
 # Changelog (más reciente arriba)
 
+## 2026-12-06 (selector de idioma)
+- El selector de idioma pasa a ser un **menú desplegable propio con bandera** (SVG propios: los emoji de bandera no se ven en Windows), nombre del idioma, marca de selección y animación suave. Accesible: botón con `aria-haspopup`/`aria-expanded`, lista `listbox`, teclado (↑ ↓ Inicio Fin Intro Espacio Esc Tab), cierre al pulsar fuera y foco devuelto al botón. Probado en claro/oscuro, escritorio/móvil, axe 0 violaciones con el menú abierto.
+
 ## 2026-12-06 (francés)
 - **Tercer idioma: francés** (`fr`), en la página principal y en la metodología. El botón ES/EN pasa a ser un **desplegable** (Español, English, Français). El idioma inicial sigue el del navegador (es, fr o, en otro caso, en).
 - El buscador acepta los nombres de ciudad en los tres idiomas (p. ej. Genève, Geneva, Ginebra); la tabla de fuentes se ordena alfabéticamente también en francés.
