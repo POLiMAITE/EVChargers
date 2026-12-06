@@ -1,5 +1,8 @@
 # Changelog (más reciente arriba)
 
+## 2026-12-06 (centro del quesito)
+- El porcentaje dentro del quesito se redibuja: anillo más fino (más espacio interior), número grande con el «%» en pequeño y gris, etiqueta de una o dos líneas centrada. Sin cambios de datos.
+
 ## 2026-12-06 (vuelven los quesitos, con cifras)
 - **Resumen por fuente: vuelven las tarjetas con quesito interactivo, ahora con el desglose en cifras**: puntos totales y, para cada estado, número y % (Libres, En uso, Fuera de servicio, Desconocido); España (REVE) muestra operativos / fuera de servicio / desconocidos. El centro muestra «% en uso» y, al pasar el ratón o tocar una porción (o su fila), el valor de esa porción.
 - **La tabla comparativa con números y % pasa a la pestaña Datos** (sustituye a la antigua, solo con %), con orden por columna, mini barra de distribución y fila de total; en móvil cada fila se apila. Tests: 90.

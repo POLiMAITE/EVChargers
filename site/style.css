@@ -289,3 +289,6 @@ footer{padding-top:22px;padding-bottom:36px}
 .kpi .lbl.note{margin-top:8px;font-size:12px}
 @media (prefers-reduced-motion:reduce){.donut circle{transition:none}}
 @media (max-width:760px){[data-i18n="s61.p"]{display:none}}
+.donut .dn{font:650 22px var(--display);letter-spacing:-.02em}
+.donut .dp{font:600 12px var(--display);fill:var(--ink2)}
+.donut .dl{font-size:10px}
