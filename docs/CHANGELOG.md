@@ -1,5 +1,11 @@
 # Changelog (más reciente arriba)
 
+## 2026-12-06 (web v3)
+- **Estructura:** la página se organiza en 6 apartados numerados con subapartados (1 Resumen, 2 Mapa, 3 Evolución, 4 Patrón semanal, 5 Calidad, 6 Datos y descargas) y un índice fijo arriba.
+- **Fix móvil (verificado en Chrome real):** la página desbordaba en horizontal (872 px en un viewport de 390) por la rejilla de `main`; ahora `minmax(0,1fr)`.
+- **Nuevo:** botón «Mi ubicación» (solo en el navegador), aviso al pasar sobre un grupo del mapa, gráfica de fuera de servicio (España y Países Bajos), tabla comparativa ordenable, descargas CSV de los agregados (resumen y series 24 h), «Solo catálogo» separado de «En vivo».
+- Tests: 71 (ids de `app.js` presentes en el HTML, índice de apartados, rejilla sin desborde).
+
 ## 2026-12-06 (REVE x2)
 - REVE: **2 barridos por hora** (crons :10 y :40; 2/5 del límite oficial). Catálogo diario movido a las 04:20. `check_budget` (3/h) y el enfriamiento ante 429 sin cambios.
 

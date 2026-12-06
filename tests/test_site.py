@@ -74,3 +74,25 @@ def test_build_versiona_los_recursos_y_copia_app_fuentes(tmp_path):
 def test_el_tooltip_de_las_graficas_se_anuncia_y_no_falla_si_falta_un_elemento():
     app = (SITE / "app.js").read_text(encoding="utf-8")
     assert 'aria-live","polite"' in app and 'getElementById("toTable")?.addEventListener' in app
+
+
+def test_todos_los_ids_que_usa_app_js_existen_en_index():
+    app = (SITE / "app.js").read_text(encoding="utf-8")
+    html = (SITE / "index.html").read_text(encoding="utf-8")
+    ids = set(re.findall(r'getElementById\("([^"]+)"\)', app)) | set(re.findall(r'lineChart\("(c\d)","(t\d)"', app) and sum(map(list, re.findall(r'lineChart\("(c\d)","(t\d)"', app)), []))
+    faltan = {i for i in ids if f'id="{i}"' not in html}
+    assert not faltan, faltan
+
+
+def test_indice_de_apartados_enlaza_con_secciones_existentes():
+    html = (SITE / "index.html").read_text(encoding="utf-8")
+    toc = re.findall(r'<a href="#([a-z]+)"><span class="num">\d</span>', html)
+    assert len(toc) == 6
+    for t in toc:
+        assert f'<section class="block" id="{t}"' in html
+    assert len(re.findall(r'<h2 class="sec"', html)) == 6 and 'class="subsec"' in html
+
+
+def test_la_rejilla_principal_no_desborda_en_movil():
+    css = CSS
+    assert "grid-template-columns:minmax(0,1fr)" in css and ".grid>*,.card,.block{min-width:0}" in css

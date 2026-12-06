@@ -132,3 +132,8 @@ entre operadores; NAP = Punto de Acceso Nacional (reglamento AFIR de la UE); CDC
 - Perfil horario con `age_min`; el patrón semanal ignora celdas con más de 120 min de antigüedad.
 - La web versiona sus recursos con `?v=<hash>` (lo genera `jobs/build_site.py`).
 - Estados con forma además de color (círculo/cuadrado/rombo/anillo).
+
+## 12. Estructura de la web (2026-12-06)
+- `site/index.html`: 6 apartados (`#resumen`, `#mapa`, `#evolucion`, `#patron`, `#calidad`, `#datos`) con subapartados `h3.subsec`; el índice fijo `.toc` enlaza con ellos. Si añades un apartado, actualiza el índice y `test_indice_de_apartados_enlaza_con_secciones_existentes`.
+- `site/app.js`: cada bloque pinta en su contenedor por id; un test comprueba que todos los ids existen en el HTML.
+- Prueba en navegador real: Playwright con Chrome instalado (no está en `requirements.txt`; se instala aparte, `pip install playwright`), servidor local sobre `site/` con `data/*.json` copiados de la web publicada.
