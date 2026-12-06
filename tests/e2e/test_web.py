@@ -136,3 +136,44 @@ def test_sin_webgl_la_web_sigue_funcionando_y_avisa_en_el_mapa(browser, base_url
     assert "WebGL" in pg.inner_text("#mapmsg")
     assert not errs, errs
     c.close()
+
+
+def test_el_estado_se_guarda_en_la_url_y_se_restaura_al_abrir_el_enlace(open_page, base_url):
+    pg, errs = open_page()
+    pg.click("#tab-mapa"); pg.click("#fBtn"); pg.click("#fCountry button:nth-child(3)")  # un pais concreto
+    pais = pg.evaluate("SUM.sources[+activeCountry].id")
+    assert f"c={pais}" in pg.evaluate("location.search") and "lang=es" in pg.evaluate("location.search") and pg.evaluate("location.hash") == "#mapa"
+    pg.click("#fState button:nth-child(3)"); pg.click("#fMode button:nth-child(2)")
+    q = pg.evaluate("location.search")
+    assert "color=power" in q and "st=" in q
+    pg.goto(f"{base_url}/index.html{q}#mapa"); pg.wait_for_selector("#kpis .kpi", state="attached")  # con otra pestana abierta el resumen existe pero esta oculto  # abrir el enlace compartido en una pagina nueva
+    assert pg.evaluate("SUM.sources[+activeCountry].id") == pais and pg.evaluate("colorMode") == "power" and pg.evaluate("activeStates.size") == 3
+    assert pg.get_attribute("#fCountry button[aria-pressed=true]", "aria-pressed") == "true" and visibles(pg) == ["mapa"]
+    assert not errs, errs
+
+
+def test_enlace_con_todo_el_estado_aplica_idioma_grafica_y_vista(open_page, base_url):
+    pg, errs = open_page()
+    ids = pg.evaluate("SUM.sources.filter(s=>s.live&&s.evse_total&&SER[s.id]).map(s=>s.id)")
+    a, b = ids[0], ids[1]
+    pg.goto(f"{base_url}/index.html?lang=fr&ev=ooo&evs={a},{b}&wk={a}&view=48.100,11.600,9#evolucion"); pg.wait_for_selector("#kpis .kpi", state="attached")  # con otra pestana abierta el resumen existe pero esta oculto
+    assert pg.evaluate("document.documentElement.lang") == "fr" and visibles(pg) == ["evolucion"]
+    assert pg.evaluate("evMetric") == "ooo" and pg.evaluate("[...evSel].sort()") == sorted([a, b])
+    assert pg.get_attribute(f"[data-k=s-{a}]", "aria-pressed") == "true" and pg.locator("#c1 svg polyline").count() == 2
+    assert pg.evaluate("weeklySel") in (a, None)
+    if pg.evaluate("!!map"):  # con WebGL
+        assert abs(pg.evaluate("map.getZoom()") - 9) < 0.2 and abs(pg.evaluate("map.getCenter().lat") - 48.1) < 0.05
+    pg.goto(f"{base_url}/index.html?lang=en&c=no_existe&st=basura&ev=xx&view=999,0,99"); pg.wait_for_selector("#kpis .kpi", state="attached")  # con otra pestana abierta el resumen existe pero esta oculto  # valores invalidos: se ignoran
+    assert pg.evaluate("activeCountry") == "ALL" and pg.evaluate("activeStates.size") == 4 and pg.evaluate("evMetric") == "use"
+    assert not errs, errs
+
+
+def test_boton_de_enlace_copia_la_url_de_la_vista(open_page):
+    pg, errs = open_page(permissions=["clipboard-read", "clipboard-write"])
+    pg.click("#tab-evolucion"); pg.click("#evMetric button:nth-child(2)")
+    pg.click("#share")
+    pg.wait_for_selector("#share.ok", timeout=5000)  # la clase solo se pone tras copiar (esperar por selector: la CSP de la pagina impide wait_for_function)
+    assert "Copiado" in pg.inner_text("#share")
+    copiado = pg.evaluate("navigator.clipboard.readText()")
+    assert copiado == pg.evaluate("location.href") and "ev=free" in copiado and copiado.endswith("#evolucion")
+    assert not errs, errs

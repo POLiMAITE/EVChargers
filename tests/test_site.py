@@ -275,3 +275,13 @@ def test_el_mapa_se_degrada_sin_webgl_y_no_rompe_el_resto_de_la_pagina():
     ini = app[app.index("function initMap"):app.index("function mapFail")]
     assert "try{" in ini and "catch(e){map=null;mapFail(e);return}" in ini  # nunca propaga la excepcion a load()
     assert 'mapDead?tt("map.nogl")' in app and "if(map)map.flyTo" in app
+
+
+def test_estado_compartible_en_la_url_y_boton_de_enlace():
+    app = (SITE / "app.js").read_text(encoding="utf-8")
+    html = (SITE / "index.html").read_text(encoding="utf-8")
+    js = (SITE / "i18n.js").read_text(encoding="utf-8")
+    for t in ("function applyUrlState", "function syncUrl", "function urlView", "history.replaceState", "window.syncUrl=syncUrl", "function shareLink"):
+        assert t in app, t
+    assert 'id="share"' in html and "new URLSearchParams(location.search).get(\"lang\")" in js and "window.syncUrl" in js
+    assert "Number.isFinite" in app and "STATE_KEYS.includes" in app  # los valores de la URL se validan: nunca se fia de ellos

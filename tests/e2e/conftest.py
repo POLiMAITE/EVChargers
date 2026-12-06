@@ -48,8 +48,8 @@ def open_page(browser, base_url):
     """Abre la web (por defecto escritorio, espanol) y devuelve (pagina, errores_de_pagina)."""
     ctxs = []
 
-    def _open(path="index.html", width=1300, height=900, mobile=False, lang="es-ES"):
-        c = browser.new_context(viewport={"width": width, "height": height}, is_mobile=mobile, has_touch=mobile, locale=lang)
+    def _open(path="index.html", width=1300, height=900, mobile=False, lang="es-ES", permissions=None):
+        c = browser.new_context(viewport={"width": width, "height": height}, is_mobile=mobile, has_touch=mobile, locale=lang, permissions=permissions)
         ctxs.append(c)
         pg, errs = c.new_page(), []
         pg.on("pageerror", lambda e: errs.append(str(e)))

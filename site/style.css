@@ -292,3 +292,6 @@ footer{padding-top:22px;padding-bottom:36px}
 .donut .dn{font:650 22px var(--display);letter-spacing:-.02em}
 .donut .dp{font:600 12px var(--display);fill:var(--ink2)}
 .donut .dl{font-size:10px}
+
+#share{display:inline-flex;align-items:center;gap:6px}#share svg{display:block}#share.ok{border-color:var(--volt);color:var(--volt)}
+@media (max-width:640px){#share .lbl{display:none}#share.ok .lbl{display:inline}}

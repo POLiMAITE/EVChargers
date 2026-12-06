@@ -1,5 +1,8 @@
 # Changelog (más reciente arriba)
 
+## 2026-12-06 (enlaces compartibles)
+- **La vista se guarda en la URL y se restaura al abrir el enlace:** idioma (`lang`), país (`c`), color del mapa (`color`), estados (`st`), indicador y fuentes de la gráfica (`ev`, `evs`), fuente del patrón semanal (`wk`), vista del mapa (`view=lat,lng,zoom`) y, en el `#`, la pestaña. Los valores de la URL se validan y los inválidos se ignoran; el enlace compartido manda sobre el idioma guardado. Botón **«Enlace»** en la barra superior que copia la URL de la vista (con confirmación «¡Copiado!»). Útil para citar una vista concreta en el artículo. Tests: 115 + 14 de navegador.
+
 ## 2026-12-06 (el mapa ya no rompe la web sin WebGL)
 - **Fallo real encontrado por las pruebas de navegador:** en un navegador sin WebGL (algunos móviles antiguos, modo ahorro, entornos sin GPU) MapLibre lanzaba una excepción y `load()` se detenía: no se pintaban ni las tarjetas, ni las gráficas, ni las tablas. Ahora `initMap` captura el fallo, muestra un aviso (en los tres idiomas) y deja el resto de la web funcionando (tabla en «Datos», gráficas, calidad). Test de navegador con WebGL desactivado y test estático. Tests: 113 + 11 de navegador.
 
