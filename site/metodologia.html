@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>Metodología, fuentes y cómo citar — Cargadores de coches eléctricos en Europa</title>
+<title data-i18n="m.title">Metodología, fuentes y cómo citar — Cargadores de coches eléctricos en Europa</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'none'">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%230e1a2b%27/%3E%3Cpath d=%27M18 4 8 18h7l-1 10 10-14h-7z%27 fill=%27%235ee0d0%27/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
@@ -12,75 +12,66 @@
 <body>
 <header class="band">
   <div class="wrap nav">
-    <a class="brand" href="./"><span class="bolt" aria-hidden="true">⚡</span>Cargadores EV Europa</a>
-    <nav aria-label="Principal"><a href="./">Mapa y datos</a><a href="metodologia.html" aria-current="page">Metodología</a><a href="https://github.com/POLiMAITE/EVChargers">Código</a></nav>
+    <a class="brand" href="./"><span class="bolt" aria-hidden="true">⚡</span><span data-i18n="brand">Cargadores EV Europa</span></a>
+    <nav aria-label="Principal" data-i18n-attr="aria-label=nav.main"><a href="./" data-i18n="nav.map">Mapa y datos</a><a href="metodologia.html" aria-current="page" data-i18n="nav.method">Metodología</a><a href="https://github.com/POLiMAITE/EVChargers" data-i18n="nav.code">Código</a>
+    <button class="tbtn" id="lang" type="button" data-i18n-attr="aria-label=lang.aria" aria-label="Cambiar idioma a inglés">EN</button></nav>
   </div>
   <div class="wrap titleblock">
-<h1>Metodología, fuentes y cómo citar</h1>
-  <p class="sub">Estudio académico sin ánimo de lucro sobre disponibilidad y uso de los puntos de recarga de vehículos eléctricos en Europa.</p>
+<h1 data-i18n="m.h1">Metodología, fuentes y cómo citar</h1>
+  <p class="sub" data-i18n="m.sub">Estudio académico sin ánimo de lucro sobre disponibilidad y uso de los puntos de recarga de vehículos eléctricos en Europa.</p>
   </div>
 </header>
 <main class="doc">
 
-  <h2><span class="num">01</span>Qué se mide</h2>
+  <h2><span class="num">01</span><span data-i18n="m.h2.01">Qué se mide</span></h2>
   <div class="card">
-    <p>Cada pocos minutos u horas (según la fuente) se consulta el estado que cada operador publica para cada conector (EVSE). Se guarda el código original (<code>status_raw</code>) y una versión normalizada: disponible, cargando, ocupado, reservado, fuera de servicio, <b>operativo</b> o desconocido. Un código que no se sabe interpretar se registra como <code>UNKNOWN</code>; no se inventa ningún dato.</p>
-    <p><b>«Operativo» no es «disponible».</b> España (Mapa REVE) solo publica, para todos los puntos a la vez, si cada uno está operativo o fuera de servicio. Ese estado se guarda como <code>OPERATIONAL</code> y nunca se suma a los «libres». Para España no hay ocupación ni «cargando».</p>
-    <p>Los datos se almacenan solo cuando cambian (más una instantánea de referencia al inicio de cada día UTC). Cada ejecución queda registrada, de modo que se distingue «sin cambios» de «sin captura».</p>
+    <p data-i18n="m.p1" data-i18n-html>Cada pocos minutos u horas (según la fuente) se consulta el estado que cada operador publica para cada conector (EVSE). Se guarda el código original (<code>status_raw</code>) y una versión normalizada: disponible, cargando, ocupado, reservado, fuera de servicio, <b>operativo</b> o desconocido. Un código que no se sabe interpretar se registra como <code>UNKNOWN</code>; no se inventa ningún dato.</p>
+    <p data-i18n="m.p2" data-i18n-html><b>«Operativo» no es «disponible».</b> España (Mapa REVE) solo publica, para todos los puntos a la vez, si cada uno está operativo o fuera de servicio. Ese estado se guarda como <code>OPERATIONAL</code> y nunca se suma a los «libres». Para España no hay ocupación ni «cargando».</p>
+    <p data-i18n="m.p3">Los datos se almacenan solo cuando cambian (más una instantánea de referencia al inicio de cada día UTC). Cada ejecución queda registrada, de modo que se distingue «sin cambios» de «sin captura».</p>
   </div>
 
-  <h2><span class="num">02</span>Limitaciones y sesgos conocidos</h2>
+  <h2><span class="num">02</span><span data-i18n="m.h2.02">Limitaciones y sesgos conocidos</span></h2>
   <div class="card">
     <ul>
-      <li><b>Qué «cargando» es comparable.</b> Solo los Países Bajos, Irlanda, Finlandia, Lituania y Alemania distinguen «cargando». Suiza informa solo «ocupado» (coches cargando o aparcados). España informa solo «operativo» o «fuera de servicio».</li>
-      <li><b>Es el estado declarado por el operador, no una medida independiente.</b> Un punto marcado como libre puede estar averiado, bloqueado o con el sistema sin actualizar. Un punto «fuera de servicio» puede llevar meses sin revisarse.</li>
-      <li><b>Cobertura desigual.</b> Alemania cubre solo las ubicaciones con estado en vivo en MobiData BW (≈50 000). Lituania cuenta «ranuras» de estado, no conectores (no coinciden en ~45 % de las estaciones). Francia solo aporta el catálogo.</li>
-      <li><b>Resolución temporal.</b> La captura nominal es cada 15 min (Alemania cada 3 h; España cada 30 min), pero el planificador de GitHub puede retrasarla o saltarla. Un barrido largo (España ≈ 15 min, Alemania ≈ 40 min) lleva un único sello temporal, el del final de la descarga. El de España se complementa con la hora del último cambio que declara la fuente (<code>src_ts_utc</code>).</li>
-      <li><b>Barridos paginados.</b> España se descarga en ~450 páginas. Si los datos cambian mientras se lee, un punto puede faltar un ciclo y aparecer como «desaparecido» y «reaparecido». Se rechaza todo barrido con menos del 99,9 % de los puntos esperados, y un punto solo se marca como desaparecido si falta en dos barridos seguidos (la desaparición se registra con un barrido de retraso: ≈30 min en España, ≈3 h en Alemania).</li>
-      <li><b>Husos horarios.</b> Todos los tiempos son UTC. Los patrones por hora y día de la semana omiten la hora 00 UTC y las horas cuya última captura correcta tiene más de 120 minutos (campo <code>age_min</code> del perfil horario); así una fuente de captura lenta no reparte un estado antiguo por varias horas.</li>
-      <li><b>Muestra.</b> El histórico está en construcción: cada patrón semanal indica los días acumulados y avisa mientras sean menos de 7. Las cifras son descriptivas; no se calculan intervalos de confianza porque las observaciones no son independientes (el mismo punto se mide una y otra vez).</li>
-      <li>Las estimaciones (por ejemplo, energía suministrada) se marcarán siempre como <b>estimación, no medida</b>.</li>
+      <li data-i18n="m.l1" data-i18n-html><b>Qué «cargando» es comparable.</b> Solo los Países Bajos, Irlanda, Finlandia, Lituania y Alemania distinguen «cargando». Suiza informa solo «ocupado» (coches cargando o aparcados). España informa solo «operativo» o «fuera de servicio».</li>
+      <li data-i18n="m.l2" data-i18n-html><b>Es el estado declarado por el operador, no una medida independiente.</b> Un punto marcado como libre puede estar averiado, bloqueado o con el sistema sin actualizar. Un punto «fuera de servicio» puede llevar meses sin revisarse.</li>
+      <li data-i18n="m.l3" data-i18n-html><b>Cobertura desigual.</b> Alemania cubre solo las ubicaciones con estado en vivo en MobiData BW (≈50 000). Lituania cuenta «ranuras» de estado, no conectores (no coinciden en ~45 % de las estaciones). Francia solo aporta el catálogo.</li>
+      <li data-i18n="m.l4" data-i18n-html><b>Resolución temporal.</b> La captura nominal es cada 15 min (Alemania cada 3 h; España cada 30 min), pero el planificador de GitHub puede retrasarla o saltarla. Un barrido largo (España ≈ 15 min, Alemania ≈ 40 min) lleva un único sello temporal, el del final de la descarga. El de España se complementa con la hora del último cambio que declara la fuente (<code>src_ts_utc</code>).</li>
+      <li data-i18n="m.l5" data-i18n-html><b>Barridos paginados.</b> España se descarga en ~450 páginas. Si los datos cambian mientras se lee, un punto puede faltar un ciclo y aparecer como «desaparecido» y «reaparecido». Se rechaza todo barrido con menos del 99,9 % de los puntos esperados, y un punto solo se marca como desaparecido si falta en dos barridos seguidos (la desaparición se registra con un barrido de retraso: ≈30 min en España, ≈3 h en Alemania).</li>
+      <li data-i18n="m.l6" data-i18n-html><b>Husos horarios.</b> Todos los tiempos son UTC. Los patrones por hora y día de la semana omiten la hora 00 UTC y las horas cuya última captura correcta tiene más de 120 minutos (campo <code>age_min</code> del perfil horario); así una fuente de captura lenta no reparte un estado antiguo por varias horas.</li>
+      <li data-i18n="m.l7" data-i18n-html><b>Muestra.</b> El histórico está en construcción: cada patrón semanal indica los días acumulados y avisa mientras sean menos de 7. Las cifras son descriptivas; no se calculan intervalos de confianza porque las observaciones no son independientes (el mismo punto se mide una y otra vez).</li>
+      <li data-i18n="m.l8" data-i18n-html>Las estimaciones (por ejemplo, energía suministrada) se marcarán siempre como <b>estimación, no medida</b>.</li>
     </ul>
   </div>
 
-  <h2><span class="num">03</span>Fuentes y licencias</h2>
+  <h2><span class="num">03</span><span data-i18n="m.h2.03">Fuentes y licencias</span></h2>
   <div class="card tw">
     <table>
-      <thead><tr><th>País</th><th>Fuente</th><th>Licencia / condiciones</th></tr></thead>
-      <tbody>
-        <tr><td>Países Bajos</td><td>NDW / DOT-NL</td><td>Datos abiertos; licencia explícita en confirmación con NDW</td></tr>
-        <tr><td>Irlanda</td><td>TII / ZEVI</td><td>CC BY 4.0</td></tr>
-        <tr><td>Finlandia</td><td>Fintraffic / Digitraffic</td><td>A confirmar</td></tr>
-        <tr><td>Lituania</td><td>Via Lietuva</td><td>CC BY 4.0 (según su documentación)</td></tr>
-        <tr><td>Alemania</td><td><a href="https://mobidata-bw.de">MobiData BW / NVBW</a> (OCPDB)</td><td>Datos de operadores bajo CC0 o CC BY 4.0; algunos sin licencia declarada</td></tr>
-        <tr><td>Suiza</td><td>© Bundesamt für Energie BFE, <a href="https://www.ich-tanke-strom.ch">ich-tanke-strom.ch</a></td><td>Uso con indicación de la fuente</td></tr>
-        <tr><td>España</td><td>DGT — Punto de Acceso Nacional (NAP): catálogo, se conserva pero el mapa usa el de REVE</td><td><a href="https://creativecommons.org/licenses/by/4.0/deed.es">CC BY 4.0</a></td></tr>
-        <tr><td>España</td><td><b>Mapa REVE — Red Eléctrica de España</b>: estado operativo y catálogo</td><td>Acceso personal por clave, <b>sin uso comercial</b> y con mención obligatoria de la fuente. Pendiente de confirmar con Red Eléctrica las condiciones de histórico y redistribución</td></tr>
-        <tr><td>Francia</td><td>Base nationale des IRVE</td><td><a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence/">Licence Ouverte</a></td></tr>
-        <tr><td>Mapa base</td><td>© colaboradores de <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a></td><td>ODbL</td></tr>
-      </tbody>
+      <thead><tr><th scope="col" data-i18n="th.country">País</th><th scope="col" data-i18n="th.source">Fuente</th><th scope="col" data-i18n="th.lic2">Licencia / condiciones</th></tr></thead>
+      <tbody id="srcBody" data-full="1"></tbody>
     </table>
-    <p class="sub">Esta web muestra solo datos agregados por ubicación o por país. Los datos en bruto se conservan en un repositorio privado: no se redistribuyen mientras las licencias de cada fuente no lo permitan expresamente.</p>
+    <p class="sub" data-i18n="m.p14">Esta web muestra solo datos agregados por ubicación o por país. Los datos en bruto se conservan en un repositorio privado: no se redistribuyen mientras las licencias de cada fuente no lo permitan expresamente.</p>
   </div>
 
-  <h2><span class="num">04</span>Datos y reproducibilidad</h2>
+  <h2><span class="num">04</span><span data-i18n="m.h2.04">Datos y reproducibilidad</span></h2>
   <div class="card">
-    <p>El código y la documentación son públicos en <a href="https://github.com/POLiMAITE/EVChargers">github.com/POLiMAITE/EVChargers</a> (esquema en <code>DATA_DICTIONARY.md</code>). Los cambios relevantes de método se anotan en <code>docs/CHANGELOG.md</code>.</p>
+    <p data-i18n="m.p16" data-i18n-html>El código y la documentación son públicos en <a href="https://github.com/POLiMAITE/EVChargers">github.com/POLiMAITE/EVChargers</a> (esquema en <code>DATA_DICTIONARY.md</code>). Los cambios relevantes de método se anotan en <code>docs/CHANGELOG.md</code>.</p>
   </div>
 
-  <h2><span class="num">05</span>Cómo citar</h2>
+  <h2><span class="num">05</span><span data-i18n="m.h2.05">Cómo citar</span></h2>
   <div class="card">
-    <p>Hasta que exista una publicación o un DOI, cite el proyecto así:</p>
-    <pre>POLiMAITE (2026). Cargadores de coches eléctricos en Europa: estado en directo [conjunto de datos y código].
+    <p data-i18n="m.p18">Hasta que exista una publicación o un DOI, cite el proyecto así:</p>
+    <pre data-i18n="m.cite">POLiMAITE (2026). Cargadores de coches eléctricos en Europa: estado en directo [conjunto de datos y código].
 https://github.com/POLiMAITE/EVChargers. Consultado el [fecha].
 Datos de: NDW, TII/ZEVI, Fintraffic, Via Lietuva, MobiData BW, BFE, DGT, Red Eléctrica de España (Mapa REVE) y Base nationale des IRVE.</pre>
-    <p class="sub">Si usa cifras de un país concreto, cite además la fuente original de ese país (tabla anterior).</p>
+    <p class="sub" data-i18n="m.cite2">Si usa cifras de un país concreto, cite además la fuente original de ese país (tabla anterior).</p>
   </div>
 
-  <h2><span class="num">06</span>Contacto y correcciones</h2>
+  <h2><span class="num">06</span><span data-i18n="m.h2.06">Contacto y correcciones</span></h2>
   <div class="card">
-    <p>Errores, dudas sobre licencias o peticiones de retirada de datos: abra una incidencia en el <a href="https://github.com/POLiMAITE/EVChargers/issues">repositorio</a>.</p>
+    <p data-i18n="m.p21" data-i18n-html>Errores, dudas sobre licencias o peticiones de retirada de datos: abra una incidencia en el <a href="https://github.com/POLiMAITE/EVChargers/issues">repositorio</a>.</p>
   </div>
 </main>
+<script src="i18n.js"></script>
 </body>
 </html>

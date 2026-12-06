@@ -1,5 +1,11 @@
 # Changelog (más reciente arriba)
 
+## 2026-12-06 (idiomas)
+- **Web en español e inglés** (página principal y metodología). Selector ES/EN en la cabecera; el idioma se guarda en el navegador y, la primera vez, sigue el idioma del navegador. Cambia textos, nombres de fuentes, fechas, números, ejes y mensajes del mapa sin recargar y conservando filtros y vista.
+- **Tabla de fuentes y licencias única** (`SRC_ROWS` en `site/i18n.js`), usada por el pie y la metodología, **ordenada alfabéticamente en cada idioma**.
+- Corregida la nota del mapa (decía que España solo tenía catálogo; ahora tiene estado en vivo con REVE).
+- Tests: 82 (claves de traducción completas, orden alfabético, versionado de `i18n.js`).
+
 ## 2026-12-06 (pie)
 - Pie de página reorganizado en tres apartados (Notas de lectura, Fuentes y licencias, Más información). Las fuentes y licencias pasan a una tabla ordenada (mapa base, países, España y catálogo DGT) que incluye Finlandia, Lituania y Alemania, antes ausentes de la lista de fuentes.
 

@@ -4,138 +4,129 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://tile.openstreetmap.org; connect-src 'self' https://tile.openstreetmap.org; font-src 'self'; worker-src blob:; child-src blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
-<meta name="description" content="Estado casi en directo de los puntos de recarga de coches eléctricos en Europa, con datos abiertos de cada país. Estudio académico.">
+<meta name="description" content="Estado casi en directo de los puntos de recarga de coches eléctricos en Europa, con datos abiertos de cada país. Estudio académico." data-i18n-attr="content=meta.desc">
 <meta name="theme-color" content="#0e1a2b">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%230e1a2b%27/%3E%3Cpath d=%27M18 4 8 18h7l-1 10 10-14h-7z%27 fill=%27%235ee0d0%27/%3E%3C/svg%3E">
-<title>Cargadores de coches eléctricos en Europa — estado en directo</title>
+<title data-i18n="title">Cargadores de coches eléctricos en Europa — estado en directo</title>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" integrity="sha384-MinO0mNliZ3vwppuPOUnGa+iq619pfMhLVUXfC4LHwSCvF9H+6P/KO4Q7qBOYV5V" crossorigin="anonymous">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="band">
   <div class="wrap nav">
-    <a class="brand" href="./"><span class="bolt" aria-hidden="true">⚡</span>Cargadores EV Europa</a>
-    <nav aria-label="Principal"><a href="./" aria-current="page">Mapa y datos</a><a href="metodologia.html">Metodología</a><a href="https://github.com/POLiMAITE/EVChargers">Código</a>
-    <button class="tbtn" id="theme" type="button" aria-label="Cambiar entre tema claro y oscuro">◐ Tema</button></nav>
+    <a class="brand" href="./"><span class="bolt" aria-hidden="true">⚡</span><span data-i18n="brand">Cargadores EV Europa</span></a>
+    <nav aria-label="Principal" data-i18n-attr="aria-label=nav.main"><a href="./" aria-current="page" data-i18n="nav.map">Mapa y datos</a><a href="metodologia.html" data-i18n="nav.method">Metodología</a><a href="https://github.com/POLiMAITE/EVChargers" data-i18n="nav.code">Código</a>
+    <button class="tbtn" id="lang" type="button" data-i18n-attr="aria-label=lang.aria" aria-label="Cambiar idioma a inglés">EN</button>
+    <button class="tbtn" id="theme" type="button" aria-label="Cambiar entre tema claro y oscuro" data-i18n="theme" data-i18n-attr="aria-label=theme.aria">◐ Tema</button></nav>
   </div>
   <div class="wrap titleblock">
-    <h1>Estado de los puntos de recarga en Europa, casi en directo</h1>
-    <p class="sub">Disponibilidad de cargadores de coches eléctricos con datos abiertos de cada país. Estudio académico en curso.</p>
+    <h1 data-i18n="h1">Estado de los puntos de recarga en Europa, casi en directo</h1>
+    <p class="sub" data-i18n="sub">Disponibilidad de cargadores de coches eléctricos con datos abiertos de cada país. Estudio académico en curso.</p>
     <div class="fresh"><span class="badge" id="gen">Cargando…</span><span class="sub" id="genAbs"></span></div>
-    <div class="grid hero" id="hero" aria-label="Cifras globales"><div class="card skel"></div><div class="card skel"></div><div class="card skel"></div><div class="card skel"></div></div>
+    <div class="grid hero" id="hero" aria-label="Cifras globales" data-i18n-attr="aria-label=hero.aria"><div class="card skel"></div><div class="card skel"></div><div class="card skel"></div><div class="card skel"></div></div>
   </div>
 </header>
-<nav class="toc" aria-label="Apartados de esta página"><div class="wrap">
-  <a href="#resumen"><span class="num">1</span>Resumen</a><a href="#mapa"><span class="num">2</span>Mapa</a><a href="#evolucion"><span class="num">3</span>Evolución</a><a href="#patron"><span class="num">4</span>Patrón semanal</a><a href="#calidad"><span class="num">5</span>Calidad</a><a href="#datos"><span class="num">6</span>Datos y descargas</a>
+<nav class="toc" aria-label="Apartados de esta página" data-i18n-attr="aria-label=toc.aria"><div class="wrap">
+  <a href="#resumen"><span class="num">1</span><span data-i18n="toc.1">Resumen</span></a><a href="#mapa"><span class="num">2</span><span data-i18n="toc.2">Mapa</span></a><a href="#evolucion"><span class="num">3</span><span data-i18n="toc.3">Evolución</span></a><a href="#patron"><span class="num">4</span><span data-i18n="toc.4">Patrón semanal</span></a><a href="#calidad"><span class="num">5</span><span data-i18n="toc.5">Calidad</span></a><a href="#datos"><span class="num">6</span><span data-i18n="toc.6">Datos y descargas</span></a>
 </div></nav>
 <main>
 
   <section class="block" id="resumen" aria-labelledby="h-resumen">
-    <h2 class="sec" id="h-resumen"><span class="num">1</span>Resumen por fuente</h2>
-    <p class="lead">Una ficha por país o fuente con el último estado conocido. Cada fuente declara lo que sabe: algunas distinguen «cargando», otras solo «ocupado» o «operativo».</p>
-    <h3 class="subsec"><span class="num">1.1</span>Estado en vivo</h3>
+    <h2 class="sec" id="h-resumen"><span class="num">1</span><span data-i18n="s1">Resumen por fuente</span></h2>
+    <p class="lead" data-i18n="s1.lead">Una ficha por país o fuente con el último estado conocido. Cada fuente declara lo que sabe: algunas distinguen «cargando», otras solo «ocupado» o «operativo».</p>
+    <h3 class="subsec"><span class="num">1.1</span><span data-i18n="s11">Estado en vivo</span></h3>
     <div class="grid kpis" id="kpis"><div class="card skel"></div><div class="card skel"></div><div class="card skel"></div></div>
-    <h3 class="subsec" id="h-cat"><span class="num">1.2</span>Solo catálogo</h3>
+    <h3 class="subsec" id="h-cat"><span class="num">1.2</span><span data-i18n="s12">Solo catálogo</span></h3>
     <div class="grid kpis" id="kpisCat" aria-labelledby="h-cat"></div>
   </section>
 
   <section class="block" id="mapa" aria-labelledby="h-mapa">
-    <h2 class="sec" id="h-mapa"><span class="num">2</span>Mapa</h2>
-    <p class="lead">Cada círculo agrupa los puntos de una misma ubicación y su color resume el estado. Pulsa para ver el detalle. <a href="#datos" id="toTable">Alternativa sin mapa: ver los datos como tabla</a>.</p>
+    <h2 class="sec" id="h-mapa"><span class="num">2</span><span data-i18n="s2">Mapa</span></h2>
+    <p class="lead" data-i18n="s2.lead" data-i18n-html>Cada círculo agrupa los puntos de una misma ubicación y su color resume el estado. Pulsa para ver el detalle. <a href="#datos" id="toTable">Alternativa sin mapa: ver los datos como tabla</a>.</p>
     <section class="card">
-      <h3 class="subsec"><span class="num">2.1</span>Filtros</h3>
-      <div class="controls" id="fCountry" role="group" aria-label="País"></div>
-      <div class="controls" id="fMode" role="group" aria-label="Colorear por"></div>
-      <div class="controls" id="fState" role="group" aria-label="Estado"></div>
+      <h3 class="subsec"><span class="num">2.1</span><span data-i18n="s21">Filtros</span></h3>
+      <div class="controls" id="fCountry" role="group" aria-label="País" data-i18n-attr="aria-label=f.country.aria"></div>
+      <div class="controls" id="fMode" role="group" aria-label="Colorear por" data-i18n-attr="aria-label=f.mode.aria"></div>
+      <div class="controls" id="fState" role="group" aria-label="Estado" data-i18n-attr="aria-label=f.state.aria"></div>
     </section>
     <section class="card">
-      <div class="maphead"><h3 class="subsec"><span class="num">2.2</span>Mapa interactivo</h3><div class="mapact"><input class="search" id="q" type="search" list="cities" placeholder="Buscar ciudad…" aria-label="Buscar ciudad en el mapa" autocomplete="off"><datalist id="cities"></datalist><button class="chip" id="locate" type="button">Mi ubicación</button></div></div>
-      <div id="map" role="application" aria-label="Mapa interactivo de estaciones de recarga"></div>
+      <div class="maphead"><h3 class="subsec"><span class="num">2.2</span><span data-i18n="s22">Mapa interactivo</span></h3><div class="mapact"><input class="search" id="q" type="search" list="cities" placeholder="Buscar ciudad…" aria-label="Buscar ciudad en el mapa" autocomplete="off" data-i18n-attr="placeholder=q.ph;aria-label=q.aria"><datalist id="cities"></datalist><button class="chip" id="locate" type="button" data-i18n="locate">Mi ubicación</button></div></div>
+      <div id="map" role="application" aria-label="Mapa interactivo de estaciones de recarga" data-i18n-attr="aria-label=map.aria"></div>
       <div class="legend" id="legend"></div>
       <p class="err" id="mapmsg" role="status"></p>
-      <p class="sub note">España y Francia solo tienen catálogo cuando no hay estado en vivo. Tu ubicación solo se usa en tu navegador para centrar el mapa; no se envía a ningún sitio.</p>
+      <p class="sub note" data-i18n="map.note">Francia solo tiene catálogo (sin estado en vivo). Tu ubicación solo se usa en tu navegador para centrar el mapa; no se envía a ningún sitio.</p>
     </section>
   </section>
 
   <section class="block" id="evolucion" aria-labelledby="h-evo">
-    <h2 class="sec" id="h-evo"><span class="num">3</span>Evolución en las últimas 24 h</h2>
-    <p class="lead">Porcentaje de puntos en cada estado a lo largo del día. Pasa el cursor, toca o usa las flechas del teclado sobre una gráfica para leer los valores.</p>
+    <h2 class="sec" id="h-evo"><span class="num">3</span><span data-i18n="s3">Evolución en las últimas 24 h</span></h2>
+    <p class="lead" data-i18n="s3.lead">Porcentaje de puntos en cada estado a lo largo del día. Pasa el cursor, toca o usa las flechas del teclado sobre una gráfica para leer los valores.</p>
     <div class="grid two">
-      <section class="card cw"><h3 class="subsec"><span class="num">3.1</span>Puntos cargando</h3><div id="c1"></div><div class="tip" id="t1"></div></section>
-      <section class="card cw"><h3 class="subsec"><span class="num">3.2</span>Puntos ocupados — Suiza</h3><div id="c2"></div><div class="tip" id="t2"></div></section>
-      <section class="card cw"><h3 class="subsec"><span class="num">3.3</span>Fuera de servicio — España (REVE) y Países Bajos</h3><div id="c3"></div><div class="tip" id="t3"></div></section>
+      <section class="card cw"><h3 class="subsec"><span class="num">3.1</span><span data-i18n="s31">Puntos cargando</span></h3><div id="c1"></div><div class="tip" id="t1"></div></section>
+      <section class="card cw"><h3 class="subsec"><span class="num">3.2</span><span data-i18n="s32">Puntos ocupados — Suiza</span></h3><div id="c2"></div><div class="tip" id="t2"></div></section>
+      <section class="card cw"><h3 class="subsec"><span class="num">3.3</span><span data-i18n="s33">Fuera de servicio — España (REVE) y Países Bajos</span></h3><div id="c3"></div><div class="tip" id="t3"></div></section>
     </div>
   </section>
 
   <section class="block" id="patron" aria-labelledby="h-pat">
-    <h2 class="sec" id="h-pat"><span class="num">4</span>Patrón semanal</h2>
+    <h2 class="sec" id="h-pat"><span class="num">4</span><span data-i18n="s4">Patrón semanal</span></h2>
     <section class="card" id="weeklyCard">
-      <h3 class="subsec"><span class="num">4.1</span>Mapa de calor por día y hora</h3>
+      <h3 class="subsec"><span class="num">4.1</span><span data-i18n="s41">Mapa de calor por día y hora</span></h3>
       <p class="sub" id="wDesc">Porcentaje medio por día de la semana y hora (UTC). Se va completando con los días que se acumulan.</p>
-      <div class="controls" id="wSrc" role="group" aria-label="Fuente del patrón semanal"></div>
-      <div id="wGrid" class="scrollx" tabindex="0" role="region" aria-label="Patrón semanal (desplazable)"></div><div class="sub note" id="wNote"></div>
+      <div class="controls" id="wSrc" role="group" aria-label="Fuente del patrón semanal" data-i18n-attr="aria-label=w.src.aria"></div>
+      <div id="wGrid" class="scrollx" tabindex="0" role="region" aria-label="Patrón semanal (desplazable)" data-i18n-attr="aria-label=w.scroll.aria"></div><div class="sub note" id="wNote"></div>
     </section>
   </section>
 
   <section class="block" id="calidad" aria-labelledby="h-cal">
-    <h2 class="sec" id="h-cal"><span class="num">5</span>Calidad de los datos</h2>
+    <h2 class="sec" id="h-cal"><span class="num">5</span><span data-i18n="s5">Calidad de los datos</span></h2>
     <section class="card" id="qualityCard">
-      <h3 class="subsec"><span class="num">5.1</span>Capturas correctas por día</h3>
-      <p class="sub">Capturas correctas frente a las esperadas (últimos 7 días). Un día con pocas capturas significa que GitHub retrasó o se saltó ejecuciones; los datos de ese día tienen menos resolución temporal.</p>
-      <div id="qTable" class="scrollx" tabindex="0" role="region" aria-label="Capturas por día (desplazable)"></div>
+      <h3 class="subsec"><span class="num">5.1</span><span data-i18n="s51">Capturas correctas por día</span></h3>
+      <p class="sub" data-i18n="s51.p">Capturas correctas frente a las esperadas (últimos 7 días). Un día con pocas capturas significa que GitHub retrasó o se saltó ejecuciones; los datos de ese día tienen menos resolución temporal.</p>
+      <div id="qTable" class="scrollx" tabindex="0" role="region" aria-label="Capturas por día (desplazable)" data-i18n-attr="aria-label=q.scroll.aria"></div>
     </section>
   </section>
 
   <section class="block" id="datos" aria-labelledby="h-dat">
-    <h2 class="sec" id="h-dat"><span class="num">6</span>Datos y descargas</h2>
+    <h2 class="sec" id="h-dat"><span class="num">6</span><span data-i18n="s6">Datos y descargas</span></h2>
     <section class="card" id="tableCard" tabindex="-1">
-      <h3 class="subsec"><span class="num">6.1</span>Tabla comparativa</h3>
-      <p class="sub">Pulsa el encabezado de una columna para ordenar.</p>
-      <div id="table" class="scrollx" tabindex="0" role="region" aria-label="Tabla comparativa (desplazable)"></div>
+      <h3 class="subsec"><span class="num">6.1</span><span data-i18n="s61">Tabla comparativa</span></h3>
+      <p class="sub" data-i18n="s61.p">Pulsa el encabezado de una columna para ordenar.</p>
+      <div id="table" class="scrollx" tabindex="0" role="region" aria-label="Tabla comparativa (desplazable)" data-i18n-attr="aria-label=t.scroll.aria"></div>
     </section>
     <section class="card">
-      <h3 class="subsec"><span class="num">6.2</span>Descargas (CSV)</h3>
-      <p class="sub">Solo datos agregados por fuente, los mismos que se muestran aquí. Los datos en bruto no se redistribuyen mientras las licencias de cada fuente no lo permitan (ver <a href="metodologia.html">metodología</a>).</p>
-      <div class="controls"><button class="chip" id="dlSum" type="button">Resumen por fuente</button><button class="chip" id="dlSer" type="button">Series de las últimas 24 h</button></div>
+      <h3 class="subsec"><span class="num">6.2</span><span data-i18n="s62">Descargas (CSV)</span></h3>
+      <p class="sub" data-i18n="s62.p" data-i18n-html>Solo datos agregados por fuente, los mismos que se muestran aquí. Los datos en bruto no se redistribuyen mientras las licencias de cada fuente no lo permitan (ver <a href="metodologia.html">metodología</a>).</p>
+      <div class="controls"><button class="chip" id="dlSum" type="button" data-i18n="dl.sum">Resumen por fuente</button><button class="chip" id="dlSer" type="button" data-i18n="dl.ser">Series de las últimas 24 h</button></div>
     </section>
   </section>
 </main>
 <footer>
   <section class="fsec" aria-labelledby="h-notas">
-    <h2 class="fh" id="h-notas">Notas de lectura</h2>
+    <h2 class="fh" id="h-notas" data-i18n="f.notes">Notas de lectura</h2>
     <ul>
-      <li><b>Definiciones.</b> «Cargando» solo existe en las fuentes que lo distinguen (Países Bajos, Irlanda, Finlandia, Lituania y Alemania). Suiza solo informa «ocupado» (coches cargando y aparcados) y España, «operativo» o «fuera de servicio». Los puntos retirados o planificados no se cuentan.</li>
-      <li><b>Frecuencia.</b> Captura nominal cada 15 min (Alemania, cada 3 h; España, cada 30 min). GitHub puede retrasarla. La página se regenera cada ~30 min y muestra siempre la hora de la última captura correcta de cada fuente.</li>
-      <li><b>Datos agregados.</b> Esta web solo muestra datos agregados por ubicación o por país. El catálogo de España y Francia se actualiza a diario.</li>
+      <li data-i18n="f.def" data-i18n-html><b>Definiciones.</b> «Cargando» solo existe en las fuentes que lo distinguen (Países Bajos, Irlanda, Finlandia, Lituania y Alemania). Suiza solo informa «ocupado» (coches cargando y aparcados) y España, «operativo» o «fuera de servicio». Los puntos retirados o planificados no se cuentan.</li>
+      <li data-i18n="f.freq" data-i18n-html><b>Frecuencia.</b> Captura nominal cada 15 min (Alemania, cada 3 h; España, cada 30 min). GitHub puede retrasarla. La página se regenera cada ~30 min y muestra siempre la hora de la última captura correcta de cada fuente.</li>
+      <li data-i18n="f.agg" data-i18n-html><b>Datos agregados.</b> Esta web solo muestra datos agregados por ubicación o por país. El catálogo de España y Francia se actualiza a diario.</li>
     </ul>
   </section>
   <section class="fsec" aria-labelledby="h-fuentes">
-    <h2 class="fh" id="h-fuentes">Fuentes y licencias</h2>
-    <div class="scrollx" tabindex="0" role="region" aria-label="Fuentes y licencias (desplazable)">
+    <h2 class="fh" id="h-fuentes" data-i18n="f.src">Fuentes y licencias</h2>
+    <div class="scrollx" tabindex="0" role="region" aria-label="Fuentes y licencias (desplazable)" data-i18n-attr="aria-label=f.scroll.aria">
     <table class="src">
-      <thead><tr><th scope="col">Ámbito</th><th scope="col">Fuente</th><th scope="col">Licencia o condiciones</th></tr></thead>
-      <tbody>
-        <tr><th scope="row">Mapa base</th><td>© colaboradores de <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a></td><td>ODbL</td></tr>
-        <tr><th scope="row">Países Bajos</th><td>NDW / DOT-NL</td><td>Licencia en confirmación con NDW</td></tr>
-        <tr><th scope="row">Irlanda</th><td>TII / ZEVI</td><td>CC BY 4.0</td></tr>
-        <tr><th scope="row">Finlandia</th><td>Fintraffic / Digitraffic</td><td>A confirmar</td></tr>
-        <tr><th scope="row">Lituania</th><td>Via Lietuva</td><td>CC BY 4.0 (según su documentación)</td></tr>
-        <tr><th scope="row">Alemania</th><td><a href="https://mobidata-bw.de">MobiData BW / NVBW</a> (agregador OCPDB). Cobertura parcial: solo ubicaciones con estado en vivo</td><td>CC0 o CC BY 4.0 según el operador (EnBW, EWE, Tesla, Chargecloud, e-clearing.net, EcoMovement, Wirelane…); algunos sin licencia declarada</td></tr>
-        <tr><th scope="row">Suiza</th><td>© Bundesamt für Energie BFE, <a href="https://www.ich-tanke-strom.ch">ich-tanke-strom.ch</a></td><td>Uso con indicación de la fuente (atribución obligatoria)</td></tr>
-        <tr><th scope="row">España</th><td><b>Red Eléctrica de España — Mapa REVE</b>: estado operativo y catálogo</td><td>Uso no comercial y mención obligatoria de la fuente</td></tr>
-        <tr><th scope="row">España (catálogo)</th><td>DGT — Punto de Acceso Nacional (NAP)</td><td><a href="https://creativecommons.org/licenses/by/4.0/deed.es">CC BY 4.0</a></td></tr>
-        <tr><th scope="row">Francia</th><td>Base nationale des IRVE (solo catálogo)</td><td><a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence/">Licence Ouverte</a></td></tr>
-      </tbody>
+      <thead><tr><th scope="col" data-i18n="th.scope">Ámbito</th><th scope="col" data-i18n="th.source">Fuente</th><th scope="col" data-i18n="th.lic">Licencia o condiciones</th></tr></thead>
+      <tbody id="srcBody"></tbody>
     </table>
     </div>
   </section>
   <section class="fsec" aria-labelledby="h-mas">
-    <h2 class="fh" id="h-mas">Más información</h2>
-    <p><a href="metodologia.html">Metodología, limitaciones y cómo citar</a> · <a href="https://github.com/POLiMAITE/EVChargers">Código en GitHub</a></p>
+    <h2 class="fh" id="h-mas" data-i18n="f.more">Más información</h2>
+    <p data-i18n="f.links" data-i18n-html><a href="metodologia.html">Metodología, limitaciones y cómo citar</a> · <a href="https://github.com/POLiMAITE/EVChargers">Código en GitHub</a></p>
   </section>
 </footer>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" integrity="sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj" crossorigin="anonymous"></script>
+<script src="i18n.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

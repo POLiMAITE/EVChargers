@@ -56,7 +56,7 @@ def test_formas_distintas_por_estado_ademas_del_color():
     app = (SITE / "app.js").read_text(encoding="utf-8")
     for clase in (".dot.sq", ".dot.di", ".dot.ring"):
         assert clase in CSS
-    assert '"Fuera de servicio":"di"' in app and "ring" in app
+    assert '"lbl.ooo":"di"' in app and "ring" in app
     assert '"circle-opacity"' in app  # anillo hueco de «sin datos» tambien en el mapa
 
 
@@ -73,7 +73,7 @@ def test_build_versiona_los_recursos_y_copia_app_fuentes(tmp_path):
 
 def test_el_tooltip_de_las_graficas_se_anuncia_y_no_falla_si_falta_un_elemento():
     app = (SITE / "app.js").read_text(encoding="utf-8")
-    assert 'aria-live","polite"' in app and 'getElementById("toTable")?.addEventListener' in app
+    assert 'aria-live","polite"' in app and 'closest("#toTable")' in app
 
 
 def test_todos_los_ids_que_usa_app_js_existen_en_index():
@@ -116,7 +116,60 @@ def test_contraste_de_los_numeros_de_apartado_usa_el_color_de_enlace():
 
 
 def test_pie_con_tabla_de_fuentes_y_atribuciones_obligatorias():
+    js = (SITE / "i18n.js").read_text(encoding="utf-8")
     html = (SITE / "index.html").read_text(encoding="utf-8")
-    pie = html[html.index("<footer>"):]
+    assert 'id="srcBody"' in html[html.index("<footer>"):]  # la tabla se genera desde i18n.js (una sola lista)
     for txt in ("OpenStreetMap", "Red Eléctrica de España", "Bundesamt für Energie", "MobiData BW", "NDW", "TII", "Fintraffic", "Via Lietuva", "DGT", "IRVE"):
-        assert txt in pie, txt
+        assert txt in js, txt
+
+
+def _i18n():
+    import json
+    js = (SITE / "i18n.js").read_text(encoding="utf-8")
+    rows = json.loads(re.search("const SRC_ROWS=(.*?);" + chr(10) + "const tt", js, re.S).group(1))
+    return js, rows
+
+
+def test_todas_las_claves_i18n_existen_en_ingles_y_las_de_js_en_los_dos_idiomas():
+    js, _ = _i18n()
+    claves_html = set()
+    for f in ("index.html", "metodologia.html"):
+        h = (SITE / f).read_text(encoding="utf-8")
+        claves_html |= set(re.findall('data-i18n="([^"]+)"', h))
+        for a in re.findall('data-i18n-attr="([^"]+)"', h):
+            claves_html |= {p.split("=")[1] for p in a.split(";")}
+    for k in claves_html:
+        assert f'"{k}":' in js, f"falta la traduccion al ingles de {k}"
+    app = (SITE / "app.js").read_text(encoding="utf-8")
+    usadas = set(re.findall('tt[(]"([A-Za-z0-9_.]+)"', app)) | set(re.findall('"((?:lbl|pow|t|q[.]h|st|src)[.][A-Za-z0-9_]+)"', app))
+    assert len(usadas) > 40
+    for k in (u for u in usadas if not u.endswith(".")):  # los prefijos dinamicos ("st."+k) se validan por sus claves completas
+        assert js.count(f'"{k}":') >= 2, f"{k} no esta en espanol e ingles"
+
+
+def test_tabla_de_fuentes_alfabetica_en_cada_idioma_y_con_los_dos_idiomas():
+    js, rows = _i18n()
+    assert "localeCompare" in js and all(len(r["n"]) == 2 and len(r["s"]) == 2 and len(r["l"]) == 2 for r in rows)
+    es = sorted(r["n"][0] for r in rows)
+    assert es[0] == "Alemania" and es[-1] == "Suiza"
+    en = sorted(r["n"][1] for r in rows)
+    assert en[0] == "Base map" and en[-1] == "Switzerland"
+
+
+def test_selector_de_idioma_guarda_la_eleccion_y_cambia_el_atributo_lang():
+    js, _ = _i18n()
+    assert 'localStorage.setItem("lang"' in js and "document.documentElement.lang=LANG" in js
+    for f in ("index.html", "metodologia.html"):
+        h = (SITE / f).read_text(encoding="utf-8")
+        assert 'id="lang"' in h and '<script src="i18n.js">' in h
+
+
+def test_build_versiona_tambien_i18n(tmp_path):
+    from core.storage import LocalStorage
+    from jobs.build_site import build
+    out = tmp_path / "out"
+    build(LocalStorage(str(tmp_path / "data")), out)
+    for f in ("index.html", "metodologia.html"):
+        h = (out / f).read_text(encoding="utf-8")
+        m = re.search('src="i18n[.]([0-9a-f]{10})[.]js"', h)
+        assert m and (out / f"i18n.{m.group(1)}.js").exists()

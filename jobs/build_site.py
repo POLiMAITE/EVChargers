@@ -277,15 +277,18 @@ def build(storage, out: Path, now: datetime | None = None):
     shutil.copy(page.with_name("metodologia.html"), out / "metodologia.html")
     shutil.copy(page.with_name("style.css"), out / "style.css")
     shutil.copy(page.with_name("app.js"), out / "app.js")
+    shutil.copy(page.with_name("i18n.js"), out / "i18n.js")
     shutil.copytree(page.with_name("fonts"), out / "fonts", dirs_exist_ok=True)
     # Version por contenido en los recursos: GitHub Pages cachea ~10 min y un index.html antiguo con un app.js nuevo (o al reves) rompe la web
-    ver = hashlib.sha256((out / "app.js").read_bytes() + (out / "style.css").read_bytes()).hexdigest()[:10]
+    ver = hashlib.sha256((out / "app.js").read_bytes() + (out / "style.css").read_bytes() + (out / "i18n.js").read_bytes()).hexdigest()[:10]
     # copias con el hash en el nombre: un index.html antiguo en cache sigue pidiendo SU app.<hash>.js (se conservan las sin hash)
     shutil.copy(out / "app.js", out / f"app.{ver}.js")
     shutil.copy(out / "style.css", out / f"style.{ver}.css")
+    shutil.copy(out / "i18n.js", out / f"i18n.{ver}.js")
     for name in ("index.html", "metodologia.html"):
         f = out / name
         f.write_text(f.read_text(encoding="utf-8").replace('src="app.js"', f'src="app.{ver}.js"')
+                     .replace('src="i18n.js"', f'src="i18n.{ver}.js"')
                      .replace('href="style.css"', f'href="style.{ver}.css"'), encoding="utf-8")
     (out / ".nojekyll").write_text("")
     return summary

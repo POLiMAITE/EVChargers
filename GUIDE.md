@@ -137,3 +137,11 @@ entre operadores; NAP = Punto de Acceso Nacional (reglamento AFIR de la UE); CDC
 - `site/index.html`: 6 apartados (`#resumen`, `#mapa`, `#evolucion`, `#patron`, `#calidad`, `#datos`) con subapartados `h3.subsec`; el índice fijo `.toc` enlaza con ellos. Si añades un apartado, actualiza el índice y `test_indice_de_apartados_enlaza_con_secciones_existentes`.
 - `site/app.js`: cada bloque pinta en su contenedor por id; un test comprueba que todos los ids existen en el HTML.
 - Prueba en navegador real: Playwright con Chrome instalado (no está en `requirements.txt`; se instala aparte, `pip install playwright`), servidor local sobre `site/` con `data/*.json` copiados de la web publicada.
+
+## 13. Idiomas de la web (2026-12-06)
+- `site/i18n.js` contiene todo lo traducible. Los textos **en español de los elementos del HTML** viven en el propio HTML (respaldo sin JS); cada elemento lleva `data-i18n="clave"` (o `data-i18n-html` si contiene enlaces o negritas, o `data-i18n-attr="aria-label=clave"` para atributos). La traducción al inglés está en `T.en`. Los textos que genera `app.js` usan `tt("clave", ...)` y están en `T.es` y `T.en`.
+- **Añadir un texto:** ponle `data-i18n` en el HTML y añade la clave a `T.en`; si lo genera JS, añádela a `T.es` y `T.en`. Un test falla si falta alguna clave.
+- **Añadir un idioma:** añade `LANGS`, `LOC` y un `T.<código>` completo, y una tercera opción en el selector (hoy alterna ES/EN).
+- Los nombres de las fuentes se traducen por su id (`src.<id>`); `build_site.py` sigue entregando el nombre en español como respaldo.
+- La tabla de fuentes y licencias (`SRC_ROWS`) se ordena sola alfabéticamente según el idioma activo.
+- Los CSV mantienen sus cabeceras en español (formato estable para quien ya los use).

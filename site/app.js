@@ -2,26 +2,27 @@
 const COL={};
 function readCOL(){const c=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();COL.free=c("--good");COL.busy=c("--busy");COL.ooo=c("--bad");COL.nodata=c("--nodata")}
 readCOL();
-const POW=[[22,"#9ec5f4","≤ 22 kW (lenta)"],[50,"#5aa0ec","22–50 kW"],[150,"#257de0","50–150 kW (rápida)"],[1e9,"#0b4a99","> 150 kW (ultrarrápida)"]];
+const POW=[[22,"#9ec5f4","pow.0"],[50,"#5aa0ec","pow.1"],[150,"#257de0","pow.2"],[1e9,"#0b4a99","pow.3"]];
 let colorMode="state";
-const STATE_LABEL={free:"Con puntos libres",busy:"Sin libres (ocupados o cargando)",ooo:"Fuera de servicio",nodata:"Sin datos de ocupación en vivo"};
-const fmt=new Intl.NumberFormat("es-ES");
+const STATE_KEYS=["free","busy","ooo","nodata"],SL=k=>tt("st."+k);
+const NF={},fmt={format:n=>(NF[LANG]||(NF[LANG]=new Intl.NumberFormat(LOC[LANG]))).format(n)};
 let SUM,SER,PTS,activeCountry="ALL",activeStates=new Set(["free","busy","ooo","nodata"]),map;
 
 const el=(t,a={},...ch)=>{const e=document.createElement(t);for(const[k,v]of Object.entries(a))k==="text"?e.textContent=v:e.setAttribute(k,v);ch.forEach(c=>e.append(c));return e};
-const SHAPE={"Libres":"","Operativos":"","Cargando":"sq","Ocupados":"sq","Fuera de servicio":"di","Desconocido":"ring"};
-const dotEl=(col,name)=>{const k=SHAPE[name]||"";return el("span",{class:"dot"+(k?" "+k:""),style:`background:${col}`})};
-const ago=iso=>{if(!iso)return null;const m=Math.round((Date.now()-new Date(iso))/60000);return m<1?"hace menos de 1 min":m<60?`hace ${m} min`:m<1440?`hace ${Math.floor(m/60)} h ${m%60} min`:`hace ${Math.floor(m/1440)} d`};
-const health=(iso,cad=15)=>{if(!iso)return["✕","Sin datos"];const m=(Date.now()-new Date(iso))/60000;return m<=cad*3?["✓","Al día"]:m<=Math.max(180,cad*4)?["!","Retrasado"]:["✕","Sin captura reciente"]};
+const SHAPE={"lbl.free":"","lbl.op":"","lbl.chg":"sq","lbl.occ":"sq","lbl.ooo":"di","lbl.unk":"ring"};
+const dotEl=(col,key)=>{const k=SHAPE[key]||"";return el("span",{class:"dot"+(k?" "+k:""),style:`background:${col}`})};
+const ago=iso=>{if(!iso)return null;const m=Math.round((Date.now()-new Date(iso))/60000);return m<1?tt("ago.lt1"):m<60?tt("ago.min",m):m<1440?tt("ago.hm",Math.floor(m/60),m%60):tt("ago.d",Math.floor(m/1440))};
+const health=(iso,cad=15)=>{if(!iso)return["✕",tt("h.nodata")];const m=(Date.now()-new Date(iso))/60000;return m<=cad*3?["✓",tt("h.ok")]:m<=Math.max(180,cad*4)?["!",tt("h.late")]:["✕",tt("h.stale")]};
+const SN=s=>srcName(s.id,s.name);
 
 async function fetchData(){
   [SUM,SER,PTS]=await Promise.all(["summary","series","points"].map(n=>fetch(`data/${n}.json?`+Math.floor(Date.now()/60000)).then(r=>{if(!r.ok)throw new Error(n+" "+r.status);return r.json()})));
 }
 async function load(){
   try{await fetchData()}
-  catch(e){const g=document.getElementById("gen");g.textContent="No se pudieron cargar los datos";g.classList.add("err");console.error(e);
-    const k=document.getElementById("kpis");k.textContent="";const b=el("button",{class:"chip",type:"button",text:"Reintentar"});b.onclick=()=>location.reload();
-    k.append(el("div",{class:"card"},el("p",{class:"err",text:"Error al cargar los datos ("+e.message+"). Puede ser un fallo temporal."}),b));return}
+  catch(e){const g=document.getElementById("gen");g.textContent=tt("err.load");g.classList.add("err");console.error(e);
+    const k=document.getElementById("kpis");k.textContent="";const b=el("button",{class:"chip",type:"button",text:tt("retry")});b.onclick=()=>location.reload();
+    k.append(el("div",{class:"card"},el("p",{class:"err",text:tt("err.loadfull",e.message)}),b));return}
   document.getElementById("kpis").textContent="";
   header();hero();kpis();filters();initMap();charts();weekly();quality();table();downloads();locate();search();
 }
@@ -38,10 +39,10 @@ function hero(){const box=document.getElementById("hero");box.textContent="";
   const chg=sum(chS,s=>(s.counts.charging||0)),avail=sum(live,s=>(s.counts.available||0)),tot=sum(live,s=>s.evse_total);
   let mw=0;for(const p of PTS){if(p[10]&&SUM.sources[p[2]].has_charging)mw+=p[5]*p[9]}mw/=1000;
   const allLive=SUM.sources.filter(s=>s.live&&s.evse_total);const ok=allLive.filter(s=>s.stale_minutes!=null&&s.stale_minutes<=(s.cadence_min||15)*3).length;
-  [[fmt.format(chg),"puntos cargando ahora","en "+chS.map(s=>s.country).join(", ")+" (fuentes que lo distinguen)"],
-   [fmt.format(avail),"puntos libres","de "+fmt.format(tot)+" monitorizados en "+new Set(live.map(s=>s.country)).size+" países (Lituania cuenta ranuras de estado; Alemania es parcial)"],
-   [fmt.format(Math.round(mw))+" MW","potencia nominal de los puntos cargando","Techo teórico (kW máx. × puntos), no medida: el consumo real es menor"],
-   [ok+"/"+allLive.length,"fuentes al día","Última captura dentro de 3 ciclos"]].forEach(([n,t,note])=>{
+  [[fmt.format(chg),tt("hero.chg.t"),tt("hero.chg.n",chS.map(s=>s.country).join(", "))],
+   [fmt.format(avail),tt("hero.free.t"),tt("hero.free.n",fmt.format(tot),new Set(live.map(s=>s.country)).size)],
+   [fmt.format(Math.round(mw))+" MW",tt("hero.mw.t"),tt("hero.mw.n")],
+   [ok+"/"+allLive.length,tt("hero.fresh.t"),tt("hero.fresh.n")]].forEach(([n,t,note])=>{
     const c=el("div",{class:"card"});c.append(el("div",{class:"t",text:t}),el("div",{class:"n",text:n}),el("div",{class:"note",text:note}));box.append(c)})}
 function themeInit(){const r=document.documentElement,btn=document.getElementById("theme");
   const cur=()=>r.dataset.theme||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");
@@ -52,27 +53,27 @@ function dimMap(){if(!map||!map.getLayer("osm"))return;const d=(document.documen
   map.setPaintProperty("osm","raster-brightness-max",d?.38:1);map.setPaintProperty("osm","raster-saturation",d?-.5:0)}
 themeInit();
 function header(){const g=SUM.generated_utc;if(!g)return;const[i,t]=health(g);
-  document.getElementById("gen").textContent=`${i} Página generada ${ago(g)}`;
-  document.getElementById("genAbs").textContent=new Date(g).toLocaleString("es-ES",{dateStyle:"medium",timeStyle:"short"})+" (hora local)"}
+  document.getElementById("gen").textContent=`${i} ${tt("gen",ago(g))}`;
+  document.getElementById("genAbs").textContent=new Date(g).toLocaleString(LOC[LANG],{dateStyle:"medium",timeStyle:"short"})+" "+tt("local")}
 
 function kpis(){const box=document.getElementById("kpis"),cat=document.getElementById("kpisCat");box.textContent="";cat.textContent="";
   SUM.sources.forEach(s=>{const c=el("div",{class:"card kpi"});
-    c.append(el("h3",{text:s.name}));
-    if(s.live&&!s.evse_total){c.append(el("div",{class:"lbl",text:"Fuente en preparación"}));c.append(el("div",{class:"big",text:"Sin capturas aún"}));c.append(el("div",{class:"lbl",text:"Aparecerá tras la primera captura correcta"}))}
+    c.append(el("h3",{text:SN(s)}));
+    if(s.live&&!s.evse_total){c.append(el("div",{class:"lbl",text:tt("kpi.prep")}));c.append(el("div",{class:"big",text:tt("kpi.nocap")}));c.append(el("div",{class:"lbl",text:tt("kpi.first")}))}
     else if(s.live){const[i,t]=health(s.last_capture_utc,s.cadence_min);
-      c.append(el("div",{class:"lbl",text:`${i} ${t} · última captura ${ago(s.last_capture_utc)||"—"}`}));
-      if(s.operational_only){c.append(el("div",{class:"big",text:`${(s.pct_operational||0).toFixed(1)} % operativos`}));c.append(el("div",{class:"lbl",text:`de ${fmt.format(s.evse_total)} puntos · solo informa operativo / fuera de servicio, no distingue libre u ocupado`}));
-        [["Operativos",s.pct_operational||0,COL.free],["Fuera de servicio",s.pct_out_of_order,COL.ooo],["Desconocido",s.pct_unknown,COL.nodata]].forEach(([n,v,col])=>{const r=el("div",{class:"row"});const l=el("span");l.append(dotEl(col,n),n);r.append(l,el("b",{text:v.toFixed(1)+" %"}));c.append(r)});
-        c.append(el("div",{class:"row"},el("span",{text:"Capturas 24 h"}),el("b",{text:`${s.runs_ok_24h}/${s.runs_24h}`})));box.append(c);return}
-      c.append(el("div",{class:"big",text:s.has_charging?`${s.pct_charging.toFixed(1)} % cargando`:`${(s.pct_occupied).toFixed(1)} % ocupados`}));
-      c.append(el("div",{class:"lbl",text:`de ${fmt.format(s.evse_total)} puntos`}));
-      const rows=[["Libres",s.pct_available,COL.free],s.has_charging?["Cargando",s.pct_charging,COL.busy]:["Ocupados",s.pct_occupied,COL.busy],["Fuera de servicio",s.pct_out_of_order,COL.ooo],["Desconocido",s.pct_unknown,COL.nodata]];
-      rows.forEach(([n,v,col])=>{const r=el("div",{class:"row"});const l=el("span");l.append(dotEl(col,n),n);r.append(l,el("b",{text:v.toFixed(1)+" %"}));c.append(r)});
-      c.append(el("div",{class:"row"},el("span",{text:"Capturas 24 h"}),el("b",{text:`${s.runs_ok_24h}/${s.runs_24h}`})));
+      c.append(el("div",{class:"lbl",text:tt("kpi.last",i,t,ago(s.last_capture_utc)||"—")}));
+      if(s.operational_only){c.append(el("div",{class:"big",text:tt("kpi.op",(s.pct_operational||0).toFixed(1))}));c.append(el("div",{class:"lbl",text:tt("kpi.opnote",fmt.format(s.evse_total))}));
+        [["lbl.op",s.pct_operational||0,COL.free],["lbl.ooo",s.pct_out_of_order,COL.ooo],["lbl.unk",s.pct_unknown,COL.nodata]].forEach(([n,v,col])=>{const r=el("div",{class:"row"});const l=el("span");l.append(dotEl(col,n),tt(n));r.append(l,el("b",{text:v.toFixed(1)+" %"}));c.append(r)});
+        c.append(el("div",{class:"row"},el("span",{text:tt("kpi.runs")}),el("b",{text:`${s.runs_ok_24h}/${s.runs_24h}`})));box.append(c);return}
+      c.append(el("div",{class:"big",text:s.has_charging?tt("kpi.pctchg",s.pct_charging.toFixed(1)):tt("kpi.pctocc",(s.pct_occupied).toFixed(1))}));
+      c.append(el("div",{class:"lbl",text:tt("kpi.of",fmt.format(s.evse_total))}));
+      const rows=[["lbl.free",s.pct_available,COL.free],s.has_charging?["lbl.chg",s.pct_charging,COL.busy]:["lbl.occ",s.pct_occupied,COL.busy],["lbl.ooo",s.pct_out_of_order,COL.ooo],["lbl.unk",s.pct_unknown,COL.nodata]];
+      rows.forEach(([n,v,col])=>{const r=el("div",{class:"row"});const l=el("span");l.append(dotEl(col,n),tt(n));r.append(l,el("b",{text:v.toFixed(1)+" %"}));c.append(r)});
+      c.append(el("div",{class:"row"},el("span",{text:tt("kpi.runs")}),el("b",{text:`${s.runs_ok_24h}/${s.runs_24h}`})));
     }else{
-      c.append(el("div",{class:"lbl",text:"Solo catálogo (sin estado en vivo)"}));
-      c.append(el("div",{class:"big",text:fmt.format(s.evse_total)}));c.append(el("div",{class:"lbl",text:`puntos en ${fmt.format(s.stations)} ubicaciones`}));
-      c.append(el("div",{class:"row"},el("span",{text:"Catálogo del"}),el("b",{text:s.static_date||"—"})));
+      c.append(el("div",{class:"lbl",text:tt("kpi.cat")}));
+      c.append(el("div",{class:"big",text:fmt.format(s.evse_total)}));c.append(el("div",{class:"lbl",text:tt("kpi.cat2",fmt.format(s.stations))}));
+      c.append(el("div",{class:"row"},el("span",{text:tt("kpi.catdate")}),el("b",{text:s.static_date||"—"})));
     }
     (s.live?box:cat).append(c)});
   const none=!cat.children.length;cat.hidden=none;document.getElementById("h-cat").hidden=none}
@@ -80,19 +81,18 @@ function kpis(){const box=document.getElementById("kpis"),cat=document.getElemen
 function stateOf(p){/* p=[lat,lon,src,tot,av,chg,occ,ooo,unk,kw,live]. Prioridad: libres > ocupados/cargando > fuera de servicio > sin datos */
   if(!p[10]||!p[3])return"nodata";if(SUM.sources[p[2]].operational_only)return p[7]===p[3]?"ooo":"nodata";const av=p[4],chg=p[5],occ=p[6],ooo=p[7];if(av>0)return"free";if(chg+occ>0)return"busy";if(ooo>0)return"ooo";return"nodata"}
 function filters(){
-  const fc=document.getElementById("fCountry");
+  const fc=document.getElementById("fCountry"),fs=document.getElementById("fState"),fm=document.getElementById("fMode");[fc,fs,fm].forEach(x=>x.textContent="");
   const mk=(box,label,on,fn)=>{const b=el("button",{class:"chip","aria-pressed":on,type:"button",text:label});b.onclick=()=>{fn(b)};box.append(b);return b};
   const cbtns=[];
   const add=(code,label)=>{const b=mk(fc,label,code===activeCountry,()=>{activeCountry=code;cbtns.forEach(([c,x])=>x.setAttribute("aria-pressed",c===code));refresh()});cbtns.push([code,b])};
-  add("ALL","Todos");SUM.sources.forEach((s,i)=>add(String(i),s.name));
-  const fs=document.getElementById("fState");
-  const fm=document.getElementById("fMode"),mbtns=[];
-  [["state","Color: estado"],["power","Color: potencia"]].forEach(([k,l])=>{const b=mk(fm,l,k===colorMode,()=>{colorMode=k;mbtns.forEach(([c,x])=>x.setAttribute("aria-pressed",c===k));paint();legend()});mbtns.push([k,b])});
-  Object.keys(STATE_LABEL).forEach(k=>mk(fs,STATE_LABEL[k],true,b=>{activeStates.has(k)?activeStates.delete(k):activeStates.add(k);b.setAttribute("aria-pressed",activeStates.has(k));refresh()}));
+  add("ALL",tt("f.all"));SUM.sources.forEach((s,i)=>add(String(i),SN(s)));
+  const mbtns=[];
+  [["state",tt("f.mstate")],["power",tt("f.mpower")]].forEach(([k,l])=>{const b=mk(fm,l,k===colorMode,()=>{colorMode=k;mbtns.forEach(([c,x])=>x.setAttribute("aria-pressed",c===k));paint();legend()});mbtns.push([k,b])});
+  STATE_KEYS.forEach(k=>mk(fs,SL(k),activeStates.has(k),b=>{activeStates.has(k)?activeStates.delete(k):activeStates.add(k);b.setAttribute("aria-pressed",activeStates.has(k));refresh()}));
   legend();
 }
 function legend(){const lg=document.getElementById("legend");lg.textContent="";
-  const items=colorMode==="power"?POW.map(x=>[x[1],x[2]]).concat([["#8a8a8a","Potencia desconocida"]]):Object.keys(STATE_LABEL).map(k=>[COL[k],STATE_LABEL[k],{free:"",busy:"sq",ooo:"di",nodata:"ring"}[k]]);
+  const items=colorMode==="power"?POW.map(x=>[x[1],tt(x[2])]).concat([["#8a8a8a",tt("pow.unk")]]):STATE_KEYS.map(k=>[COL[k],SL(k),{free:"",busy:"sq",ooo:"di",nodata:"ring"}[k]]);
   items.forEach(([c,t,k])=>{const s=el("span");s.append(el("span",{class:"dot"+(k?" "+k:""),style:`background:${c}`}),t);lg.append(s)})}
 function paint(){if(!map||!map.getLayer("pt"))return;
   map.setPaintProperty("pt","circle-color",colorMode==="power"?["step",["get","kw"],"#8a8a8a",.001,POW[0][1],22.001,POW[1][1],50.001,POW[2][1],150.001,POW[3][1]]
@@ -104,7 +104,7 @@ function features(){const f=[];for(const p of PTS){if(activeCountry!=="ALL"&&Str
 function initMap(){
   map=new maplibregl.Map({container:"map",center:[8,49],zoom:4,minZoom:1,style:{version:8,sources:{osm:{type:"raster",tiles:["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],tileSize:256,attribution:"© OpenStreetMap"}},layers:[{id:"osm",type:"raster",source:"osm"}]}});
   map.addControl(new maplibregl.NavigationControl({showCompass:false}));
-  map.on("error",e=>{const m=document.getElementById("mapmsg");if(m&&e&&e.error&&!m.dataset.shown){m.dataset.shown=1;m.textContent="Aviso: el mapa de fondo no se pudo cargar completamente; los puntos pueden verse sin mapa."}});
+  map.on("error",e=>{const m=document.getElementById("mapmsg");if(m&&e&&e.error&&!m.dataset.shown){m.dataset.shown=1;m.textContent=tt("map.err")}});
   map.on("load",()=>{
     map.addSource("st",{type:"geojson",data:features(),cluster:true,clusterRadius:42,clusterMaxZoom:11});
     /* grupos: icono con el numero dibujado en un canvas (sin servidor de tipografias externo) */
@@ -119,16 +119,16 @@ function initMap(){
     paint();dimMap();
     map.on("click","cl",e=>{const id=e.features[0].properties.cluster_id;map.getSource("st").getClusterExpansionZoom(id).then(z=>map.easeTo({center:e.features[0].geometry.coordinates,zoom:z+.5}))});
     map.on("click","pt",e=>{const p=e.features[0].properties,s=SUM.sources[p.src];
-      const box=el("div");box.append(el("b",{text:s.name}));
+      const box=el("div");box.append(el("b",{text:SN(s)}));
       const line=(n,v)=>box.append(el("div",{text:`${n}: ${v}`}));
-      line("Puntos",p.tot);
-      if(s.live&&s.operational_only){line("Operativos",p.unk);line("Fuera de servicio",p.ooo);line("Estado","solo operativo / fuera de servicio (no distingue libre u ocupado)");line("Última captura",ago(s.last_capture_utc)||"—")}
-      else if(s.live){line("Libres",p.av);line(s.has_charging?"Cargando":"Ocupados",s.has_charging?p.chg:(+p.occ+ +p.chg));if(s.has_charging&&p.occ>0)line("Bloqueados/reservados",p.occ);line("Fuera de servicio",p.ooo);if(p.unk>0)line("Desconocido",p.unk);line("Última captura",ago(s.last_capture_utc)||"—")}
-      else line("Estado","sin datos en vivo");
-      if(p.kw>0)line("Potencia máx.",`${p.kw} kW (${p.kw<=22?"lenta":p.kw<=50?"semirrápida":p.kw<=150?"rápida":"ultrarrápida"})`);
+      line(tt("pp.points"),p.tot);
+      if(s.live&&s.operational_only){line(tt("lbl.op"),p.unk);line(tt("lbl.ooo"),p.ooo);line(tt("pp.state"),tt("pp.stateop"));line(tt("pp.last"),ago(s.last_capture_utc)||"—")}
+      else if(s.live){line(tt("lbl.free"),p.av);line(s.has_charging?tt("lbl.chg"):tt("lbl.occ"),s.has_charging?p.chg:(+p.occ+ +p.chg));if(s.has_charging&&p.occ>0)line(tt("pp.blocked"),p.occ);line(tt("lbl.ooo"),p.ooo);if(p.unk>0)line(tt("lbl.unk"),p.unk);line(tt("pp.last"),ago(s.last_capture_utc)||"—")}
+      else line(tt("pp.state"),tt("pp.nolive"));
+      if(p.kw>0)line(tt("pp.power"),`${p.kw} kW (${tt(p.kw<=22?"pw.slow":p.kw<=50?"pw.semi":p.kw<=150?"pw.fast":"pw.ultra")})`);
       new maplibregl.Popup({closeButton:true}).setLngLat(e.features[0].geometry.coordinates).setDOMContent(box).addTo(map)});
     const hp=new maplibregl.Popup({closeButton:false,closeOnClick:false,offset:12});
-    map.on("mouseenter","cl",e=>{const n=e.features[0].properties.point_count;hp.setLngLat(e.features[0].geometry.coordinates).setText(`${fmt.format(n)} ubicaciones · pulsa para acercar`).addTo(map)});map.on("mouseleave","cl",()=>hp.remove());
+    map.on("mouseenter","cl",e=>{const n=e.features[0].properties.point_count;hp.setLngLat(e.features[0].geometry.coordinates).setText(tt("cl.hover",fmt.format(n))).addTo(map)});map.on("mouseleave","cl",()=>hp.remove());
     ["cl","pt"].forEach(l=>{map.on("mouseenter",l,()=>map.getCanvas().style.cursor="pointer");map.on("mouseleave",l,()=>map.getCanvas().style.cursor="")});
   })}
 function refresh(){const s=map&&map.getSource("st");if(s)s.setData(features())}
@@ -137,22 +137,22 @@ function refresh(){const s=map&&map.getSource("st");if(s)s.setData(features())}
 function lineChart(boxId,tipId,series,field,colors){
   const box=document.getElementById(boxId),tip=document.getElementById(tipId);const hadFocus=box.contains(document.activeElement);box.textContent="";tip.setAttribute("aria-live","polite");tip.setAttribute("role","status");
   const data=series.map(s=>({name:s.name,color:s.color,pts:(SER[s.id]||[]).map(d=>({t:new Date(d.t).getTime(),v:d[field]}))})).filter(s=>s.pts.length>1);
-  if(!data.length){box.append(el("p",{class:"sub",text:"Aún no hay suficientes capturas (se necesitan al menos 2)."}));return}
+  if(!data.length){box.append(el("p",{class:"sub",text:tt("ch.few")}));return}
   const W=520,H=230,m={l:40,r:12,t:10,b:24};const all=data.flatMap(s=>s.pts);
   const x0=Math.min(...all.map(p=>p.t)),x1=Math.max(...all.map(p=>p.t)),ymax=Math.max(1,Math.ceil(Math.max(...all.map(p=>p.v))*1.15));
   const X=t=>m.l+(W-m.l-m.r)*(t-x0)/((x1-x0)||1),Y=v=>H-m.b-(H-m.t-m.b)*v/ymax;
   const ns="http://www.w3.org/2000/svg",S=(n,a={},t)=>{const e=document.createElementNS(ns,n);for(const[k,v]of Object.entries(a))e.setAttribute(k,v);if(t!==undefined)e.textContent=t;return e};
-  const svg=S("svg",{viewBox:`0 0 ${W} ${H}`,width:"100%",role:"img","aria-label":"Evolución en las últimas 24 horas"});
+  const svg=S("svg",{viewBox:`0 0 ${W} ${H}`,width:"100%",role:"img","aria-label":tt("ch.aria")});
   for(let i=0;i<=4;i++){const v=ymax*i/4;svg.append(S("line",{x1:m.l,x2:W-m.r,y1:Y(v),y2:Y(v),stroke:"var(--grid)","stroke-width":1}),S("text",{x:m.l-6,y:Y(v)+4,"text-anchor":"end"},v.toFixed(ymax<5?1:0)+" %"))}
   svg.append(S("line",{x1:m.l,x2:W-m.r,y1:H-m.b,y2:H-m.b,stroke:"var(--axis)"}));
-  for(let i=0;i<=4;i++){const t=x0+(x1-x0)*i/4;svg.append(S("text",{x:X(t),y:H-6,"text-anchor":"middle"},new Date(t).toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"})))}
+  for(let i=0;i<=4;i++){const t=x0+(x1-x0)*i/4;svg.append(S("text",{x:X(t),y:H-6,"text-anchor":"middle"},new Date(t).toLocaleTimeString(LOC[LANG],{hour:"2-digit",minute:"2-digit"})))}
   data.forEach(s=>{svg.append(S("polyline",{points:s.pts.map(p=>`${X(p.t)},${Y(p.v)}`).join(" "),fill:"none",stroke:s.color,"stroke-width":2,"stroke-linejoin":"round","stroke-linecap":"round"}));
     const l=s.pts[s.pts.length-1];if(data.length<=4)svg.append(S("text",{x:W-m.r-2,y:Y(l.v)-6,"text-anchor":"end"},s.name))});
   const cross=S("line",{y1:m.t,y2:H-m.b,stroke:"var(--axis)","stroke-width":1,visibility:"hidden"});svg.append(cross);
-  const hit=S("rect",{x:m.l,y:m.t,width:W-m.l-m.r,height:H-m.t-m.b,fill:"transparent",tabindex:0,role:"group","aria-label":"Gráfica interactiva: usa las flechas izquierda y derecha para recorrer los valores, Inicio y Fin para los extremos"});svg.append(hit);
+  const hit=S("rect",{x:m.l,y:m.t,width:W-m.l-m.r,height:H-m.t-m.b,fill:"transparent",tabindex:0,role:"group","aria-label":tt("ch.hit")});svg.append(hit);
   const show=cx=>{const r=svg.getBoundingClientRect(),t=x0+(x1-x0)*((cx-r.left)/r.width*W-m.l)/(W-m.l-m.r);
     let ref=data[0].pts.reduce((a,p)=>Math.abs(p.t-t)<Math.abs(a.t-t)?p:a);cross.setAttribute("x1",X(ref.t));cross.setAttribute("x2",X(ref.t));cross.setAttribute("visibility","visible");
-    tip.textContent="";tip.append(el("div",{class:"k",text:new Date(ref.t).toLocaleString("es-ES",{dateStyle:"short",timeStyle:"short"})}));
+    tip.textContent="";tip.append(el("div",{class:"k",text:new Date(ref.t).toLocaleString(LOC[LANG],{dateStyle:"short",timeStyle:"short"})}));
     data.forEach(s=>{const p=s.pts.reduce((a,q)=>Math.abs(q.t-ref.t)<Math.abs(a.t-ref.t)?q:a);const row=el("div");const k=el("span",{class:"key",style:`background:${s.color}`});row.append(k,el("span",{class:"v",text:p.v.toFixed(1)+" %"}),el("span",{class:"k",text:" "+s.name}));tip.append(row)});
     const cr=box.parentElement.getBoundingClientRect();tip.style.display="block";tip.style.left=Math.min(cx-cr.left+12,cr.width-170)+"px";tip.style.top="48px"};
   const hide=()=>{tip.style.display="none";cross.setAttribute("visibility","hidden")};
@@ -165,40 +165,40 @@ function lineChart(boxId,tipId,series,field,colors){
 }
 function charts(){
   const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-  lineChart("c1","t1",[{id:"nl_ndw",name:"Países Bajos",color:css("--s1")},{id:"ie_tii",name:"Irlanda",color:css("--s2")}],"charging");
-  lineChart("c2","t2",[{id:"ch_ichtanke",name:"Suiza",color:css("--s1")}],"occupied");
-  lineChart("c3","t3",[{id:"es_reve",name:"España (REVE)",color:css("--s1")},{id:"nl_ndw",name:"Países Bajos",color:css("--s2")}],"out_of_order")}
-const DOW=["Lun","Mar","Mié","Jue","Vie","Sáb","Dom"];
+  lineChart("c1","t1",[{id:"nl_ndw",name:srcName("nl_ndw"),color:css("--s1")},{id:"ie_tii",name:srcName("ie_tii"),color:css("--s2")}],"charging");
+  lineChart("c2","t2",[{id:"ch_ichtanke",name:srcName("ch_ichtanke"),color:css("--s1")}],"occupied");
+  lineChart("c3","t3",[{id:"es_reve",name:srcName("es_reve"),color:css("--s1")},{id:"nl_ndw",name:srcName("nl_ndw"),color:css("--s2")}],"out_of_order")}
+const dowNames=()=>tt("dow").split(",");
 let weeklySel=null;
 function weekly(){const W=SUM.weekly||{},ids=Object.keys(W),chips=document.getElementById("wSrc"),grid=document.getElementById("wGrid"),note=document.getElementById("wNote");
   chips.textContent="";grid.textContent="";note.textContent="";
-  if(!ids.length){grid.append(el("p",{class:"sub",text:"Aún no hay un día completo acumulado. El primer perfil aparece tras la compactación nocturna (03:30 UTC)."}));return}
-  const draw=id=>{const w=W[id],src=SUM.sources.find(x=>x.id===id);grid.textContent="";const WM={charging:"puntos cargando",occupied:"puntos ocupados (esta fuente no distingue «cargando»)",out_of_order:"puntos fuera de servicio (esta fuente solo informa operativo / fuera de servicio)"};document.getElementById("wDesc").textContent=`Porcentaje medio de ${WM[w.metric]||"puntos"} por día de la semana y hora (UTC), en ${src?src.name:id}. Se va completando con los días que se acumulan.`;
+  if(!ids.length){grid.append(el("p",{class:"sub",text:tt("w.none")}));return}
+  const draw=id=>{const w=W[id],src=SUM.sources.find(x=>x.id===id);grid.textContent="";const DOW=dowNames(),sn=src?SN(src):id;document.getElementById("wDesc").textContent=tt("w.desc",tt("w.m."+w.metric)===("w.m."+w.metric)?tt("w.m.def"):tt("w.m."+w.metric),sn);
     const vals=w.grid.flat().filter(v=>v!=null),max=Math.max(1,...vals);
-    const t=el("table",{"aria-label":"Patrón semanal de "+(src?src.name:id)});t.append(el("caption",{text:`Patrón semanal de ${src?src.name:id}: porcentaje medio por día de la semana y hora UTC (cada celda es un valor; las vacías no tienen datos)`,style:"position:absolute;left:-9999px"}));t.style.cssText="border-collapse:separate;border-spacing:2px;font-size:11px;min-width:640px";
-    const h=el("tr");h.append(el("th",{scope:"col",text:"Día"}));for(let i=0;i<24;i++)h.append(el("th",{scope:"col",text:String(i).padStart(2,"0"),style:"text-align:center;font-weight:400;padding:0 2px;color:var(--ink2)"}));t.append(h);
+    const t=el("table",{"aria-label":tt("w.aria",sn)});t.append(el("caption",{text:tt("w.cap",sn),style:"position:absolute;left:-9999px"}));t.style.cssText="border-collapse:separate;border-spacing:2px;font-size:11px;min-width:640px";
+    const h=el("tr");h.append(el("th",{scope:"col",text:tt("w.hdrday")}));for(let i=0;i<24;i++)h.append(el("th",{scope:"col",text:String(i).padStart(2,"0"),style:"text-align:center;font-weight:400;padding:0 2px;color:var(--ink2)"}));t.append(h);
     w.grid.forEach((row,d)=>{const tr=el("tr");tr.append(el("th",{scope:"row",text:DOW[d],style:"text-align:left;padding-right:6px;color:var(--ink2);font-weight:400"}));
-      row.forEach((v,hh)=>{const lbl=v==null?`${DOW[d]} ${String(hh).padStart(2,"0")}:00 UTC — sin datos`:`${DOW[d]} ${String(hh).padStart(2,"0")}:00 UTC — ${v.toFixed(1)} %`;const td=el("td",{title:lbl,"aria-label":lbl});
+      row.forEach((v,hh)=>{const hs=String(hh).padStart(2,"0"),lbl=v==null?tt("w.cellnone",DOW[d],hs):tt("w.cell",DOW[d],hs,v.toFixed(1));const td=el("td",{title:lbl,"aria-label":lbl});
         td.style.cssText=`height:22px;min-width:22px;border-radius:3px;background:${v==null?"var(--grid)":`color-mix(in srgb,var(--s1) ${Math.round(12+88*v/max)}%,var(--surface))`}`;tr.append(td)});t.append(tr)});
     grid.append(t);
-    if(!vals.length){note.textContent="Aún no hay celdas con datos suficientes.";return}const lo=Math.min(...vals),hi=Math.max(...vals);
-    note.textContent=`${w.days} ${w.days===1?"día":"días"} de histórico · mínimo ${lo.toFixed(1)} %, máximo ${hi.toFixed(1)} %`+(w.days<7?" · con menos de 7 días el patrón aún no es representativo":"");};
+    if(!vals.length){note.textContent=tt("w.nocells");return}const lo=Math.min(...vals),hi=Math.max(...vals);
+    note.textContent=tt("w.note",w.days,tt(w.days===1?"w.day":"w.days"),lo.toFixed(1),hi.toFixed(1))+(w.days<7?tt("w.lt7"):"");};
   const first=ids.includes(weeklySel)?weeklySel:ids[0];
-  const btns=[];ids.forEach(id=>{const src=SUM.sources.find(x=>x.id===id);const b=el("button",{class:"chip",type:"button","aria-pressed":id===first,text:src?src.name:id});
+  const btns=[];ids.forEach(id=>{const src=SUM.sources.find(x=>x.id===id);const b=el("button",{class:"chip",type:"button","aria-pressed":id===first,text:src?SN(src):id});
     b.onclick=()=>{weeklySel=id;btns.forEach(x=>x.setAttribute("aria-pressed",x===b));draw(id)};btns.push(b);chips.append(b)});draw(first)}
 function quality(){const Q=SUM.quality||{},box=document.getElementById("qTable");box.textContent="";
-  const t=el("table"),h=el("tr");["Fuente","Día","Correctas / esperadas","Cobertura"].forEach(x=>h.append(el("th",{text:x})));t.append(h);
+  const t=el("table"),h=el("tr");["q.h.src","q.h.day","q.h.ok","q.h.cov"].forEach(x=>h.append(el("th",{text:tt(x)})));t.append(h);
   let any=false;
   Object.entries(Q).forEach(([id,rows])=>{const src=SUM.sources.find(x=>x.id===id);rows.slice().reverse().forEach(r=>{any=true;
     const pct=Math.min(100,100*r.ok/r.expected),col=pct>=90?COL.free:pct>=60?"#f0a912":COL.ooo,icon=pct>=90?"✓":pct>=60?"!":"✕";
-    const tr=el("tr");tr.append(el("td",{text:src?src.name:id}),el("td",{text:r.date}),el("td",{text:`${r.ok} / ${r.expected}`}));
+    const tr=el("tr");tr.append(el("td",{text:src?SN(src):id}),el("td",{text:r.date}),el("td",{text:`${r.ok} / ${r.expected}`}));
     const c=el("td",{style:"min-width:160px"});const bar=el("span",{style:`display:inline-block;height:8px;width:${Math.round(pct)}px;max-width:100px;background:${col};border-radius:4px;margin-right:6px;vertical-align:middle`});
     c.append(bar,`${icon} ${pct.toFixed(0)} %`);tr.append(c);t.append(tr)})});
-  if(!any){box.append(el("p",{class:"sub",text:"Sin datos de ejecuciones todavía."}));return}box.append(t)}
-const TCOLS=[["Fuente",s=>s.name,"t"],["Puntos",s=>s.evse_total||0],["Libres %",s=>s.live?s.pct_available||0:null],["Cargando %",s=>s.live&&s.has_charging?s.pct_charging:null],["Ocupados %",s=>s.live?s.pct_occupied||0:null],["Fuera serv. %",s=>s.live?s.pct_out_of_order||0:null],["Desconocido %",s=>s.live?s.pct_unknown||0:null],["Última captura (UTC)",s=>s.last_capture_utc?s.last_capture_utc.replace("T"," ").slice(0,16):null,"t"]];
+  if(!any){box.append(el("p",{class:"sub",text:tt("q.none")}));return}box.append(t)}
+const TCOLS=[["t.src",s=>SN(s),"t"],["t.pts",s=>s.evse_total||0],["t.free",s=>s.live?s.pct_available||0:null],["t.chg",s=>s.live&&s.has_charging?s.pct_charging:null],["t.occ",s=>s.live?s.pct_occupied||0:null],["t.ooo",s=>s.live?s.pct_out_of_order||0:null],["t.unk",s=>s.live?s.pct_unknown||0:null],["t.last",s=>s.last_capture_utc?s.last_capture_utc.replace("T"," ").slice(0,16):null,"t"]];
 let tSort={c:0,d:1};
 function table(){const box=document.getElementById("table");box.textContent="";const t=el("table"),h=el("tr");
-  TCOLS.forEach(([n],i)=>{const th=el("th",{scope:"col","aria-sort":tSort.c===i?(tSort.d>0?"ascending":"descending"):"none"});const b=el("button",{type:"button",class:"sortbtn",text:n+(tSort.c===i?(tSort.d>0?" ▲":" ▼"):"")});
+  TCOLS.forEach(([n],i)=>{const th=el("th",{scope:"col","aria-sort":tSort.c===i?(tSort.d>0?"ascending":"descending"):"none"});const b=el("button",{type:"button",class:"sortbtn",text:tt(n)+(tSort.c===i?(tSort.d>0?" ▲":" ▼"):"")});
     b.onclick=()=>{tSort={c:i,d:tSort.c===i?-tSort.d:(i===0?1:-1)};table()};th.append(b);h.append(th)});t.append(h);
   const f=TCOLS[tSort.c][1],rows=SUM.sources.slice().sort((a,b)=>{const x=f(a),y=f(b);if(x==null&&y==null)return 0;if(x==null)return 1;if(y==null)return -1;return(x>y?1:x<y?-1:0)*tSort.d});
   rows.forEach(s=>{const r=el("tr");TCOLS.forEach(([,g,k],i)=>{const v=g(s);r.append(el("td",{text:v==null?"—":i===0||k==="t"?v:i===1?fmt.format(v):v.toFixed(1)}))});t.append(r)});
@@ -212,16 +212,20 @@ function downloads(){
   document.getElementById("dlSer").onclick=()=>download("series_24h.csv",[["fuente","t_utc","libres_pct","cargando_pct","ocupados_pct","fuera_servicio_pct"]].concat(Object.entries(SER).flatMap(([id,r])=>r.map(d=>[id,d.t,d.available,d.charging,d.occupied,d.out_of_order]))))}
 /* ---- buscador de ciudades: lista propia (sin servicio de geocodificacion externo, nada sale de tu navegador) ---- */
 const CITIES=("Ámsterdam,52.37,4.90;Róterdam,51.92,4.48;La Haya,52.08,4.31;Utrecht,52.09,5.12;Eindhoven,51.44,5.47;Groninga,53.22,6.57;Maastricht,50.85,5.69;Dublín,53.35,-6.26;Cork,51.90,-8.47;Galway,53.27,-9.05;Limerick,52.66,-8.63;Helsinki,60.17,24.94;Espoo,60.21,24.66;Tampere,61.50,23.76;Turku,60.45,22.27;Oulu,65.01,25.47;Rovaniemi,66.50,25.73;Jyväskylä,62.24,25.75;Vilna,54.69,25.28;Kaunas,54.90,23.89;Klaipėda,55.71,21.14;Šiauliai,55.93,23.31;Berlín,52.52,13.40;Hamburgo,53.55,9.99;Múnich,48.14,11.58;Colonia,50.94,6.96;Fráncfort,50.11,8.68;Stuttgart,48.78,9.18;Düsseldorf,51.23,6.78;Leipzig,51.34,12.37;Dresde,51.05,13.74;Hannover,52.37,9.74;Núremberg,49.45,11.08;Bremen,53.08,8.80;Friburgo,47.99,7.85;Karlsruhe,49.01,8.40;Zúrich,47.38,8.54;Ginebra,46.20,6.14;Basilea,47.56,7.59;Berna,46.95,7.45;Lausana,46.52,6.63;Lucerna,47.05,8.31;San Galo,47.42,9.38;Lugano,46.01,8.96;Madrid,40.42,-3.70;Barcelona,41.39,2.17;Valencia,39.47,-0.38;Sevilla,37.39,-5.98;Zaragoza,41.65,-0.89;Málaga,36.72,-4.42;Bilbao,43.26,-2.93;Palma,39.57,2.65;Las Palmas,28.12,-15.43;Santa Cruz de Tenerife,28.47,-16.25;Valladolid,41.65,-4.72;Vigo,42.24,-8.72;A Coruña,43.36,-8.41;Granada,37.18,-3.60;Murcia,37.99,-1.13;Alicante,38.35,-0.48;Pamplona,42.82,-1.64;Santander,43.46,-3.81;Oviedo,43.36,-5.85;Córdoba,37.89,-4.78;Toledo,39.86,-4.02;Salamanca,40.97,-5.66;San Sebastián,43.32,-1.98;Gijón,43.53,-5.66;París,48.86,2.35;Marsella,43.30,5.37;Lyon,45.76,4.84;Toulouse,43.60,1.44;Niza,43.70,7.27;Nantes,47.22,-1.55;Estrasburgo,48.57,7.75;Montpellier,43.61,3.88;Burdeos,44.84,-0.58;Lille,50.63,3.06;Rennes,48.11,-1.68;Reims,49.26,4.03;Ajaccio,41.92,8.74;Dijon,47.32,5.04;Grenoble,45.19,5.72").split(";").map(x=>{const[n,a,o]=x.split(",");return{n,lat:+a,lon:+o}});
+const CITY_EN={"Ámsterdam":"Amsterdam","Róterdam":"Rotterdam","La Haya":"The Hague","Groninga":"Groningen","Dublín":"Dublin","Vilna":"Vilnius","Berlín":"Berlin","Hamburgo":"Hamburg","Múnich":"Munich","Colonia":"Cologne","Fráncfort":"Frankfurt","Dresde":"Dresden","Núremberg":"Nuremberg","Friburgo":"Freiburg","Zúrich":"Zurich","Ginebra":"Geneva","Basilea":"Basel","Berna":"Bern","Lausana":"Lausanne","Lucerna":"Lucerne","San Galo":"St. Gallen","Sevilla":"Seville","París":"Paris","Marsella":"Marseille","Niza":"Nice","Estrasburgo":"Strasbourg","Burdeos":"Bordeaux"};
+const cityLabel=c=>LANG==="en"?(CITY_EN[c.n]||c.n):c.n,cityNames=c=>[c.n,CITY_EN[c.n]||c.n].map(x=>norm(x));
 const norm=t=>t.normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().trim();
+let fillCities=()=>{};
 function search(){const q=document.getElementById("q"),dl=document.getElementById("cities"),m=document.getElementById("mapmsg");
-  CITIES.slice().sort((a,b)=>a.n.localeCompare(b.n,"es")).forEach(c=>dl.append(el("option",{value:c.n})));
-  const go=()=>{const v=norm(q.value);if(!v)return;const c=CITIES.find(x=>norm(x.n)===v)||CITIES.find(x=>norm(x.n).startsWith(v))||CITIES.find(x=>norm(x.n).includes(v));
-    if(!c){m.textContent=`«${q.value}» no está en la lista (${CITIES.length} ciudades de los países con datos). Puedes mover el mapa a mano.`;return}
-    m.textContent="";q.value=c.n;map.flyTo({center:[c.lon,c.lat],zoom:10.5})};
+  fillCities=()=>{dl.textContent="";CITIES.slice().sort((a,b)=>cityLabel(a).localeCompare(cityLabel(b),LOC[LANG])).forEach(c=>dl.append(el("option",{value:cityLabel(c)})))};fillCities();
+  const go=()=>{const v=norm(q.value);if(!v)return;const c=CITIES.find(x=>cityNames(x).includes(v))||CITIES.find(x=>cityNames(x).some(n=>n.startsWith(v)))||CITIES.find(x=>cityNames(x).some(n=>n.includes(v)));
+    if(!c){m.textContent=tt("q.nf",q.value,CITIES.length);return}
+    m.textContent="";q.value=cityLabel(c);map.flyTo({center:[c.lon,c.lat],zoom:10.5})};
   q.addEventListener("change",go);q.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();go()}})}
 /* ---- ubicación del usuario: solo centra el mapa en su navegador ---- */
 function locate(){const b=document.getElementById("locate"),m=document.getElementById("mapmsg");
-  b.onclick=()=>{if(!navigator.geolocation){m.textContent="Tu navegador no ofrece geolocalización.";return}
-    b.disabled=true;navigator.geolocation.getCurrentPosition(pos=>{b.disabled=false;m.textContent="";map.flyTo({center:[pos.coords.longitude,pos.coords.latitude],zoom:11})},()=>{b.disabled=false;m.textContent="No se pudo obtener tu ubicación (permiso denegado o no disponible)."},{timeout:10000,maximumAge:600000})}}
-document.getElementById("toTable")?.addEventListener("click",()=>{setTimeout(()=>document.getElementById("tableCard")?.focus(),0)});
+  b.onclick=()=>{if(!navigator.geolocation){m.textContent=tt("geo.none");return}
+    b.disabled=true;navigator.geolocation.getCurrentPosition(pos=>{b.disabled=false;m.textContent="";map.flyTo({center:[pos.coords.longitude,pos.coords.latitude],zoom:11})},()=>{b.disabled=false;m.textContent=tt("geo.fail")},{timeout:10000,maximumAge:600000})}}
+document.addEventListener("click",e=>{if(e.target.closest&&e.target.closest("#toTable"))setTimeout(()=>document.getElementById("tableCard")?.focus(),0)});
+window.onLang=()=>{if(!SUM)return;document.getElementById("mapmsg").textContent="";header();hero();kpis();filters();charts();weekly();quality();table();fillCities()};
 load();setInterval(()=>{if(SUM)header()},60000);setInterval(()=>{if(!document.hidden&&SUM)softRefresh()},600000);document.addEventListener("visibilitychange",()=>{if(!document.hidden&&SUM&&Date.now()-new Date(SUM.generated_utc)>900000)softRefresh()});
