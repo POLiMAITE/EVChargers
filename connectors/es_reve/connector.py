@@ -47,7 +47,7 @@ def _ts(x):
         return None
 
 
-MIN_COMPLETE = 0.999  # un barrido con menos del 99,9 % de total-count se rechaza (paginas perdidas o feed a medias)
+MIN_COMPLETE = 0.995  # un barrido con menos del 99,5 % de total-count se rechaza (paginas perdidas o feed a medias). El feed cambia mientras se pagina (~10 min): con 99,9 % se rechazaba algun barrido sano (44.692 de 44.756 = 99,86 %); los EVSE que falten un barrido no se dan por desaparecidos hasta faltar en dos seguidos (confirm_missing)
 
 
 def _num(x):

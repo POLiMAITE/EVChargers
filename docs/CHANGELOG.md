@@ -1,5 +1,8 @@
 # Changelog (más reciente arriba)
 
+## 2026-12-06 (REVE: umbral de completitud)
+- **El umbral de barrido completo de REVE baja del 99,9 % al 99,5 %** de `total-count`. Un barrido de las 13:45 UTC se rechazó con 44.692 de 44.756 EVSE (99,86 %) porque el feed cambia mientras se pagina (el barrido dura 5–17 min). Los EVSE que falten en un barrido no se dan por desaparecidos hasta faltar en dos seguidos (`confirm_missing`), y por debajo del 99,5 % se sigue rechazando. Metodología actualizada en los tres idiomas. Tests: +1.
+
 ## 2026-12-06 (centro del quesito)
 - El porcentaje dentro del quesito se redibuja: anillo más fino (más espacio interior), número grande con el «%» en pequeño y gris, etiqueta de una o dos líneas centrada. Sin cambios de datos.
 

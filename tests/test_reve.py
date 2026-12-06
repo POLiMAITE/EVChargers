@@ -113,6 +113,16 @@ def test_barrido_incompleto_se_rechaza(monkeypatch):
         C.EsReve().fetch_dynamic()
 
 
+def test_barrido_casi_completo_se_acepta_pero_con_huecos_grandes_no(monkeypatch):
+    # el feed cambia mientras se pagina: 997 de 1000 (99,7 %) es aceptable; 990 (99 %) no
+    page = lambda n: [[{"evse_id": str(k), "operational_status": True} for k in range(n)]]
+    cl = FakeClient(page(997)); cl.total = 1000; _patch(monkeypatch, cl)
+    assert len(C.EsReve().fetch_dynamic().data) == 997
+    cl = FakeClient(page(990)); cl.total = 1000; _patch(monkeypatch, cl)
+    with pytest.raises(ValueError, match="incompleto"):
+        C.EsReve().fetch_dynamic()
+
+
 def test_sin_total_count_se_rechaza(monkeypatch):
     cl = FakeClient([[{"evse_id": "A", "operational_status": True}]])
     cl.total = None
