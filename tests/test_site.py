@@ -263,3 +263,11 @@ def test_titulo_y_cifras_globales_solo_en_el_resumen_y_h1_siempre_presente():
     assert 'class="stats"' not in fuera and 'class="title"' not in fuera
     assert '<h1 class="sronly"' in html  # el h1 sigue en el arbol de accesibilidad en todas las pestanas
     assert ".fbadge[hidden]{display:none}" in css
+
+
+def test_quesitos_interactivos_con_raton_tactil_y_leyenda():
+    app = (SITE / "app.js").read_text(encoding="utf-8")
+    css = (SITE / "style.css").read_text(encoding="utf-8")
+    for t in ('"pointerenter"', '"pointerdown"', '"pointerleave"', 'ev.pointerType!=="touch"', "const focus=ix=>", "const reset=()=>"):
+        assert t in app, t
+    assert ".kpi .sl.on{" in css and "tabindex" not in app[app.index("function donut"):app.index("function kpis")]  # sin 28 paradas de tabulador: el desglose ya esta en la leyenda y en aria-label

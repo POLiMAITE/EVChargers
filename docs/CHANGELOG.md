@@ -1,5 +1,8 @@
 # Changelog (más reciente arriba)
 
+## 2026-12-06 (quesitos interactivos)
+- **Los quesitos reaccionan al ratón y al toque:** al pasar sobre una porción (o sobre su fila de la leyenda) el centro muestra el nombre y el porcentaje de esa porción, la porción se resalta y las demás se atenúan; al salir vuelve el valor principal. En pantallas táctiles el toque lo fija hasta tocar fuera. Sin paradas de tabulador extra (el desglose está en la leyenda y en la etiqueta accesible). Tests: 92.
+
 ## 2026-12-06 (quesitos)
 - **Las tarjetas de fuente usan un gráfico de quesitos (anillo)** en lugar de la barra apilada: el porcentaje principal va en el centro («24,8 % cargando»), cada porción lleva su título y la leyenda mantiene formas y porcentajes. Etiqueta accesible con el desglose completo.
 - **Decimales según el idioma** en tarjetas y leyendas (24,8 en español y francés, 24.8 en inglés; antes siempre con punto). Tests: 91.

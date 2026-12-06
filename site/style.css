@@ -263,3 +263,7 @@ footer{padding-top:22px;padding-bottom:36px}
 .kpi .sl{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;justify-content:flex-start}
 .kpi .sl .dot{margin-right:0}
 .kpi .sl .dot{margin-right:5px}
+.donut circle{transition:opacity .15s,stroke-width .15s}
+.kpi .sl{cursor:default;border-radius:6px;padding:1px 4px;margin:-1px -4px}
+.kpi .sl.on{background:var(--brand-soft);color:var(--ink)}
+@media (prefers-reduced-motion:reduce){.donut circle{transition:none}}
