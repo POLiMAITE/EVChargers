@@ -268,3 +268,10 @@ def test_tarjetas_con_quesito_interactivo_y_cifras_y_tabla_ordenable_en_datos():
     assert "sm.tip.reve" in app and "operational_only" in app  # REVE: «operativo» nunca se suma a libres
     assert 'class="grid kpis" id="kpis"' in html and ".kpi .sl{" in css and ".sumt{" in css
 
+
+
+def test_el_mapa_se_degrada_sin_webgl_y_no_rompe_el_resto_de_la_pagina():
+    app = (SITE / "app.js").read_text(encoding="utf-8")
+    ini = app[app.index("function initMap"):app.index("function mapFail")]
+    assert "try{" in ini and "catch(e){map=null;mapFail(e);return}" in ini  # nunca propaga la excepcion a load()
+    assert 'mapDead?tt("map.nogl")' in app and "if(map)map.flyTo" in app

@@ -1,5 +1,8 @@
 # Changelog (más reciente arriba)
 
+## 2026-12-06 (el mapa ya no rompe la web sin WebGL)
+- **Fallo real encontrado por las pruebas de navegador:** en un navegador sin WebGL (algunos móviles antiguos, modo ahorro, entornos sin GPU) MapLibre lanzaba una excepción y `load()` se detenía: no se pintaban ni las tarjetas, ni las gráficas, ni las tablas. Ahora `initMap` captura el fallo, muestra un aviso (en los tres idiomas) y deja el resto de la web funcionando (tabla en «Datos», gráficas, calidad). Test de navegador con WebGL desactivado y test estático. Tests: 113 + 11 de navegador.
+
 ## 2026-12-06 (alertas y pruebas de navegador)
 - **Alertas por issue de GitHub** (`jobs/alerts.py`, dentro de `site.yml`): un único issue con la etiqueta `alerta-datos` cuando una fuente en vivo lleva más de max(4 h, 4 ciclos) sin captura correcta; se actualiza el cuerpo, solo se comenta si cambia el conjunto de fuentes afectadas y se cierra solo al recuperarse. No bloquea la publicación (`continue-on-error`); el job de la web recibe `issues: write`. Complementa a `check_stale` (que falla el job y avisa por correo).
 - **Pruebas de navegador real en CI** (`tests/e2e/`, Playwright + Chromium, trabajo `e2e` de `ci.yml`): carga sin errores, 5 pestañas con enlace directo y teclado, idiomas con persistencia, quesito interactivo, panel de filtros, gráfica con selector, tabla ordenable, sin desbordes en móvil y accesibilidad básica, con datos de ejemplo (`tests/e2e/fixtures`). Se omiten en local si no hay Playwright (`E2E_CHANNEL=chrome` usa el Chrome instalado). Tests: 111 + 10 de navegador.

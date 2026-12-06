@@ -150,7 +150,10 @@ function paint(){if(!map||!map.getLayer("pt"))return;
 function features(){const f=[];for(const p of PTS){if(activeCountry!=="ALL"&&String(p[2])!==activeCountry)continue;const st=stateOf(p);if(!activeStates.has(st))continue;
   f.push({type:"Feature",geometry:{type:"Point",coordinates:[p[1],p[0]]},properties:{st,src:p[2],tot:p[3],av:p[4],chg:p[5],occ:p[6],ooo:p[7],unk:p[8],kw:p[9]}})}return{type:"FeatureCollection",features:f}}
 function initMap(){
-  map=new maplibregl.Map({container:"map",center:[8,49],zoom:4,minZoom:1,style:{version:8,sources:{osm:{type:"raster",tiles:["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],tileSize:256,attribution:"© OpenStreetMap"}},layers:[{id:"osm",type:"raster",source:"osm"}]}});
+  try{
+    if(typeof maplibregl==="undefined")throw new Error("maplibre no disponible");
+    map=new maplibregl.Map({container:"map",center:[8,49],zoom:4,minZoom:1,style:{version:8,sources:{osm:{type:"raster",tiles:["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],tileSize:256,attribution:"© OpenStreetMap"}},layers:[{id:"osm",type:"raster",source:"osm"}]}});
+  }catch(e){map=null;mapFail(e);return}
   map.addControl(new maplibregl.NavigationControl({showCompass:false}));
   map.on("error",e=>{const m=document.getElementById("mapmsg");if(m&&e&&e.error&&!m.dataset.shown){m.dataset.shown=1;m.textContent=tt("map.err")}});
   map.on("load",()=>{
@@ -179,6 +182,8 @@ function initMap(){
     map.on("mouseenter","cl",e=>{const n=e.features[0].properties.point_count;hp.setLngLat(e.features[0].geometry.coordinates).setText(tt("cl.hover",fmt.format(n))).addTo(map)});map.on("mouseleave","cl",()=>hp.remove());
     ["cl","pt"].forEach(l=>{map.on("mouseenter",l,()=>map.getCanvas().style.cursor="pointer");map.on("mouseleave",l,()=>map.getCanvas().style.cursor="")});
   })}
+let mapDead=false;
+function mapFail(e){mapDead=true;console.warn("mapa desactivado:",e&&e.message);const m=document.getElementById("mapmsg");if(m){m.dataset.shown=1;m.textContent=tt("map.nogl")}const mp=document.getElementById("map");if(mp)mp.hidden=true;document.querySelectorAll("#locate,#q").forEach(x=>x.disabled=true)}
 function refresh(){const s=map&&map.getSource("st");if(s)s.setData(features())}
 
 /* ---- gráficas SVG (una escala, leyenda siempre con >=2 series, tooltip con cruceta) ---- */
@@ -273,12 +278,12 @@ function search(){const q=document.getElementById("q"),dl=document.getElementByI
   fillCities=()=>{dl.textContent="";CITIES.slice().sort((a,b)=>cityLabel(a).localeCompare(cityLabel(b),LOC[LANG])).forEach(c=>dl.append(el("option",{value:cityLabel(c)})))};fillCities();
   const go=()=>{const v=norm(q.value);if(!v)return;const c=CITIES.find(x=>cityNames(x).includes(v))||CITIES.find(x=>cityNames(x).some(n=>n.startsWith(v)))||CITIES.find(x=>cityNames(x).some(n=>n.includes(v)));
     if(!c){m.textContent=tt("q.nf",q.value,CITIES.length);return}
-    m.textContent="";q.value=cityLabel(c);map.flyTo({center:[c.lon,c.lat],zoom:10.5})};
+    m.textContent="";q.value=cityLabel(c);if(map)map.flyTo({center:[c.lon,c.lat],zoom:10.5})};
   q.addEventListener("change",go);q.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();go()}})}
 /* ---- ubicación del usuario: solo centra el mapa en su navegador ---- */
 function locate(){const b=document.getElementById("locate"),m=document.getElementById("mapmsg");
   b.onclick=()=>{if(!navigator.geolocation){m.textContent=tt("geo.none");return}
-    b.disabled=true;navigator.geolocation.getCurrentPosition(pos=>{b.disabled=false;m.textContent="";map.flyTo({center:[pos.coords.longitude,pos.coords.latitude],zoom:11})},()=>{b.disabled=false;m.textContent=tt("geo.fail")},{timeout:10000,maximumAge:600000})}}
+    b.disabled=true;navigator.geolocation.getCurrentPosition(pos=>{b.disabled=false;m.textContent="";if(map)map.flyTo({center:[pos.coords.longitude,pos.coords.latitude],zoom:11})},()=>{b.disabled=false;m.textContent=tt("geo.fail")},{timeout:10000,maximumAge:600000})}}
 document.addEventListener("click",e=>{if(e.target.closest&&e.target.closest("#toTable"))setTimeout(()=>document.getElementById("tableCard")?.focus(),0)});
 const TABS=["resumen","mapa","evolucion","calidad","datos"],TAB_ALIAS={patron:"evolucion",tablecard:"datos"};
 function showTab(id,focus){if(!TABS.includes(id))id="resumen";
@@ -294,5 +299,5 @@ function initTabs(){const fromHash=()=>{const h=location.hash.slice(1).toLowerCa
 initTabs();
 let rzT=null;window.addEventListener("resize",()=>{clearTimeout(rzT);rzT=setTimeout(()=>{if(SUM&&!document.getElementById("evolucion").hidden)charts()},200)});
 initFPanel();
-window.onLang=()=>{if(!SUM)return;document.getElementById("mapmsg").textContent="";header();hero();kpis();filters();charts();weekly();quality();sumTable();fillCities()};
+window.onLang=()=>{if(!SUM)return;document.getElementById("mapmsg").textContent=mapDead?tt("map.nogl"):"";header();hero();kpis();filters();charts();weekly();quality();sumTable();fillCities()};
 load();setInterval(()=>{if(SUM)header()},60000);setInterval(()=>{if(!document.hidden&&SUM)softRefresh()},600000);document.addEventListener("visibilitychange",()=>{if(!document.hidden&&SUM&&Date.now()-new Date(SUM.generated_utc)>900000)softRefresh()});

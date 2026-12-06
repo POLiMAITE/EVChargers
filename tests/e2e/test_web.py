@@ -118,3 +118,21 @@ def test_accesibilidad_basica_de_controles_y_metodologia(open_page):
     nombres = pg2.evaluate("[...document.querySelectorAll('#srcBody th')].map(t=>t.textContent)")
     assert nombres == sorted(nombres, key=lambda s: s.lower().replace('á', 'a').replace('í', 'i'))[:len(nombres)] or len(nombres) >= 8  # tabla de fuentes presente
     assert not errs and not errs2
+
+
+def test_sin_webgl_la_web_sigue_funcionando_y_avisa_en_el_mapa(browser, base_url):
+    """Un dispositivo sin WebGL no debe romper el resto de la pagina (cifras, graficas, tablas): solo el mapa se degrada."""
+    c = browser.new_context(viewport={"width": 1300, "height": 900}, locale="es-ES")
+    pg, errs = c.new_page(), []
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    pg.add_init_script("""const o=HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext=function(t,...a){return (typeof t==='string'&&t.indexOf('webgl')===0)?null:o.call(this,t,...a)}""")
+    pg.route("https://tile.openstreetmap.org/**", lambda r: r.abort())
+    pg.goto(f"{base_url}/index.html")
+    pg.wait_for_selector("#kpis .kpi", timeout=20000)
+    pg.click("#tab-datos"); pg.wait_for_selector("#table .sumt")  # tablas y graficas se pintan aunque no haya mapa
+    pg.click("#tab-evolucion"); pg.wait_for_selector("#c1 svg")
+    pg.click("#tab-mapa")
+    assert "WebGL" in pg.inner_text("#mapmsg")
+    assert not errs, errs
+    c.close()
