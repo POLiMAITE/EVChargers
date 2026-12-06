@@ -1,6 +1,7 @@
 """Almacenamiento intercambiable: disco local o S3-compatible (Cloudflare R2, Backblaze B2, AWS S3)."""
 from __future__ import annotations
 import os
+import time
 from pathlib import Path
 
 
@@ -24,7 +25,14 @@ class LocalStorage(Storage):
         p.parent.mkdir(parents=True, exist_ok=True)
         tmp = p.with_name(p.name + ".tmp")
         tmp.write_bytes(data)
-        tmp.replace(p)
+        for intento in range(6):  # Windows: un antivirus o el indexador pueden retener el fichero un instante (PermissionError al renombrar)
+            try:
+                tmp.replace(p)
+                return
+            except PermissionError:
+                if intento == 5:
+                    raise
+                time.sleep(0.05 * (intento + 1))
 
     def get(self, key):
         p = self._p(key)
