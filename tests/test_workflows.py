@@ -82,3 +82,12 @@ def test_ci_ejecuta_los_tests_unitarios_y_el_navegador_en_trabajos_separados():
     assert set(d["jobs"]) == {"test", "e2e"}
     run = lambda j: " ".join(s.get("run", "") for s in d["jobs"][j]["steps"])
     assert "--ignore=tests/e2e" in run("test") and "playwright install --with-deps chromium" in run("e2e") and "tests/e2e" in run("e2e")
+
+
+def test_los_datos_de_ejemplo_de_las_pruebas_de_navegador_estan_versionados():
+    """Una carpeta `data/` la ignora .gitignore: las pruebas pasaban en local y fallaban en el CI por no haberse subido."""
+    import subprocess
+    raiz = Path(__file__).resolve().parent.parent
+    out = subprocess.run(["git", "ls-files", "tests/e2e/fixtures"], cwd=raiz, capture_output=True, text=True).stdout
+    for f in ("summary.json", "series.json", "points.json"):
+        assert f"tests/e2e/fixtures/web_data/{f}" in out, f

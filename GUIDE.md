@@ -149,4 +149,4 @@ entre operadores; NAP = Punto de Acceso Nacional (reglamento AFIR de la UE); CDC
 
 ## 14. Alertas y pruebas de navegador (2026-12-06)
 - **Alertas:** `jobs/alerts.py` (en `site.yml`) mantiene un issue `alerta-datos`; mira ahí antes que en los logs. Umbral en `MAX_STALE_MIN`.
-- **Pruebas de navegador:** `tests/e2e/` (marcadas `e2e`). En local: `pip install playwright pytest` y `E2E_CHANNEL=chrome python -m pytest tests/e2e` (usa el Chrome instalado); en CI corre el trabajo `e2e`. Si cambias la web y una prueba falla, o la prueba está desfasada o hay una regresión: mira primero cuál. Los datos de ejemplo están en `tests/e2e/fixtures/data` (copia reducida de los JSON publicados).
+- **Pruebas de navegador:** `tests/e2e/` (marcadas `e2e`). En local: `pip install playwright pytest` y `E2E_CHANNEL=chrome python -m pytest tests/e2e` (usa el Chrome instalado); en CI corre el trabajo `e2e`. Si cambias la web y una prueba falla, o la prueba está desfasada o hay una regresión: mira primero cuál. Los datos de ejemplo están en `tests/e2e/fixtures/web_data` (no se puede llamar `data`: `.gitignore` ignora esas carpetas) (copia reducida de los JSON publicados).

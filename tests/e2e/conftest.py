@@ -26,7 +26,7 @@ def base_url(tmp_path_factory):
     for f in ("index.html", "metodologia.html", "style.css", "app.js", "i18n.js"):
         shutil.copy(ROOT / "site" / f, d / f)
     shutil.copytree(ROOT / "site" / "fonts", d / "fonts")
-    shutil.copytree(Path(__file__).parent / "fixtures" / "data", d / "data")
+    shutil.copytree(Path(__file__).parent / "fixtures" / "web_data", d / "data")  # no se llama "data": .gitignore ignora esas carpetas
     handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(d))
     handler.log_message = lambda *a, **k: None
     srv = socketserver.TCPServer(("127.0.0.1", 0), handler)
