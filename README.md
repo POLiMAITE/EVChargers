@@ -1,6 +1,8 @@
 # EV charging datalogger (Europa)
 
 > **Documentación completa y viva: [`GUIDE.md`](GUIDE.md)** (para personas e IAs; empieza por [`AGENTS.md`](AGENTS.md)).
+>
+> **Web pública:** <https://polimaite.github.io/EVChargers/> (español, inglés y francés; datos agregados). Metodología, fuentes y licencias: [`metodologia.html`](https://polimaite.github.io/EVChargers/metodologia.html).
 
 Captura autónoma, en la nube, de estado y precios de puntos de recarga. Sin servidor propio:
 **GitHub Actions** ejecuta los conectores y escribe **Parquet (ZSTD)** en un dataset privado de **Hugging Face**.
@@ -9,8 +11,10 @@ Captura autónoma, en la nube, de estado y precios de puntos de recarga. Sin ser
 connectors/<fuente>/   un conector por fuente (aislados: si cae uno, el resto sigue)
 core/                  http (reintentos, rate-limit), storage (local|S3), cdc, runlog, schemas
 jobs/run.py            python -m jobs.run {dynamic|static|tariffs|compact} [--sources a,b]
-.github/workflows/     dynamic.yml (cada 15 min) y daily.yml (estático, tarifas, compactación)
-docs/                  COUNTRIES.md (radar), EMAILS.md (peticiones de histórico)
+site/                  la web estática (index, metodología, i18n.js: es/en/fr) que publica site.yml
+.github/workflows/     dynamic (cada 15 min), reve, uk, kr, daily (estático, tarifas, compactación), site, ci
+tests/                 unitarios y tests/e2e (navegador real con Playwright)
+docs/                  COUNTRIES.md (radar), UK_OPERATORS.md, KOREA_SETUP.md, EMAILS.md, CHANGELOG.md
 ```
 
 ## Fuentes activas
@@ -22,8 +26,11 @@ docs/                  COUNTRIES.md (radar), EMAILS.md (peticiones de histórico
 | `fi_digitraffic` Finlandia | dinámico + estático + tarifas | sí |
 | `lt_vialietuva` Lituania | dinámico + estático | sí |
 | `de_mobidata` Alemania (parcial, MobiData BW) | dinámico (cada 3 h) + estático (semanal) | sí |
-| `es_nap` España (DGT) | estático | — |
+| `es_reve` España (Mapa REVE, Red Eléctrica) | dinámico (2 barridos/h) + estático (diario) | no (solo operativo / fuera de servicio) |
+| `es_nap` España (DGT) | estático (catálogo; lo sustituye REVE en el mapa) | — |
 | `fr_irve` Francia | estático | — |
+| `uk_ocpi` Reino Unido (parcial) | dinámico + estático, feeds OCPI de operadores (hoy char.gy; el resto, por solicitud: [`docs/UK_OPERATORS.md`](docs/UK_OPERATORS.md)) | sí |
+| `kr_ev` Corea del Sur | **preparada, sin activar** (falta la clave gratuita de data.go.kr: [`docs/KOREA_SETUP.md`](docs/KOREA_SETUP.md)) | sí |
 
 ## Puesta en marcha local
 ```
@@ -33,6 +40,8 @@ set DATA_DIR=./data
 .venv\Scripts\python -m jobs.run dynamic
 .venv\Scripts\python -m pytest -q tests
 ```
+Pruebas de navegador (opcional): `pip install playwright pytest` y `E2E_CHANNEL=chrome python -m pytest tests/e2e` (usa el Chrome instalado; en el CI corre Chromium).
+Alertas: si una fuente en vivo lleva horas sin datos, un issue `alerta-datos` se abre solo (y se cierra al recuperarse).
 
 ## Despliegue en la nube (una sola vez, ~10 min)
 Almacén: **dataset privado de Hugging Face** (100 GB gratis, sin tarjeta). Ejecución: **GitHub Actions**.
