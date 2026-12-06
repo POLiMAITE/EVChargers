@@ -75,3 +75,10 @@ def test_workflow_del_reino_unido_dinamico_cada_30_min_y_catalogo_diario():
     assert d["concurrency"]["group"] == "datalogger-uk" and d["concurrency"]["cancel-in-progress"] is False
     pasos = [s for s in d["jobs"]["capture"]["steps"] if "jobs.run" in s.get("run", "")]
     assert any("static" in s["run"] and "50 4 * * *" in s["if"] for s in pasos)  # el catalogo solo con el cron diario
+
+
+def test_ci_ejecuta_los_tests_unitarios_y_el_navegador_en_trabajos_separados():
+    d = yaml.safe_load(open(Path(WF[0]).parent / "ci.yml", encoding="utf-8"))
+    assert set(d["jobs"]) == {"test", "e2e"}
+    run = lambda j: " ".join(s.get("run", "") for s in d["jobs"][j]["steps"])
+    assert "--ignore=tests/e2e" in run("test") and "playwright install --with-deps chromium" in run("e2e") and "tests/e2e" in run("e2e")

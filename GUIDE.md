@@ -146,3 +146,7 @@ entre operadores; NAP = Punto de Acceso Nacional (reglamento AFIR de la UE); CDC
 - La tabla de fuentes y licencias (`SRC_ROWS`) se ordena sola alfabéticamente según el idioma activo.
 - Los CSV mantienen sus cabeceras en español (formato estable para quien ya los use).
 - **Dónde va cada cosa (2026-12-06):** la página principal solo lleva datos y gráficas; fuentes, licencias, definiciones y limitaciones van en `metodologia.html` (la tabla de fuentes se genera desde `SRC_ROWS`). El pie de `index.html` es un único párrafo de atribuciones; no vuelvas a poner tablas ni notas largas ahí.
+
+## 14. Alertas y pruebas de navegador (2026-12-06)
+- **Alertas:** `jobs/alerts.py` (en `site.yml`) mantiene un issue `alerta-datos`; mira ahí antes que en los logs. Umbral en `MAX_STALE_MIN`.
+- **Pruebas de navegador:** `tests/e2e/` (marcadas `e2e`). En local: `pip install playwright pytest` y `E2E_CHANNEL=chrome python -m pytest tests/e2e` (usa el Chrome instalado); en CI corre el trabajo `e2e`. Si cambias la web y una prueba falla, o la prueba está desfasada o hay una regresión: mira primero cuál. Los datos de ejemplo están en `tests/e2e/fixtures/data` (copia reducida de los JSON publicados).

@@ -16,6 +16,7 @@ jobs:
     permissions:
       contents: read
       pages: write   # actions/configure-pages consulta la API de Pages (con solo `contents: read` puede dar 403 y parar la publicacion)
+      issues: write  # jobs.alerts abre/actualiza/cierra el issue de alerta de datos
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -30,6 +31,12 @@ jobs:
       - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         with: { path: site_out }
+      # Alerta por issue (uno solo, se actualiza y se cierra al recuperarse). No debe parar la publicacion si la API de issues falla.
+      - run: python -m jobs.alerts site_out/data/summary.json
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
       # Alerta: falla (y GitHub avisa por email) si alguna fuente en vivo lleva >3 h sin captura correcta.
       # Va despues de subir la web para que se publique igualmente (la web ya muestra "Sin captura reciente").
       - run: python -m jobs.check_stale site_out/data/summary.json
