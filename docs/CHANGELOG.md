@@ -1,5 +1,8 @@
 # Changelog (más reciente arriba)
 
+## 2026-12-06 (REVE y Reino Unido: dos capturas por ejecución)
+- El cron de GitHub llega a REVE y al Reino Unido ~1 vez por hora (ya lo vimos con `dynamic`). Para mantener los 2 barridos/h previstos, **cada ejecución programada hace dos barridos separados dentro del mismo job** (REVE: ~30 min entre inicios, pausa de 16 min tras un barrido de ~12; Reino Unido: pausa de 25 min) y el cron pasa a **horario** (`10 * * * *` y `25 * * * *`; el catálogo diario no cambia). Dos crons con jobs largos habrían encolado barridos de más y superado los 2/h. El test ejecuta el bash real del paso. Tests: 116.
+
 ## 2026-12-06 (enlaces compartibles)
 - **La vista se guarda en la URL y se restaura al abrir el enlace:** idioma (`lang`), país (`c`), color del mapa (`color`), estados (`st`), indicador y fuentes de la gráfica (`ev`, `evs`), fuente del patrón semanal (`wk`), vista del mapa (`view=lat,lng,zoom`) y, en el `#`, la pestaña. Los valores de la URL se validan y los inválidos se ignoran; el enlace compartido manda sobre el idioma guardado. Botón **«Enlace»** en la barra superior que copia la URL de la vista (con confirmación «¡Copiado!»). Útil para citar una vista concreta en el artículo. Tests: 115 + 14 de navegador.
 

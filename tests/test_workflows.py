@@ -67,15 +67,16 @@ def test_workflow_de_corea_es_solo_manual_hasta_activarlo():
     assert d["concurrency"]["group"] == "datalogger-kr" and d["concurrency"]["cancel-in-progress"] is False
 
 
-def test_workflow_del_reino_unido_dinamico_cada_30_min_y_catalogo_diario():
+def test_workflow_del_reino_unido_dos_capturas_por_ejecucion_y_catalogo_diario():
     d = yaml.safe_load(open(Path(WF[0]).parent / "uk.yml", encoding="utf-8"))
     on = d.get("on") or d.get(True)
-    crons = [s["cron"] for s in on["schedule"]]
-    assert "25,55 * * * *" in crons and "50 4 * * *" in crons
+    assert [s["cron"] for s in on["schedule"]] == ["25 * * * *", "50 4 * * *"]
     assert d["concurrency"]["group"] == "datalogger-uk" and d["concurrency"]["cancel-in-progress"] is False
     pasos = [s for s in d["jobs"]["capture"]["steps"] if "jobs.run" in s.get("run", "")]
     assert any("static" in s["run"] and "50 4 * * *" in s["if"] for s in pasos)  # el catalogo solo con el cron diario
-
+    din = next(s for s in pasos if "dynamic" in s["run"])
+    assert "seq 1 $N" in din["run"] and "sleep 1500" in din["run"] and "50 4 * * *" in din["if"]  # a las 04:50 solo el catalogo
+    assert d["jobs"]["capture"]["timeout-minutes"] >= 45
 
 def test_ci_ejecuta_los_tests_unitarios_y_el_navegador_en_trabajos_separados():
     d = yaml.safe_load(open(Path(WF[0]).parent / "ci.yml", encoding="utf-8"))
@@ -91,3 +92,32 @@ def test_los_datos_de_ejemplo_de_las_pruebas_de_navegador_estan_versionados():
     out = subprocess.run(["git", "ls-files", "tests/e2e/fixtures"], cwd=raiz, capture_output=True, text=True).stdout
     for f in ("summary.json", "series.json", "points.json"):
         assert f"tests/e2e/fixtures/web_data/{f}" in out, f
+
+
+def test_reve_hace_dos_barridos_por_ejecucion_programada_y_uno_en_manual():
+    """El cron de GitHub llega ~1 vez por hora: dos barridos separados dentro del job dan los 2/h previstos. Ejecuta el bash real."""
+    import shutil
+    import subprocess
+    import tempfile
+    bash = shutil.which("bash")
+    if not bash:
+        import pytest
+        pytest.skip("bash no disponible")
+    d = yaml.safe_load(open(Path(WF[0]).parent / "reve.yml", encoding="utf-8"))
+    crons = [s["cron"] for s in (d.get("on") or d.get(True))["schedule"]]
+    assert crons == ["10 * * * *", "20 4 * * *"]  # un solo cron horario para el barrido: dos crons con jobs largos duplicarian los barridos
+    run = next(s["run"] for s in d["jobs"]["capture"]["steps"] if "seq" in s.get("run", ""))
+    with tempfile.TemporaryDirectory() as tmp:
+        script = Path(tmp) / "step.sh"
+        script.write_text('python(){ echo "BARRIDO $*"; return ${FAIL:-0}; }\nsleep(){ echo "SLEEP $1"; }\n' + run, encoding="utf-8")
+
+        def go(event, fail="0"):
+            p = subprocess.run([bash, str(script)], capture_output=True, text=True, env={"EVENT": event, "FAIL": fail, "PATH": "/usr/bin:/bin"})
+            return p.returncode, p.stdout
+        rc, out = go("schedule")
+        assert rc == 0 and out.count("BARRIDO") == 2 and out.count("SLEEP 960") == 1 and "--sources es_reve" in out
+        rc, out = go("workflow_dispatch")
+        assert rc == 0 and out.count("BARRIDO") == 1 and "SLEEP" not in out
+        rc, out = go("schedule", fail="1")
+        assert rc == 1 and out.count("BARRIDO") == 2  # un barrido fallido no impide el siguiente, y el job termina en error
+    assert d["jobs"]["capture"]["timeout-minutes"] >= 75  # 2 barridos de hasta ~17 min + pausa

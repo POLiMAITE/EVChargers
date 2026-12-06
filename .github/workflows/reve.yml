@@ -1,10 +1,12 @@
 name: reve
 # Espana (Mapa REVE, Red Electrica). Limites oficiales: cada consulta max. 5/h + limite global desconocido.
-# Dinamico (operativo/fuera de servicio, ~448 paginas) cada 30 min (2 barridos/h = 2/5 del limite oficial por consulta; REVE no declara limite global); catalogo (~140 paginas) una vez al dia.
+# Dinamico (operativo/fuera de servicio, ~448 paginas): 2 barridos/h = 2/5 del limite oficial por consulta (REVE no declara limite global).
+# El cron de GitHub se salta ejecuciones (REVE llega ~1 vez por hora): cada ejecucion programada hace DOS barridos separados ~30 min dentro del
+# mismo job (como dynamic.yml) y el cron es horario; la concurrencia encola la siguiente. Catalogo (~140 paginas) una vez al dia.
 # Se usa UNA clave a la vez. Las de reserva (_2, _3) solo entran si la anterior da 401/403; NUNCA ante un 429.
 on:
   schedule:
-    - cron: "10,40 * * * *"
+    - cron: "10 * * * *"
     - cron: "20 4 * * *"
   workflow_dispatch:
     inputs:
@@ -20,15 +22,24 @@ concurrency:
 jobs:
   capture:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 80
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with: { python-version: "3.12", cache: pip }
       - run: pip install -r requirements.txt
-      - run: python -m jobs.run dynamic --sources es_reve
-        if: ${{ github.event.schedule != '20 4 * * *' }}   # el cron de las 04:20 solo captura el catalogo (el barrido ya lo hacen los crons de :10 y :40)
+      - name: "Barridos de estado (cron: 2 barridos con ~16 min de pausa tras cada uno; manual: 1)"
+        if: ${{ github.event.schedule != '20 4 * * *' }}   # el cron de las 04:20 solo captura el catalogo
+        run: |
+          N=1; [ "$EVENT" = schedule ] && N=2
+          rc=0
+          for i in $(seq 1 $N); do
+            python -m jobs.run dynamic --sources es_reve || rc=1   # un barrido fallido no impide el siguiente
+            [ "$i" = "$N" ] || sleep 960
+          done
+          exit $rc
         env:
+          EVENT: ${{ github.event_name }}
           FORCE_KEYFRAME: ${{ inputs.force_keyframe && '1' || '0' }}
           HF_REPO: ${{ secrets.HF_REPO }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
