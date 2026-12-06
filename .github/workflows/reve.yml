@@ -1,11 +1,11 @@
 name: reve
 # Espana (Mapa REVE, Red Electrica). Limites oficiales: cada consulta max. 5/h + limite global desconocido.
-# Dinamico (operativo/fuera de servicio, ~448 paginas) cada hora (1 barrido/h = 1/5 del limite oficial por consulta; REVE no declara limite global); catalogo (~140 paginas) una vez al dia.
+# Dinamico (operativo/fuera de servicio, ~448 paginas) cada 30 min (2 barridos/h = 2/5 del limite oficial por consulta; REVE no declara limite global); catalogo (~140 paginas) una vez al dia.
 # Se usa UNA clave a la vez. Las de reserva (_2, _3) solo entran si la anterior da 401/403; NUNCA ante un 429.
 on:
   schedule:
-    - cron: "10 * * * *"
-    - cron: "40 4 * * *"
+    - cron: "10,40 * * * *"
+    - cron: "20 4 * * *"
   workflow_dispatch:
     inputs:
       force_keyframe:
@@ -27,7 +27,7 @@ jobs:
         with: { python-version: "3.12", cache: pip }
       - run: pip install -r requirements.txt
       - run: python -m jobs.run dynamic --sources es_reve
-        if: ${{ github.event.schedule != '40 4 * * *' }}   # el cron de las 04:40 solo captura el catalogo (evita un 5.o barrido diario)
+        if: ${{ github.event.schedule != '20 4 * * *' }}   # el cron de las 04:20 solo captura el catalogo (el barrido ya lo hacen los crons de :10 y :40)
         env:
           FORCE_KEYFRAME: ${{ inputs.force_keyframe && '1' || '0' }}
           HF_REPO: ${{ secrets.HF_REPO }}
@@ -36,7 +36,7 @@ jobs:
           REVE_API_KEY_2: ${{ secrets.REVE_API_KEY_2 }}
           REVE_API_KEY_3: ${{ secrets.REVE_API_KEY_3 }}
       - run: python -m jobs.run static --sources es_reve
-        if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || github.event.schedule == '40 4 * * *') }}
+        if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || github.event.schedule == '20 4 * * *') }}
         env:
           HF_REPO: ${{ secrets.HF_REPO }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}

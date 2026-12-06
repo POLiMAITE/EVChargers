@@ -4,7 +4,7 @@ Condiciones (correo de Red Electrica): clave personal e intransferible, SIN uso 
 de Espana como fuente. NO se reparten peticiones entre varias claves.
 Limites oficiales: cada consulta max. 5 veces/hora + limite global (valor desconocido); maximo 100 elementos por pagina.
 Por eso: pausa entre paginas, SIN reintentos ante 429 (se aborta el ciclo y se espera a la hora siguiente) y cadencia baja
-(dinamico cada hora ~448 paginas; estatico diario ~140 paginas).
+(dinamico cada 30 min ~448 paginas; estatico diario ~140 paginas).
 Dinamico: solo /evses/operational_status (booleano operativo/no); el estado completo (CHARGING...) solo existe por EVSE.
 """
 import json

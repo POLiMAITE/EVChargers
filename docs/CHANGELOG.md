@@ -1,5 +1,8 @@
 # Changelog (más reciente arriba)
 
+## 2026-12-06 (REVE x2)
+- REVE: **2 barridos por hora** (crons :10 y :40; 2/5 del límite oficial). Catálogo diario movido a las 04:20. `check_budget` (3/h) y el enfriamiento ante 429 sin cambios.
+
 ## 2026-12-06
 - **REVE cada hora** (antes cada 6 h): REVE no declara límite global y el oficial es de 5 por consulta y hora; un barrido por hora usa 1/5. `check_budget` sigue limitando a 3/h y el 429 sigue enfriando hasta la hora siguiente. Tombstones de España con ≈1 h de retraso.
 
