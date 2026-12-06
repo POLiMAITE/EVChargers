@@ -21,7 +21,7 @@ from core.util import utc_today
 
 BASE = "https://www.mapareve.es/api/external/v1"
 PAGE = 100
-PAUSE_S = float(os.getenv("REVE_PAUSE_S", "1.5"))
+PAUSE_S = float(os.getenv("REVE_PAUSE_S", "0.7"))  # 2026-12-06: de 1,5 a 0,7 s para acortar el barrido (~11 a ~5 min) y que el feed cambie menos mientras se pagina; vigilar 429/403
 MAX_PAGES = int(os.getenv("REVE_MAX_PAGES", "700"))  # tope de seguridad (el feed real: ~450 / ~140 paginas)
 
 

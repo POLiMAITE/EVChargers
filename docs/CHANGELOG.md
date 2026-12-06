@@ -1,5 +1,8 @@
 # Changelog (más reciente arriba)
 
+## 2026-12-06 (REVE: barrido más rápido, en prueba)
+- **Pausa entre páginas de REVE: de 1,5 s a 0,7 s** (`REVE_PAUSE_S`). El barrido pasa de ~11 a ~5 min, de modo que el feed cambia menos mientras se pagina y hay menos huecos (el barrido nunca será exacto al 100 %: el API no ofrece una instantánea coherente). **En prueba:** REVE no declara límite global; si aparece algún 429 o 403 en `ingestion_runs` se vuelve a 1,5 s con una variable de entorno o cambiando la constante.
+
 ## 2026-12-06 (REVE: umbral de completitud)
 - **El umbral de barrido completo de REVE baja del 99,9 % al 99,5 %** de `total-count`. Un barrido de las 13:45 UTC se rechazó con 44.692 de 44.756 EVSE (99,86 %) porque el feed cambia mientras se pagina (el barrido dura 5–17 min). Los EVSE que falten en un barrido no se dan por desaparecidos hasta faltar en dos seguidos (`confirm_missing`), y por debajo del 99,5 % se sigue rechazando. Metodología actualizada en los tres idiomas. Tests: +1.
 
