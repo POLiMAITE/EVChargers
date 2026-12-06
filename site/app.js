@@ -224,5 +224,16 @@ function locate(){const b=document.getElementById("locate"),m=document.getElemen
   b.onclick=()=>{if(!navigator.geolocation){m.textContent=tt("geo.none");return}
     b.disabled=true;navigator.geolocation.getCurrentPosition(pos=>{b.disabled=false;m.textContent="";map.flyTo({center:[pos.coords.longitude,pos.coords.latitude],zoom:11})},()=>{b.disabled=false;m.textContent=tt("geo.fail")},{timeout:10000,maximumAge:600000})}}
 document.addEventListener("click",e=>{if(e.target.closest&&e.target.closest("#toTable"))setTimeout(()=>document.getElementById("tableCard")?.focus(),0)});
+const TABS=["resumen","mapa","evolucion","calidad","datos"],TAB_ALIAS={patron:"evolucion",tablecard:"datos"};
+function showTab(id,focus){if(!TABS.includes(id))id="resumen";
+  TABS.forEach(t=>{const on=t===id,pn=document.getElementById(t),b=document.getElementById("tab-"+t);pn.hidden=!on;b.setAttribute("aria-selected",on);b.tabIndex=on?0:-1});
+  if(id==="mapa"&&map)setTimeout(()=>map.resize(),0);
+  if(location.hash!=="#"+id)history.replaceState(null,"","#"+id);
+  if(focus)document.getElementById("tab-"+id).focus()}
+function initTabs(){const fromHash=()=>{const h=location.hash.slice(1).toLowerCase();return TABS.includes(h)?h:(TAB_ALIAS[h]||"resumen")};
+  TABS.forEach((t,i)=>{const b=document.getElementById("tab-"+t);b.onclick=()=>showTab(t);
+    b.onkeydown=e=>{const k=e.key;let n=null;if(k==="ArrowRight")n=(i+1)%TABS.length;else if(k==="ArrowLeft")n=(i-1+TABS.length)%TABS.length;else if(k==="Home")n=0;else if(k==="End")n=TABS.length-1;if(n!==null){e.preventDefault();showTab(TABS[n],true)}}});
+  window.addEventListener("hashchange",()=>showTab(fromHash()));showTab(fromHash())}
+initTabs();
 window.onLang=()=>{if(!SUM)return;document.getElementById("mapmsg").textContent="";header();hero();kpis();filters();charts();weekly();quality();table();fillCities()};
 load();setInterval(()=>{if(SUM)header()},60000);setInterval(()=>{if(!document.hidden&&SUM)softRefresh()},600000);document.addEventListener("visibilitychange",()=>{if(!document.hidden&&SUM&&Date.now()-new Date(SUM.generated_utc)>900000)softRefresh()});

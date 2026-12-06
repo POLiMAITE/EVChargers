@@ -27,19 +27,19 @@
     <div class="grid hero" id="hero" aria-label="Cifras globales" data-i18n-attr="aria-label=hero.aria"><div class="card skel"></div><div class="card skel"></div><div class="card skel"></div><div class="card skel"></div></div>
   </div>
 </header>
-<nav class="toc" aria-label="Apartados de esta página" data-i18n-attr="aria-label=toc.aria"><div class="wrap">
-  <a href="#resumen"><span class="num">1</span><span data-i18n="toc.1">Resumen</span></a><a href="#mapa"><span class="num">2</span><span data-i18n="toc.2">Mapa</span></a><a href="#evolucion"><span class="num">3</span><span data-i18n="toc.3">Evolución</span></a><a href="#patron"><span class="num">4</span><span data-i18n="toc.4">Patrón semanal</span></a><a href="#calidad"><span class="num">5</span><span data-i18n="toc.5">Calidad</span></a><a href="#datos"><span class="num">6</span><span data-i18n="toc.6">Datos y descargas</span></a>
+<nav class="toc" aria-label="Apartados de esta página" data-i18n-attr="aria-label=toc.aria"><div class="wrap" role="tablist" aria-label="Apartados de esta página" data-i18n-attr="aria-label=toc.aria">
+  <button type="button" role="tab" id="tab-resumen" aria-controls="resumen" aria-selected="true" tabindex="0"><span class="num">1</span><span data-i18n="toc.1">Resumen</span></button><button type="button" role="tab" id="tab-mapa" aria-controls="mapa" aria-selected="false" tabindex="-1"><span class="num">2</span><span data-i18n="toc.2">Mapa</span></button><button type="button" role="tab" id="tab-evolucion" aria-controls="evolucion" aria-selected="false" tabindex="-1"><span class="num">3</span><span data-i18n="toc.3">Evolución</span></button><button type="button" role="tab" id="tab-calidad" aria-controls="calidad" aria-selected="false" tabindex="-1"><span class="num">4</span><span data-i18n="toc.5">Calidad</span></button><button type="button" role="tab" id="tab-datos" aria-controls="datos" aria-selected="false" tabindex="-1"><span class="num">5</span><span data-i18n="toc.6">Datos</span></button>
 </div></nav>
 <main>
 
-  <section class="block" id="resumen" aria-labelledby="h-resumen">
+  <section class="block" id="resumen" role="tabpanel" aria-labelledby="tab-resumen" tabindex="0">
     <h2 class="sec" id="h-resumen"><span class="num">1</span><span data-i18n="s1">Resumen por fuente</span></h2>
     <p class="lead" data-i18n="s1.lead">Último estado conocido de cada fuente. Algunas distinguen «cargando»; otras solo «ocupado» u «operativo».</p>
     <div class="grid kpis" id="kpis"><div class="card skel"></div><div class="card skel"></div><div class="card skel"></div></div>
     <p class="catline" id="kpisCat" hidden></p>
   </section>
 
-  <section class="block" id="mapa" aria-labelledby="h-mapa">
+  <section class="block" id="mapa" role="tabpanel" aria-labelledby="tab-mapa" tabindex="0">
     <h2 class="sec" id="h-mapa"><span class="num">2</span><span data-i18n="s2">Mapa</span></h2>
     <p class="lead" data-i18n="s2.lead" data-i18n-html>Cada círculo agrupa los puntos de una misma ubicación y su color resume el estado. Pulsa para ver el detalle. <a href="#datos" id="toTable">Alternativa sin mapa: ver los datos como tabla</a>.</p>
     <section class="card">
@@ -60,7 +60,7 @@
     </section>
   </section>
 
-  <section class="block" id="evolucion" aria-labelledby="h-evo">
+  <section class="block" id="evolucion" role="tabpanel" aria-labelledby="tab-evolucion" tabindex="0">
     <h2 class="sec" id="h-evo"><span class="num">3</span><span data-i18n="s3">Evolución en las últimas 24 h</span></h2>
     <p class="lead" data-i18n="s3.lead">Porcentaje de puntos en cada estado a lo largo del día. Pasa el cursor, toca o usa las flechas del teclado sobre una gráfica para leer los valores.</p>
     <div class="grid two">
@@ -68,36 +68,32 @@
       <section class="card cw"><h3 class="subsec"><span class="num">3.2</span><span data-i18n="s32">Puntos ocupados — Suiza</span></h3><div id="c2"></div><div class="tip" id="t2"></div></section>
       <section class="card cw"><h3 class="subsec"><span class="num">3.3</span><span data-i18n="s33">Fuera de servicio — España (REVE) y Países Bajos</span></h3><div id="c3"></div><div class="tip" id="t3"></div></section>
     </div>
-  </section>
-
-  <section class="block" id="patron" aria-labelledby="h-pat">
-    <h2 class="sec" id="h-pat"><span class="num">4</span><span data-i18n="s4">Patrón semanal</span></h2>
     <section class="card" id="weeklyCard">
-      <h3 class="subsec"><span class="num">4.1</span><span data-i18n="s41">Mapa de calor por día y hora</span></h3>
+      <h3 class="subsec"><span class="num">3.4</span><span data-i18n="s4">Patrón semanal</span></h3>
       <p class="sub" id="wDesc">Porcentaje medio por día de la semana y hora (UTC). Se va completando con los días que se acumulan.</p>
       <div class="controls" id="wSrc" role="group" aria-label="Fuente del patrón semanal" data-i18n-attr="aria-label=w.src.aria"></div>
       <div id="wGrid" class="scrollx" tabindex="0" role="region" aria-label="Patrón semanal (desplazable)" data-i18n-attr="aria-label=w.scroll.aria"></div><div class="sub note" id="wNote"></div>
     </section>
   </section>
 
-  <section class="block" id="calidad" aria-labelledby="h-cal">
-    <h2 class="sec" id="h-cal"><span class="num">5</span><span data-i18n="s5">Calidad de los datos</span></h2>
+  <section class="block" id="calidad" role="tabpanel" aria-labelledby="tab-calidad" tabindex="0">
+    <h2 class="sec" id="h-cal"><span class="num">4</span><span data-i18n="s5">Calidad de los datos</span></h2>
     <section class="card" id="qualityCard">
-      <h3 class="subsec"><span class="num">5.1</span><span data-i18n="s51">Capturas correctas por día</span></h3>
+      <h3 class="subsec"><span class="num">4.1</span><span data-i18n="s51">Capturas correctas por día</span></h3>
       <p class="sub" data-i18n="s51.p">Capturas correctas frente a las esperadas, por día. Si hay pocas, GitHub retrasó o se saltó ejecuciones y ese día tiene menos resolución.</p>
       <div id="qTable" class="scrollx" tabindex="0" role="region" aria-label="Capturas por día (desplazable)" data-i18n-attr="aria-label=q.scroll.aria"></div>
     </section>
   </section>
 
-  <section class="block" id="datos" aria-labelledby="h-dat">
-    <h2 class="sec" id="h-dat"><span class="num">6</span><span data-i18n="s6">Datos y descargas</span></h2>
+  <section class="block" id="datos" role="tabpanel" aria-labelledby="tab-datos" tabindex="0">
+    <h2 class="sec" id="h-dat"><span class="num">5</span><span data-i18n="s6">Datos y descargas</span></h2>
     <section class="card" id="tableCard" tabindex="-1">
-      <h3 class="subsec"><span class="num">6.1</span><span data-i18n="s61">Tabla comparativa</span></h3>
+      <h3 class="subsec"><span class="num">5.1</span><span data-i18n="s61">Tabla comparativa</span></h3>
       <p class="sub" data-i18n="s61.p">Pulsa el encabezado de una columna para ordenar.</p>
       <div id="table" class="scrollx" tabindex="0" role="region" aria-label="Tabla comparativa (desplazable)" data-i18n-attr="aria-label=t.scroll.aria"></div>
     </section>
     <section class="card">
-      <h3 class="subsec"><span class="num">6.2</span><span data-i18n="s62">Descargas (CSV)</span></h3>
+      <h3 class="subsec"><span class="num">5.2</span><span data-i18n="s62">Descargas (CSV)</span></h3>
       <p class="sub" data-i18n="s62.p" data-i18n-html>Solo datos agregados por fuente. Los datos en bruto no se redistribuyen (ver <a href="metodologia.html">metodología</a>).</p>
       <div class="controls"><button class="chip" id="dlSum" type="button" data-i18n="dl.sum">Resumen por fuente</button><button class="chip" id="dlSer" type="button" data-i18n="dl.ser">Series de las últimas 24 h</button></div>
     </section>

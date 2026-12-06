@@ -134,7 +134,7 @@ entre operadores; NAP = Punto de Acceso Nacional (reglamento AFIR de la UE); CDC
 - Estados con forma además de color (círculo/cuadrado/rombo/anillo).
 
 ## 12. Estructura de la web (2026-12-06)
-- `site/index.html`: 6 apartados (`#resumen`, `#mapa`, `#evolucion`, `#patron`, `#calidad`, `#datos`) con subapartados `h3.subsec`; el índice fijo `.toc` enlaza con ellos. Si añades un apartado, actualiza el índice y `test_indice_de_apartados_enlaza_con_secciones_existentes`.
+- `site/index.html`: 5 pestañas (`#resumen`, `#mapa`, `#evolucion`, `#calidad`, `#datos`), cada una un `section.block[role=tabpanel]` con subapartados `h3.subsec`. La barra `.toc` es el `tablist`. Si añades una pestaña, añádela en `TABS` de `app.js`, en la barra y en `test_pestanas_accesibles_enlazan_con_paneles_existentes`. Un panel oculto no mide su tamaño: si metes algo que necesite medirse (como el mapa) redimensiónalo en `showTab`.
 - `site/app.js`: cada bloque pinta en su contenedor por id; un test comprueba que todos los ids existen en el HTML.
 - Prueba en navegador real: Playwright con Chrome instalado (no está en `requirements.txt`; se instala aparte, `pip install playwright`), servidor local sobre `site/` con `data/*.json` copiados de la web publicada.
 

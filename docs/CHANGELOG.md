@@ -1,5 +1,9 @@
 # Changelog (más reciente arriba)
 
+## 2026-12-06 (rediseño por pestañas)
+- **La página principal pasa de un scroll largo (~4.640 px) a 5 pestañas** que muestran una sola cosa a la vez (1.100–1.600 px cada una): 1 Resumen, 2 Mapa, 3 Evolución (24 h y patrón semanal), 4 Calidad, 5 Datos (tabla y descargas). Patrón WAI-ARIA de pestañas: teclado (← → Inicio Fin), enlaces directos con `#mapa`, `#evolucion`, `#calidad`, `#datos` (los antiguos `#patron` y `#tablecard` redirigen), el mapa se redimensiona al mostrarse y el idioma conserva la pestaña. Numeración de apartados y subapartados actualizada.
+- Móvil: las 5 pestañas caben sin desplazar. axe: 0 violaciones en las 5 pestañas. Tests: 86.
+
 ## 2026-12-06 (limpieza 2)
 - **Tarjetas de fuentes:** sin la fila «Capturas 24 h» (está en Calidad de los datos).
 - **Filtros del mapa:** el país sigue a la vista; «Color y estado» queda plegado con un resumen de lo activo («Color: estado · 4 de 4 estados»).

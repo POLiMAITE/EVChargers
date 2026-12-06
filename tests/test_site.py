@@ -84,13 +84,15 @@ def test_todos_los_ids_que_usa_app_js_existen_en_index():
     assert not faltan, faltan
 
 
-def test_indice_de_apartados_enlaza_con_secciones_existentes():
+def test_pestanas_accesibles_enlazan_con_paneles_existentes():
     html = (SITE / "index.html").read_text(encoding="utf-8")
-    toc = re.findall(r'<a href="#([a-z]+)"><span class="num">\d</span>', html)
-    assert len(toc) == 6
-    for t in toc:
-        assert f'<section class="block" id="{t}"' in html
-    assert len(re.findall(r'<h2 class="sec"', html)) == 6 and 'class="subsec"' in html
+    pestanas = re.findall('role="tab" id="tab-([a-z]+)" aria-controls="([a-z]+)"', html)
+    assert [p for p, _ in pestanas] == ["resumen", "mapa", "evolucion", "calidad", "datos"]
+    for p, c in pestanas:
+        assert p == c and f'id="{p}" role="tabpanel" aria-labelledby="tab-{p}"' in html
+    assert 'role="tablist"' in html and len(re.findall('<h2 class="sec"', html)) == 5 and 'class="subsec"' in html
+    app = (SITE / "app.js").read_text(encoding="utf-8")
+    assert "function showTab" in app and "map.resize()" in app and "hashchange" in app and 'k==="ArrowRight"' in app
 
 
 def test_la_rejilla_principal_no_desborda_en_movil():
