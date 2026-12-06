@@ -221,3 +221,16 @@ def test_filtros_de_color_y_estado_plegados_y_catalogo_en_una_linea():
     assert 'id="kpisCat"' in html and "h-cat" not in html and "h-cat" not in app
     assert "kpi.runs" not in app  # la fila «Capturas 24 h» ya esta en el apartado de calidad
     assert "fsum()" in app
+
+
+def test_cabecera_compacta_una_sola_barra_con_marca_pestanas_y_controles():
+    html = (SITE / "index.html").read_text(encoding="utf-8")
+    met = (SITE / "metodologia.html").read_text(encoding="utf-8")
+    css = (SITE / "style.css").read_text(encoding="utf-8")
+    cab = html[html.index("<header"):html.index("</header>")]
+    assert 'class="topbar"' in cab and 'role="tablist"' in cab and 'id="langBox"' in cab and 'id="theme"' in cab  # todo en la misma barra
+    assert "<h1" not in cab and "titleblock" not in html and 'class="band"' not in html + met  # el titular grande ya no esta en la cabecera
+    assert '<div class="stats" id="hero"' in html and ".topbar{position:sticky" in css
+    assert "class=\"topbar\"" in met and "<h1" in met
+    app = (SITE / "app.js").read_text(encoding="utf-8")
+    assert 'class:"stat"' in app and 'class:"card"' not in app[app.index("function hero"):app.index("function themeInit")]

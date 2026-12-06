@@ -43,7 +43,7 @@ function hero(){const box=document.getElementById("hero");box.textContent="";
    [fmt.format(avail),tt("hero.free.t"),tt("hero.free.n",fmt.format(tot),new Set(live.map(s=>s.country)).size)],
    [fmt.format(Math.round(mw))+" MW",tt("hero.mw.t"),tt("hero.mw.n")],
    [ok+"/"+allLive.length,tt("hero.fresh.t"),tt("hero.fresh.n")]].forEach(([n,t,note])=>{
-    const c=el("div",{class:"card"});c.append(el("div",{class:"t",text:t}),el("div",{class:"n",text:n}),el("div",{class:"note",text:note}));box.append(c)})}
+    const c=el("div",{class:"stat",title:note});c.append(el("div",{class:"n",text:n}),el("div",{class:"t",text:t}),el("span",{class:"sr",text:note}));box.append(c)})}
 function themeInit(){const r=document.documentElement,btn=document.getElementById("theme");
   const cur=()=>r.dataset.theme||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");
   const apply=t=>{r.dataset.theme=t;try{localStorage.setItem("theme",t)}catch(e){}readCOL();dimMap();if(SER){charts();document.getElementById("kpis").textContent="";kpis();quality();paint();legend()}};

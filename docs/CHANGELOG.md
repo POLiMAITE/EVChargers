@@ -1,5 +1,9 @@
 # Changelog (más reciente arriba)
 
+## 2026-12-06 (cabecera compacta)
+- **Se elimina la cabecera enorme** (banda con titular de 38 px, subtítulo, cuatro tarjetas grandes y menús debajo, ~460 px). Ahora hay **una sola barra superior fija de ~55 px** con la marca, las 5 pestañas y los controles (Metodología, Código, idioma, tema). El titular pasa a un título normal de 26 px con el subtítulo y el sello de frescura en una línea, y las cifras globales a una **tira compacta** de 4 valores (las notas pasan a tooltip y lectores de pantalla; «techo teórico» queda en la propia etiqueta de la potencia).
+- Metodología usa la misma barra. En móvil la marca se reduce al logo para que la barra ocupe dos filas (controles y pestañas). La página principal mide 1.170 px (escritorio) frente a los ~4.640 px del scroll largo. axe 0 violaciones en los tres idiomas. Tests: 87.
+
 ## 2026-12-06 (rediseño por pestañas)
 - **La página principal pasa de un scroll largo (~4.640 px) a 5 pestañas** que muestran una sola cosa a la vez (1.100–1.600 px cada una): 1 Resumen, 2 Mapa, 3 Evolución (24 h y patrón semanal), 4 Calidad, 5 Datos (tabla y descargas). Patrón WAI-ARIA de pestañas: teclado (← → Inicio Fin), enlaces directos con `#mapa`, `#evolucion`, `#calidad`, `#datos` (los antiguos `#patron` y `#tablecard` redirigen), el mapa se redimensiona al mostrarse y el idioma conserva la pestaña. Numeración de apartados y subapartados actualizada.
 - Móvil: las 5 pestañas caben sin desplazar. axe: 0 violaciones en las 5 pestañas. Tests: 86.

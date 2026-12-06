@@ -13,24 +13,26 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="band">
-  <div class="wrap nav">
+<header class="topbar">
+  <div class="wrap bar">
     <a class="brand" href="./"><span class="bolt" aria-hidden="true">⚡</span><span data-i18n="brand">Cargadores EV Europa</span></a>
-    <nav aria-label="Principal" data-i18n-attr="aria-label=nav.main"><a href="./" aria-current="page" data-i18n="nav.map">Mapa y datos</a><a href="metodologia.html" data-i18n="nav.method">Metodología</a><a href="https://github.com/POLiMAITE/EVChargers" data-i18n="nav.code">Código</a>
-    <div class="lang" id="langBox"></div>
-    <button class="tbtn" id="theme" type="button" aria-label="Cambiar entre tema claro y oscuro" data-i18n="theme" data-i18n-attr="aria-label=theme.aria">◐ Tema</button></nav>
-  </div>
-  <div class="wrap titleblock">
-    <h1 data-i18n="h1">Estado de los puntos de recarga en Europa, casi en directo</h1>
-    <p class="sub" data-i18n="sub">Disponibilidad de cargadores de coches eléctricos con datos abiertos de cada país. Estudio académico en curso.</p>
-    <div class="fresh"><span class="badge" id="gen">Cargando…</span><span class="sub" id="genAbs"></span></div>
-    <div class="grid hero" id="hero" aria-label="Cifras globales" data-i18n-attr="aria-label=hero.aria"><div class="card skel"></div><div class="card skel"></div><div class="card skel"></div><div class="card skel"></div></div>
+    <nav class="toc" aria-label="Apartados de esta página" data-i18n-attr="aria-label=toc.aria"><div class="tabs" role="tablist" aria-label="Apartados de esta página" data-i18n-attr="aria-label=toc.aria">
+      <button type="button" role="tab" id="tab-resumen" aria-controls="resumen" aria-selected="true" tabindex="0"><span class="num">1</span><span data-i18n="toc.1">Resumen</span></button><button type="button" role="tab" id="tab-mapa" aria-controls="mapa" aria-selected="false" tabindex="-1"><span class="num">2</span><span data-i18n="toc.2">Mapa</span></button><button type="button" role="tab" id="tab-evolucion" aria-controls="evolucion" aria-selected="false" tabindex="-1"><span class="num">3</span><span data-i18n="toc.3">Evolución</span></button><button type="button" role="tab" id="tab-calidad" aria-controls="calidad" aria-selected="false" tabindex="-1"><span class="num">4</span><span data-i18n="toc.5">Calidad</span></button><button type="button" role="tab" id="tab-datos" aria-controls="datos" aria-selected="false" tabindex="-1"><span class="num">5</span><span data-i18n="toc.6">Datos</span></button>
+    </div></nav>
+    <div class="barend">
+      <a class="barlink" href="metodologia.html" data-i18n="nav.method">Metodología</a><a class="barlink" href="https://github.com/POLiMAITE/EVChargers" data-i18n="nav.code">Código</a>
+      <div class="lang" id="langBox"></div>
+      <button class="tbtn" id="theme" type="button" aria-label="Cambiar entre tema claro y oscuro" data-i18n="theme" data-i18n-attr="aria-label=theme.aria">◐ Tema</button>
+    </div>
   </div>
 </header>
-<nav class="toc" aria-label="Apartados de esta página" data-i18n-attr="aria-label=toc.aria"><div class="wrap" role="tablist" aria-label="Apartados de esta página" data-i18n-attr="aria-label=toc.aria">
-  <button type="button" role="tab" id="tab-resumen" aria-controls="resumen" aria-selected="true" tabindex="0"><span class="num">1</span><span data-i18n="toc.1">Resumen</span></button><button type="button" role="tab" id="tab-mapa" aria-controls="mapa" aria-selected="false" tabindex="-1"><span class="num">2</span><span data-i18n="toc.2">Mapa</span></button><button type="button" role="tab" id="tab-evolucion" aria-controls="evolucion" aria-selected="false" tabindex="-1"><span class="num">3</span><span data-i18n="toc.3">Evolución</span></button><button type="button" role="tab" id="tab-calidad" aria-controls="calidad" aria-selected="false" tabindex="-1"><span class="num">4</span><span data-i18n="toc.5">Calidad</span></button><button type="button" role="tab" id="tab-datos" aria-controls="datos" aria-selected="false" tabindex="-1"><span class="num">5</span><span data-i18n="toc.6">Datos</span></button>
-</div></nav>
 <main>
+  <div class="intro">
+    <h1 data-i18n="h1">Estado de los puntos de recarga en Europa, casi en directo</h1>
+    <div class="introrow"><p class="sub" data-i18n="sub">Disponibilidad de cargadores de coches eléctricos con datos abiertos de cada país. Estudio académico en curso.</p>
+      <div class="fresh"><span class="badge" id="gen">Cargando…</span><span class="sub" id="genAbs"></span></div></div>
+    <div class="stats" id="hero" aria-label="Cifras globales" data-i18n-attr="aria-label=hero.aria"><div class="stat skel"></div><div class="stat skel"></div><div class="stat skel"></div><div class="stat skel"></div></div>
+  </div>
 
   <section class="block" id="resumen" role="tabpanel" aria-labelledby="tab-resumen" tabindex="0">
     <h2 class="sec" id="h-resumen"><span class="num">1</span><span data-i18n="s1">Resumen por fuente</span></h2>
