@@ -1,5 +1,8 @@
 # Changelog (más reciente arriba)
 
+## 2026-12-06 (Corea del Sur preparada)
+- **Corea del Sur (`kr_ev`) preparada y sin activar**: conector XML de K-eco / data.go.kr (instantánea con `stat` y hora de último cambio en KST→UTC, paginación de 9.999 filas, errores de la pasarela con HTTP 200, `confirm_missing`, 99,5 % de completitud, cuota agotada → enfriamiento), `probes/kr_probe.py`, workflow `kr.yml` solo manual, `docs/KOREA_SETUP.md`, caja geográfica de KR y fuente oculta en la web hasta su primera captura correcta. Faltan la clave `KR_API_KEY` (gratuita) y verificar con la sonda el significado real de `stat`. Reino Unido descartado por ahora (sin agregador nacional); resultados en `docs/COUNTRIES.md`. Tests: 98.
+
 ## 2026-12-06 (REVE: barrido más rápido, en prueba)
 - **Pausa entre páginas de REVE: de 1,5 s a 0,7 s** (`REVE_PAUSE_S`). El barrido pasa de ~11 a ~5 min, de modo que el feed cambia menos mientras se pagina y hay menos huecos (el barrido nunca será exacto al 100 %: el API no ofrece una instantánea coherente). **En prueba:** REVE no declara límite global; si aparece algún 429 o 403 en `ingestion_runs` se vuelve a 1,5 s con una variable de entorno o cambiando la constante.
 

@@ -17,7 +17,7 @@ def test_todos_los_workflows_son_yaml_valido_y_tienen_jobs():
 
 
 def test_acciones_fijadas_por_sha_y_secretos_conocidos():
-    known = {"HF_REPO", "HF_TOKEN", "REVE_API_KEY", "REVE_API_KEY_2", "REVE_API_KEY_3", "GITHUB_TOKEN"}
+    known = {"HF_REPO", "HF_TOKEN", "REVE_API_KEY", "REVE_API_KEY_2", "REVE_API_KEY_3", "KR_API_KEY", "GITHUB_TOKEN"}
     for f in WF:
         txt = open(f, encoding="utf-8").read()
         for ref in re.findall(r"uses:\s*(\S+)", txt):
@@ -58,3 +58,10 @@ def test_el_bucle_de_dynamic_ejecuta_n_ciclos_segun_el_evento_y_pasa_las_fuentes
         assert "--sources nl_ndw" in out
         rc, out = go("schedule", fail="1")
         assert rc == 1 and out.count("CAPTURA") == 4  # un ciclo fallido no impide el siguiente, y el job termina en error
+
+
+def test_workflow_de_corea_es_solo_manual_hasta_activarlo():
+    d = yaml.safe_load(open(Path(WF[0]).parent / "kr.yml", encoding="utf-8"))
+    on = d.get("on") or d.get(True)  # PyYAML lee «on» como True
+    assert "schedule" not in on and "workflow_dispatch" in on  # sin cron: no falla cada 2 h sin clave
+    assert d["concurrency"]["group"] == "datalogger-kr" and d["concurrency"]["cancel-in-progress"] is False

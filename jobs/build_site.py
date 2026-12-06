@@ -38,10 +38,12 @@ SOURCES = {  # nombre mostrado, pais, tiene_estado_en_vivo, distingue_CHARGING
     "es_reve": ("España (REVE)", "ES", True, False),
     "es_nap": ("España (catálogo DGT)", "ES", False, False),
     "fr_irve": ("Francia", "FR", False, False),
+    "kr_ev": ("Corea del Sur", "KR", True, True),  # preparada, sin activar: se oculta mientras no tenga datos (HIDE_IF_EMPTY)
 }
+HIDE_IF_EMPTY = {"kr_ev"}
 ST = S.STATUS
 OPERATIONAL_ONLY = {"es_reve"}  # solo informan operativo / fuera de servicio (sin libre/ocupado/cargando)
-CADENCE_MIN = {"de_mobidata": 180, "es_reve": 30}  # cadencia nominal en minutos (por defecto 15)
+CADENCE_MIN = {"de_mobidata": 180, "es_reve": 30, "kr_ev": 120}  # cadencia nominal en minutos (por defecto 15)
 
 
 def _read(storage, key):
@@ -185,6 +187,8 @@ def build(storage, out: Path, now: datetime | None = None):
     for src, (label, cc, live, has_charging) in SOURCES.items():
         if src == "es_nap" and reve_static:
             continue  # el catalogo de REVE (mismo pais) lo sustituye: evita puntos duplicados en el mapa
+        if src in HIDE_IF_EMPTY and not any(r["source"] == src and r["ok"] for r in all_runs):
+            continue  # fuente preparada pero aun sin ninguna captura correcta: no aparece en la web
         idx = len(summary["sources"])  # indice de la fuente en summary.sources (lo usa points.json)
         entry = dict(id=src, name=label, country=cc, live=live, has_charging=has_charging, cadence_min=CADENCE_MIN.get(src, 15),
                      operational_only=src in OPERATIONAL_ONLY)

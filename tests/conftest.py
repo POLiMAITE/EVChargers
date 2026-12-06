@@ -9,7 +9,7 @@ import socket
 
 import pytest
 
-SECRETS = ("REVE_API_KEY", "REVE_API_KEY_2", "REVE_API_KEY_3", "HF_TOKEN", "HF_REPO", "S3_KEY_ID", "S3_SECRET", "S3_BUCKET")
+SECRETS = ("KR_API_KEY", "REVE_API_KEY", "REVE_API_KEY_2", "REVE_API_KEY_3", "HF_TOKEN", "HF_REPO", "S3_KEY_ID", "S3_SECRET", "S3_BUCKET")
 
 
 def _clean():

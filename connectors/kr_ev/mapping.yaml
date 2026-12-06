@@ -1,0 +1,11 @@
+# Corea del Sur, K-eco (Agencia de Medio Ambiente de Corea) via data.go.kr, campo `stat` de getChargerInfo.
+# PENDIENTE DE VERIFICAR con una respuesta real (probes/kr_probe.py): la pagina del dataset no lista el significado de los codigos.
+# Significados segun la documentacion habitual de la API: 1 error de comunicacion, 2 en espera (libre), 3 cargando,
+# 4 operacion suspendida, 5 en mantenimiento, 9 estado desconocido. Cualquier otro valor se guarda tal cual como UNKNOWN.
+status:
+  "1": UNKNOWN
+  "2": AVAILABLE
+  "3": CHARGING
+  "4": OUT_OF_ORDER
+  "5": OUT_OF_ORDER
+  "9": UNKNOWN

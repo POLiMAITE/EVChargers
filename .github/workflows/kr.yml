@@ -1,0 +1,33 @@
+name: kr
+# Corea del Sur (K-eco / data.go.kr). PREPARADO, SIN ACTIVAR: solo se lanza a mano (workflow_dispatch) hasta que exista la clave
+# KR_API_KEY, se haya pasado probes/kr_probe.py y se confirmen los codigos de estado. Para activarlo, descomentar el cron (ver
+# docs/KOREA_SETUP.md, paso 5). El barrido completo son ~40 paginas de 9999 filas: se programa cada 2 h para cuidar la cuota diaria.
+on:
+  # schedule:
+  #   - cron: "20 */2 * * *"
+  workflow_dispatch:
+    inputs:
+      layer:
+        description: "Capa a capturar"
+        type: choice
+        options: [dynamic, static]
+        default: dynamic
+permissions:
+  contents: read
+concurrency:
+  group: datalogger-kr
+  cancel-in-progress: false
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements.txt
+      - run: python -m jobs.run ${{ inputs.layer || 'dynamic' }} --sources kr_ev
+        env:
+          HF_REPO: ${{ secrets.HF_REPO }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          KR_API_KEY: ${{ secrets.KR_API_KEY }}

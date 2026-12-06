@@ -297,9 +297,9 @@ def test_fichero_borrado_por_la_compactacion_no_rompe_el_ciclo(tmp_path):
     assert cdc.load_state(st, prefix)["a"] == (2, "B")
 
 
-def test_solo_reve_activa_el_enfriamiento():
+def test_solo_las_fuentes_con_cuota_estricta_activan_el_enfriamiento():
     from jobs.run import REGISTRY
-    assert {n for n, c in REGISTRY.items() if c.cooldown_on_429} == {"es_reve"}
+    assert {n for n, c in REGISTRY.items() if c.cooldown_on_429} == {"es_reve", "kr_ev"}
 
 
 def test_tombstone_solo_si_falta_en_dos_barridos_seguidos(tmp_path):
@@ -328,7 +328,7 @@ def test_force_keyframe_tambien_acepta_una_caida_intradia(tmp_path, monkeypatch)
 
 def test_solo_las_fuentes_paginadas_confirman_desapariciones():
     from jobs.run import REGISTRY
-    assert {n for n, c in REGISTRY.items() if c.confirm_missing} == {"es_reve", "de_mobidata"}
+    assert {n for n, c in REGISTRY.items() if c.confirm_missing} == {"es_reve", "de_mobidata", "kr_ev"}
 
 
 def test_perfil_horario_guarda_la_edad_y_el_patron_semanal_descarta_las_antiguas(tmp_path):
