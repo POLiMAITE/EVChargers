@@ -1,5 +1,11 @@
 # Changelog (más reciente arriba)
 
+## 2026-12-06 (limpieza de la página principal)
+- **«Fuentes y licencias» sale de la página principal**: vive solo en la metodología (`metodologia.html#fuentes`). El pie queda en un párrafo con las atribuciones obligatorias (incluida Red Eléctrica de España y OpenStreetMap) y los enlaces a fuentes y licencias, metodología y código. Se eliminan las «Notas de lectura» del pie (su contenido ya está en la metodología).
+- **Calidad de los datos compacta:** una fila por fuente con un cuadro por día (✓ ! ✕, no solo color) y la cobertura media, en lugar de 21 filas.
+- Textos introductorios más cortos; nota del mapa reducida a lo esencial. La página pasa de ~6.150 px a ~4.900 px de alto en escritorio.
+- Las traducciones sin uso se eliminan automáticamente (9 claves menos). Tests: 85.
+
 ## 2026-12-06 (selector de idioma)
 - El selector de idioma pasa a ser un **menú desplegable propio con bandera** (SVG propios: los emoji de bandera no se ven en Windows), nombre del idioma, marca de selección y animación suave. Accesible: botón con `aria-haspopup`/`aria-expanded`, lista `listbox`, teclado (↑ ↓ Inicio Fin Intro Espacio Esc Tab), cierre al pulsar fuera y foco devuelto al botón. Probado en claro/oscuro, escritorio/móvil, axe 0 violaciones con el menú abierto.
 

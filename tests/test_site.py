@@ -115,12 +115,24 @@ def test_contraste_de_los_numeros_de_apartado_usa_el_color_de_enlace():
     assert ".sec .num,.subsec .num{color:var(--link)" in CSS
 
 
-def test_pie_con_tabla_de_fuentes_y_atribuciones_obligatorias():
-    js = (SITE / "i18n.js").read_text(encoding="utf-8")
+def test_fuentes_y_licencias_viven_en_la_metodologia_y_el_pie_solo_atribuye():
     html = (SITE / "index.html").read_text(encoding="utf-8")
-    assert 'id="srcBody"' in html[html.index("<footer>"):]  # la tabla se genera desde i18n.js (una sola lista)
-    for txt in ("OpenStreetMap", "Red Eléctrica de España", "Bundesamt für Energie", "MobiData BW", "NDW", "TII", "Fintraffic", "Via Lietuva", "DGT", "IRVE"):
+    met = (SITE / "metodologia.html").read_text(encoding="utf-8")
+    js = (SITE / "i18n.js").read_text(encoding="utf-8")
+    pie = html[html.index("<footer>"):html.index("</footer>")]
+    assert 'id="srcBody"' not in html and 'id="srcBody"' in met and 'id="fuentes"' in met  # la tabla ya no esta en la pagina principal
+    assert len(pie) < 1200 and "<table" not in pie and "metodologia.html#fuentes" in pie
+    for txt in ("Red Eléctrica de España", "OpenStreetMap", "NDW", "TII", "Fintraffic", "Via Lietuva", "MobiData BW", "BFE", "DGT", "IRVE"):
+        assert txt in pie, txt  # atribuciones obligatorias que se mantienen visibles
+    for txt in ("Bundesamt für Energie", "MobiData BW", "Via Lietuva", "Licence Ouverte"):
         assert txt in js, txt
+
+
+def test_calidad_compacta_una_fila_por_fuente_con_un_cuadro_por_dia():
+    app = (SITE / "app.js").read_text(encoding="utf-8")
+    css = (SITE / "style.css").read_text(encoding="utf-8")
+    assert '"q.h.days"' in app and 'class:"qd q-"' in app and ".qd.q-ok" in css and ".qd.q-bad" in css
+    assert "✓" in app and "✕" in app  # el estado no depende solo del color
 
 
 def _i18n():

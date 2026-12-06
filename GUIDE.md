@@ -145,3 +145,4 @@ entre operadores; NAP = Punto de Acceso Nacional (reglamento AFIR de la UE); CDC
 - Los nombres de las fuentes se traducen por su id (`src.<id>`); `build_site.py` sigue entregando el nombre en español como respaldo.
 - La tabla de fuentes y licencias (`SRC_ROWS`) se ordena sola alfabéticamente según el idioma activo.
 - Los CSV mantienen sus cabeceras en español (formato estable para quien ya los use).
+- **Dónde va cada cosa (2026-12-06):** la página principal solo lleva datos y gráficas; fuentes, licencias, definiciones y limitaciones van en `metodologia.html` (la tabla de fuentes se genera desde `SRC_ROWS`). El pie de `index.html` es un único párrafo de atribuciones; no vuelvas a poner tablas ni notas largas ahí.

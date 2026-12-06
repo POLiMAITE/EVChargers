@@ -34,7 +34,7 @@
 
   <section class="block" id="resumen" aria-labelledby="h-resumen">
     <h2 class="sec" id="h-resumen"><span class="num">1</span><span data-i18n="s1">Resumen por fuente</span></h2>
-    <p class="lead" data-i18n="s1.lead">Una ficha por país o fuente con el último estado conocido. Cada fuente declara lo que sabe: algunas distinguen «cargando», otras solo «ocupado» o «operativo».</p>
+    <p class="lead" data-i18n="s1.lead">Último estado conocido de cada fuente. Algunas distinguen «cargando»; otras solo «ocupado» u «operativo».</p>
     <h3 class="subsec"><span class="num">1.1</span><span data-i18n="s11">Estado en vivo</span></h3>
     <div class="grid kpis" id="kpis"><div class="card skel"></div><div class="card skel"></div><div class="card skel"></div></div>
     <h3 class="subsec" id="h-cat"><span class="num">1.2</span><span data-i18n="s12">Solo catálogo</span></h3>
@@ -55,7 +55,7 @@
       <div id="map" role="application" aria-label="Mapa interactivo de estaciones de recarga" data-i18n-attr="aria-label=map.aria"></div>
       <div class="legend" id="legend"></div>
       <p class="err" id="mapmsg" role="status"></p>
-      <p class="sub note" data-i18n="map.note">Francia solo tiene catálogo (sin estado en vivo). Tu ubicación solo se usa en tu navegador para centrar el mapa; no se envía a ningún sitio.</p>
+      <p class="sub note" data-i18n="map.note">Tu ubicación solo se usa en tu navegador para centrar el mapa; no se envía a ningún sitio.</p>
     </section>
   </section>
 
@@ -83,7 +83,7 @@
     <h2 class="sec" id="h-cal"><span class="num">5</span><span data-i18n="s5">Calidad de los datos</span></h2>
     <section class="card" id="qualityCard">
       <h3 class="subsec"><span class="num">5.1</span><span data-i18n="s51">Capturas correctas por día</span></h3>
-      <p class="sub" data-i18n="s51.p">Capturas correctas frente a las esperadas (últimos 7 días). Un día con pocas capturas significa que GitHub retrasó o se saltó ejecuciones; los datos de ese día tienen menos resolución temporal.</p>
+      <p class="sub" data-i18n="s51.p">Capturas correctas frente a las esperadas, por día. Si hay pocas, GitHub retrasó o se saltó ejecuciones y ese día tiene menos resolución.</p>
       <div id="qTable" class="scrollx" tabindex="0" role="region" aria-label="Capturas por día (desplazable)" data-i18n-attr="aria-label=q.scroll.aria"></div>
     </section>
   </section>
@@ -97,33 +97,13 @@
     </section>
     <section class="card">
       <h3 class="subsec"><span class="num">6.2</span><span data-i18n="s62">Descargas (CSV)</span></h3>
-      <p class="sub" data-i18n="s62.p" data-i18n-html>Solo datos agregados por fuente, los mismos que se muestran aquí. Los datos en bruto no se redistribuyen mientras las licencias de cada fuente no lo permitan (ver <a href="metodologia.html">metodología</a>).</p>
+      <p class="sub" data-i18n="s62.p" data-i18n-html>Solo datos agregados por fuente. Los datos en bruto no se redistribuyen (ver <a href="metodologia.html">metodología</a>).</p>
       <div class="controls"><button class="chip" id="dlSum" type="button" data-i18n="dl.sum">Resumen por fuente</button><button class="chip" id="dlSer" type="button" data-i18n="dl.ser">Series de las últimas 24 h</button></div>
     </section>
   </section>
 </main>
 <footer>
-  <section class="fsec" aria-labelledby="h-notas">
-    <h2 class="fh" id="h-notas" data-i18n="f.notes">Notas de lectura</h2>
-    <ul>
-      <li data-i18n="f.def" data-i18n-html><b>Definiciones.</b> «Cargando» solo existe en las fuentes que lo distinguen (Países Bajos, Irlanda, Finlandia, Lituania y Alemania). Suiza solo informa «ocupado» (coches cargando y aparcados) y España, «operativo» o «fuera de servicio». Los puntos retirados o planificados no se cuentan.</li>
-      <li data-i18n="f.freq" data-i18n-html><b>Frecuencia.</b> Captura nominal cada 15 min (Alemania, cada 3 h; España, cada 30 min). GitHub puede retrasarla. La página se regenera cada ~30 min y muestra siempre la hora de la última captura correcta de cada fuente.</li>
-      <li data-i18n="f.agg" data-i18n-html><b>Datos agregados.</b> Esta web solo muestra datos agregados por ubicación o por país. El catálogo de España y Francia se actualiza a diario.</li>
-    </ul>
-  </section>
-  <section class="fsec" aria-labelledby="h-fuentes">
-    <h2 class="fh" id="h-fuentes" data-i18n="f.src">Fuentes y licencias</h2>
-    <div class="scrollx" tabindex="0" role="region" aria-label="Fuentes y licencias (desplazable)" data-i18n-attr="aria-label=f.scroll.aria">
-    <table class="src">
-      <thead><tr><th scope="col" data-i18n="th.scope">Ámbito</th><th scope="col" data-i18n="th.source">Fuente</th><th scope="col" data-i18n="th.lic">Licencia o condiciones</th></tr></thead>
-      <tbody id="srcBody"></tbody>
-    </table>
-    </div>
-  </section>
-  <section class="fsec" aria-labelledby="h-mas">
-    <h2 class="fh" id="h-mas" data-i18n="f.more">Más información</h2>
-    <p data-i18n="f.links" data-i18n-html><a href="metodologia.html">Metodología, limitaciones y cómo citar</a> · <a href="https://github.com/POLiMAITE/EVChargers">Código en GitHub</a></p>
-  </section>
+  <p class="fline" data-i18n="f.line" data-i18n-html>Datos: NDW, TII/ZEVI, Fintraffic, Via Lietuva, MobiData BW, BFE, DGT, <b>Red Eléctrica de España (Mapa REVE)</b> y Base nationale des IRVE. Mapa © colaboradores de <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. <a href="metodologia.html#fuentes">Fuentes y licencias</a> · <a href="metodologia.html">Metodología</a> · <a href="https://github.com/POLiMAITE/EVChargers">Código</a></p>
 </footer>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" integrity="sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj" crossorigin="anonymous"></script>
 <script src="i18n.js"></script>

@@ -187,13 +187,13 @@ function weekly(){const W=SUM.weekly||{},ids=Object.keys(W),chips=document.getEl
   const btns=[];ids.forEach(id=>{const src=SUM.sources.find(x=>x.id===id);const b=el("button",{class:"chip",type:"button","aria-pressed":id===first,text:src?SN(src):id});
     b.onclick=()=>{weeklySel=id;btns.forEach(x=>x.setAttribute("aria-pressed",x===b));draw(id)};btns.push(b);chips.append(b)});draw(first)}
 function quality(){const Q=SUM.quality||{},box=document.getElementById("qTable");box.textContent="";
-  const t=el("table"),h=el("tr");["q.h.src","q.h.day","q.h.ok","q.h.cov"].forEach(x=>h.append(el("th",{text:tt(x)})));t.append(h);
-  let any=false;
-  Object.entries(Q).forEach(([id,rows])=>{const src=SUM.sources.find(x=>x.id===id);rows.slice().reverse().forEach(r=>{any=true;
-    const pct=Math.min(100,100*r.ok/r.expected),col=pct>=90?COL.free:pct>=60?"#f0a912":COL.ooo,icon=pct>=90?"✓":pct>=60?"!":"✕";
-    const tr=el("tr");tr.append(el("td",{text:src?SN(src):id}),el("td",{text:r.date}),el("td",{text:`${r.ok} / ${r.expected}`}));
-    const c=el("td",{style:"min-width:160px"});const bar=el("span",{style:`display:inline-block;height:8px;width:${Math.round(pct)}px;max-width:100px;background:${col};border-radius:4px;margin-right:6px;vertical-align:middle`});
-    c.append(bar,`${icon} ${pct.toFixed(0)} %`);tr.append(c);t.append(tr)})});
+  const t=el("table",{class:"qt"}),h=el("tr");["q.h.src","q.h.days","q.h.avg"].forEach(x=>h.append(el("th",{scope:"col",text:tt(x)})));t.append(h);
+  const lvl=p=>p>=90?["ok","✓"]:p>=60?["mid","!"]:["bad","✕"];let any=false;
+  Object.entries(Q).forEach(([id,rows])=>{if(!rows.length)return;any=true;const src=SUM.sources.find(x=>x.id===id),tr=el("tr");
+    tr.append(el("th",{scope:"row",text:src?SN(src):id}));const c=el("td"),box7=el("span",{class:"qdays"});let ok=0,ex=0;
+    rows.forEach(r=>{const pct=Math.min(100,100*r.ok/r.expected),[k,ic]=lvl(pct);ok+=r.ok;ex+=r.expected;
+      box7.append(el("span",{class:"qd q-"+k,role:"img",title:tt("q.cell",r.date,r.ok,r.expected,pct.toFixed(0)),"aria-label":tt("q.cell",r.date,r.ok,r.expected,pct.toFixed(0)),text:ic}))});
+    c.append(box7);const avg=Math.min(100,100*ok/ex),[k2,ic2]=lvl(avg),a=el("td");a.append(el("span",{class:"qavg q-"+k2,text:`${ic2} ${avg.toFixed(0)} %`}));tr.append(c,a);t.append(tr)});
   if(!any){box.append(el("p",{class:"sub",text:tt("q.none")}));return}box.append(t)}
 const TCOLS=[["t.src",s=>SN(s),"t"],["t.pts",s=>s.evse_total||0],["t.free",s=>s.live?s.pct_available||0:null],["t.chg",s=>s.live&&s.has_charging?s.pct_charging:null],["t.occ",s=>s.live?s.pct_occupied||0:null],["t.ooo",s=>s.live?s.pct_out_of_order||0:null],["t.unk",s=>s.live?s.pct_unknown||0:null],["t.last",s=>s.last_capture_utc?s.last_capture_utc.replace("T"," ").slice(0,16):null,"t"]];
 let tSort={c:0,d:1};
