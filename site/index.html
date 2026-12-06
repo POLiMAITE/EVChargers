@@ -102,13 +102,38 @@
   </section>
 </main>
 <footer>
-  <ul>
-    <li><b>Definiciones.</b> «Cargando» solo existe en fuentes que lo distinguen (Países Bajos, Irlanda). Suiza solo informa «ocupado», que incluye coches cargando y aparcados. Los puntos retirados o planificados no se cuentan.</li>
-    <li><b>Frecuencia.</b> Captura nominal cada 15 min (Alemania, cada 3 horas; España/REVE, cada 30 minutos); GitHub puede retrasarla. La página se regenera cada ~30 min y muestra siempre la hora de la última captura correcta de cada fuente.</li>
-    <li><b>Datos de terceros.</b> Países Bajos: NDW/DOT-NL (<b>licencia en confirmación con NDW</b>). Irlanda: TII/ZEVI (CC BY 4.0). Finlandia: Fintraffic/Digitraffic (licencia a confirmar). Lituania: Via Lietuva (CC BY 4.0, según su documentación). Alemania: <a href="https://mobidata-bw.de">MobiData BW / NVBW</a> (agregador OCPDB; datos de operadores bajo CC0 o CC BY 4.0, p. ej. EnBW, EWE, Tesla, Chargecloud, e-clearing.net, EcoMovement, Wirelane; algunos sin licencia declarada). Cobertura parcial: solo las fuentes con estado en vivo (~50 000 ubicaciones). Suiza: © Bundesamt für Energie BFE, <a href="https://www.ich-tanke-strom.ch">ich-tanke-strom.ch</a> (uso con indicación de la fuente). España: <b>Red Eléctrica de España (Mapa REVE)</b>, fuente del estado operativo y del catálogo (uso no comercial); DGT NAP, <a href="https://creativecommons.org/licenses/by/4.0/deed.es">CC BY 4.0</a>. Francia: Base nationale des IRVE, <a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence/">Licence Ouverte</a>. Datos agregados por ubicación; el catálogo de España y Francia se actualiza a diario.</li>
-    <li><b>Fuentes.</b> NDW / DOT-NL (Países Bajos), TII / ZEVI (Irlanda), BFE – ich-tanke-strom.ch (Suiza, atribución obligatoria), Red Eléctrica de España – Mapa REVE y DGT NAP (España, CC BY), Base nationale des IRVE (Francia, Licence Ouverte). Mapa © colaboradores de <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>.</li>
-    <li><a href="metodologia.html">Metodología, limitaciones, fuentes y cómo citar</a>. Código: <a href="https://github.com/POLiMAITE/EVChargers">github.com/POLiMAITE/EVChargers</a>.</li>
-  </ul>
+  <section class="fsec" aria-labelledby="h-notas">
+    <h2 class="fh" id="h-notas">Notas de lectura</h2>
+    <ul>
+      <li><b>Definiciones.</b> «Cargando» solo existe en las fuentes que lo distinguen (Países Bajos, Irlanda, Finlandia, Lituania y Alemania). Suiza solo informa «ocupado» (coches cargando y aparcados) y España, «operativo» o «fuera de servicio». Los puntos retirados o planificados no se cuentan.</li>
+      <li><b>Frecuencia.</b> Captura nominal cada 15 min (Alemania, cada 3 h; España, cada 30 min). GitHub puede retrasarla. La página se regenera cada ~30 min y muestra siempre la hora de la última captura correcta de cada fuente.</li>
+      <li><b>Datos agregados.</b> Esta web solo muestra datos agregados por ubicación o por país. El catálogo de España y Francia se actualiza a diario.</li>
+    </ul>
+  </section>
+  <section class="fsec" aria-labelledby="h-fuentes">
+    <h2 class="fh" id="h-fuentes">Fuentes y licencias</h2>
+    <div class="scrollx" tabindex="0" role="region" aria-label="Fuentes y licencias (desplazable)">
+    <table class="src">
+      <thead><tr><th scope="col">Ámbito</th><th scope="col">Fuente</th><th scope="col">Licencia o condiciones</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Mapa base</th><td>© colaboradores de <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a></td><td>ODbL</td></tr>
+        <tr><th scope="row">Países Bajos</th><td>NDW / DOT-NL</td><td>Licencia en confirmación con NDW</td></tr>
+        <tr><th scope="row">Irlanda</th><td>TII / ZEVI</td><td>CC BY 4.0</td></tr>
+        <tr><th scope="row">Finlandia</th><td>Fintraffic / Digitraffic</td><td>A confirmar</td></tr>
+        <tr><th scope="row">Lituania</th><td>Via Lietuva</td><td>CC BY 4.0 (según su documentación)</td></tr>
+        <tr><th scope="row">Alemania</th><td><a href="https://mobidata-bw.de">MobiData BW / NVBW</a> (agregador OCPDB). Cobertura parcial: solo ubicaciones con estado en vivo</td><td>CC0 o CC BY 4.0 según el operador (EnBW, EWE, Tesla, Chargecloud, e-clearing.net, EcoMovement, Wirelane…); algunos sin licencia declarada</td></tr>
+        <tr><th scope="row">Suiza</th><td>© Bundesamt für Energie BFE, <a href="https://www.ich-tanke-strom.ch">ich-tanke-strom.ch</a></td><td>Uso con indicación de la fuente (atribución obligatoria)</td></tr>
+        <tr><th scope="row">España</th><td><b>Red Eléctrica de España — Mapa REVE</b>: estado operativo y catálogo</td><td>Uso no comercial y mención obligatoria de la fuente</td></tr>
+        <tr><th scope="row">España (catálogo)</th><td>DGT — Punto de Acceso Nacional (NAP)</td><td><a href="https://creativecommons.org/licenses/by/4.0/deed.es">CC BY 4.0</a></td></tr>
+        <tr><th scope="row">Francia</th><td>Base nationale des IRVE (solo catálogo)</td><td><a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence/">Licence Ouverte</a></td></tr>
+      </tbody>
+    </table>
+    </div>
+  </section>
+  <section class="fsec" aria-labelledby="h-mas">
+    <h2 class="fh" id="h-mas">Más información</h2>
+    <p><a href="metodologia.html">Metodología, limitaciones y cómo citar</a> · <a href="https://github.com/POLiMAITE/EVChargers">Código en GitHub</a></p>
+  </section>
 </footer>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" integrity="sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj" crossorigin="anonymous"></script>
 <script src="app.js"></script>

@@ -1,5 +1,8 @@
 # Changelog (más reciente arriba)
 
+## 2026-12-06 (pie)
+- Pie de página reorganizado en tres apartados (Notas de lectura, Fuentes y licencias, Más información). Las fuentes y licencias pasan a una tabla ordenada (mapa base, países, España y catálogo DGT) que incluye Finlandia, Lituania y Alemania, antes ausentes de la lista de fuentes.
+
 ## 2026-12-06 (autoauditoría)
 - **Captura casi continua:** `dynamic.yml` hace 4 ciclos por ejecución (14 min entre ellos, ~48 min); con una ejecución en curso y otra en cola (cron `2,32`) la captura se acerca a 15 min aunque GitHub salte disparos.
 - **Accesibilidad (axe-core 4.10, WCAG 2.1 AA, 8 combinaciones página × tema × viewport): 0 violaciones.** Corregidos: contraste de los números de apartado, enlace de atribución del mapa, regiones desplazables sin foco de teclado, favicon 404 en la metodología.

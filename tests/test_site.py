@@ -113,3 +113,10 @@ def test_buscador_de_ciudades_es_local_y_sin_servicios_externos():
 
 def test_contraste_de_los_numeros_de_apartado_usa_el_color_de_enlace():
     assert ".sec .num,.subsec .num{color:var(--link)" in CSS
+
+
+def test_pie_con_tabla_de_fuentes_y_atribuciones_obligatorias():
+    html = (SITE / "index.html").read_text(encoding="utf-8")
+    pie = html[html.index("<footer>"):]
+    for txt in ("OpenStreetMap", "Red Eléctrica de España", "Bundesamt für Energie", "MobiData BW", "NDW", "TII", "Fintraffic", "Via Lietuva", "DGT", "IRVE"):
+        assert txt in pie, txt

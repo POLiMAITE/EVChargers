@@ -162,3 +162,14 @@ th[aria-sort=ascending],th[aria-sort=descending]{color:var(--ink)}
 .search{font:inherit;font-size:13px;color:var(--ink);background:var(--surface);border:1px solid var(--border);border-radius:999px;padding:6px 14px;min-width:190px}
 .search:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 @media (max-width:640px){.mapact{width:100%}.search{flex:1;min-width:0}}
+
+/* ---- pie de página por apartados ---- */
+footer{display:grid;gap:22px}
+.fsec{min-width:0}
+.fh{font-size:15px;margin:0 0 8px;font-weight:620;color:var(--ink)}
+.src{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--border);border-radius:var(--r);overflow:hidden}
+.src th,.src td{text-align:left;vertical-align:top;white-space:normal;padding:9px 12px;font-size:13px;font-weight:400}
+.src thead th{color:var(--ink2);font-weight:600;font-size:12px}
+.src tbody th{color:var(--ink);font-weight:600;white-space:nowrap}
+.src td:first-child{text-align:left}
+@media (max-width:640px){.src tbody th{white-space:normal}}
