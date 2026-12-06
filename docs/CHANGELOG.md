@@ -1,5 +1,9 @@
 # Changelog (más reciente arriba)
 
+## 2026-12-06 (mapa y tarjetas)
+- **Tarjetas de fuente con barra apilada** (libres / cargando u ocupados / fuera de servicio / desconocido) y leyenda compacta con formas y porcentajes, en lugar de cuatro filas: la tarjeta mide ~275 px frente a ~365 px. La barra lleva el desglose en su etiqueta accesible.
+- **Mapa a ancho completo y más alto** (74 % de la ventana). Los filtros pasan a un **panel flotante** sobre el mapa (botón «Filtros» con insignia del número de filtros activos, Esc cierra y devuelve el foco), junto al buscador y «Mi ubicación». Se elimina el subapartado 2.1 «Filtros» (queda 2.1 «Mapa interactivo»). axe 0 violaciones con el panel abierto. Tests: 88.
+
 ## 2026-12-06 (cabecera compacta)
 - **Se elimina la cabecera enorme** (banda con titular de 38 px, subtítulo, cuatro tarjetas grandes y menús debajo, ~460 px). Ahora hay **una sola barra superior fija de ~55 px** con la marca, las 5 pestañas y los controles (Metodología, Código, idioma, tema). El titular pasa a un título normal de 26 px con el subtítulo y el sello de frescura en una línea, y las cifras globales a una **tira compacta** de 4 valores (las notas pasan a tooltip y lectores de pantalla; «techo teórico» queda en la propia etiqueta de la potencia).
 - Metodología usa la misma barra. En móvil la marca se reduce al logo para que la barra ocupe dos filas (controles y pestañas). La página principal mide 1.170 px (escritorio) frente a los ~4.640 px del scroll largo. axe 0 violaciones en los tres idiomas. Tests: 87.

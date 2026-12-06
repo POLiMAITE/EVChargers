@@ -56,6 +56,9 @@ function header(){const g=SUM.generated_utc;if(!g)return;const[i,t]=health(g);
   document.getElementById("gen").textContent=`${i} ${tt("gen",ago(g))}`;
   document.getElementById("genAbs").textContent=new Date(g).toLocaleString(LOC[LANG],{dateStyle:"medium",timeStyle:"short"})+" "+tt("local")}
 
+function statusBlock(c,rows){const bar=el("div",{class:"sbar",role:"img","aria-label":rows.map(([n,v])=>tt(n)+" "+v.toFixed(1)+" %").join(", ")});
+  rows.forEach(([n,v,col])=>{if(v>0)bar.append(el("span",{style:`width:${v}%;background:${col}`}))});c.append(bar);
+  const g=el("div",{class:"slegend"});rows.forEach(([n,v,col])=>{const r=el("div",{class:"sl"}),l=el("span");l.append(dotEl(col,n),tt(n));r.append(l,el("b",{text:v.toFixed(1)+" %"}));g.append(r)});c.append(g)}
 function kpis(){const box=document.getElementById("kpis"),cat=document.getElementById("kpisCat"),cats=[];box.textContent="";cat.textContent="";
   SUM.sources.forEach(s=>{const c=el("div",{class:"card kpi"});
     c.append(el("h3",{text:SN(s)}));
@@ -63,12 +66,12 @@ function kpis(){const box=document.getElementById("kpis"),cat=document.getElemen
     else if(s.live){const[i,t]=health(s.last_capture_utc,s.cadence_min);
       c.append(el("div",{class:"lbl",text:tt("kpi.last",i,t,ago(s.last_capture_utc)||"—")}));
       if(s.operational_only){c.append(el("div",{class:"big",text:tt("kpi.op",(s.pct_operational||0).toFixed(1))}));c.append(el("div",{class:"lbl",text:tt("kpi.opnote",fmt.format(s.evse_total))}));
-        [["lbl.op",s.pct_operational||0,COL.free],["lbl.ooo",s.pct_out_of_order,COL.ooo],["lbl.unk",s.pct_unknown,COL.nodata]].forEach(([n,v,col])=>{const r=el("div",{class:"row"});const l=el("span");l.append(dotEl(col,n),tt(n));r.append(l,el("b",{text:v.toFixed(1)+" %"}));c.append(r)});
+        statusBlock(c,[["lbl.op",s.pct_operational||0,COL.free],["lbl.ooo",s.pct_out_of_order,COL.ooo],["lbl.unk",s.pct_unknown,COL.nodata]]);
         box.append(c);return}
       c.append(el("div",{class:"big",text:s.has_charging?tt("kpi.pctchg",s.pct_charging.toFixed(1)):tt("kpi.pctocc",(s.pct_occupied).toFixed(1))}));
       c.append(el("div",{class:"lbl",text:tt("kpi.of",fmt.format(s.evse_total))}));
       const rows=[["lbl.free",s.pct_available,COL.free],s.has_charging?["lbl.chg",s.pct_charging,COL.busy]:["lbl.occ",s.pct_occupied,COL.busy],["lbl.ooo",s.pct_out_of_order,COL.ooo],["lbl.unk",s.pct_unknown,COL.nodata]];
-      rows.forEach(([n,v,col])=>{const r=el("div",{class:"row"});const l=el("span");l.append(dotEl(col,n),tt(n));r.append(l,el("b",{text:v.toFixed(1)+" %"}));c.append(r)});
+      statusBlock(c,rows);
     }else{cats.push(tt("kpi.catline",SN(s),fmt.format(s.evse_total),fmt.format(s.stations),s.static_date||"—"));return}
     box.append(c)});
   cat.hidden=!cats.length;cat.textContent=cats.length?tt("kpi.catlabel")+" "+cats.join(" · "):""}
@@ -86,7 +89,10 @@ function filters(){
   STATE_KEYS.forEach(k=>mk(fs,SL(k),activeStates.has(k),b=>{activeStates.has(k)?activeStates.delete(k):activeStates.add(k);b.setAttribute("aria-pressed",activeStates.has(k));refresh();fsum()}));
   legend();fsum();
 }
-const fsum=()=>{const e=document.getElementById("fSum");if(e)e.textContent=" · "+(colorMode==="power"?tt("f.mpower"):tt("f.mstate"))+" · "+tt("f.sum",activeStates.size)};
+const fsum=()=>{const n=(activeCountry!=="ALL"?1:0)+(colorMode!=="state"?1:0)+(activeStates.size<4?1:0),e=document.getElementById("fBadge");if(e){e.hidden=!n;e.textContent=n}};
+function initFPanel(){const b=document.getElementById("fBtn"),p=document.getElementById("fPanel");if(!b||!p)return;
+  const set=o=>{p.hidden=!o;b.setAttribute("aria-expanded",o)};b.onclick=()=>set(p.hidden);
+  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!p.hidden){set(false);b.focus()}})}
 function legend(){const lg=document.getElementById("legend");lg.textContent="";
   const items=colorMode==="power"?POW.map(x=>[x[1],tt(x[2])]).concat([["#8a8a8a",tt("pow.unk")]]):STATE_KEYS.map(k=>[COL[k],SL(k),{free:"",busy:"sq",ooo:"di",nodata:"ring"}[k]]);
   items.forEach(([c,t,k])=>{const s=el("span");s.append(el("span",{class:"dot"+(k?" "+k:""),style:`background:${c}`}),t);lg.append(s)})}
@@ -235,5 +241,6 @@ function initTabs(){const fromHash=()=>{const h=location.hash.slice(1).toLowerCa
     b.onkeydown=e=>{const k=e.key;let n=null;if(k==="ArrowRight")n=(i+1)%TABS.length;else if(k==="ArrowLeft")n=(i-1+TABS.length)%TABS.length;else if(k==="Home")n=0;else if(k==="End")n=TABS.length-1;if(n!==null){e.preventDefault();showTab(TABS[n],true)}}});
   window.addEventListener("hashchange",()=>showTab(fromHash()));showTab(fromHash())}
 initTabs();
+initFPanel();
 window.onLang=()=>{if(!SUM)return;document.getElementById("mapmsg").textContent="";header();hero();kpis();filters();charts();weekly();quality();table();fillCities()};
 load();setInterval(()=>{if(SUM)header()},60000);setInterval(()=>{if(!document.hidden&&SUM)softRefresh()},600000);document.addEventListener("visibilitychange",()=>{if(!document.hidden&&SUM&&Date.now()-new Date(SUM.generated_utc)>900000)softRefresh()});

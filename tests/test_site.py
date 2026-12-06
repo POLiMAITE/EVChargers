@@ -214,13 +214,20 @@ def test_selector_de_idioma_con_banderas_svg_y_teclado():
         assert c in css
 
 
-def test_filtros_de_color_y_estado_plegados_y_catalogo_en_una_linea():
+def test_filtros_en_panel_flotante_sobre_el_mapa_y_catalogo_en_una_linea():
     html = (SITE / "index.html").read_text(encoding="utf-8")
     app = (SITE / "app.js").read_text(encoding="utf-8")
-    assert '<details class="fmore" id="fMore">' in html and 'id="fCountry"' in html.split('<details class="fmore"')[0]  # el pais sigue visible
+    assert 'id="fBtn"' in html and 'id="fPanel"' in html and 'class="mapui"' in html and "<details" not in html
+    assert html.index('id="map"') < html.index('id="fPanel"')  # el panel va superpuesto al mapa
     assert 'id="kpisCat"' in html and "h-cat" not in html and "h-cat" not in app
-    assert "kpi.runs" not in app  # la fila «Capturas 24 h» ya esta en el apartado de calidad
-    assert "fsum()" in app
+    assert "kpi.runs" not in app and "fsum()" in app and "function initFPanel" in app
+
+
+def test_tarjetas_con_barra_apilada_y_leyenda_con_formas():
+    app = (SITE / "app.js").read_text(encoding="utf-8")
+    css = (SITE / "style.css").read_text(encoding="utf-8")
+    assert "function statusBlock" in app and 'class:"sbar"' in app and 'class:"slegend"' in app and "dotEl(col,n)" in app
+    assert ".sbar{" in css and ".slegend{" in css
 
 
 def test_cabecera_compacta_una_sola_barra_con_marca_pestanas_y_controles():
