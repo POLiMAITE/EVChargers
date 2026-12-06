@@ -102,7 +102,7 @@ function paint(){if(!map||!map.getLayer("pt"))return;
 function features(){const f=[];for(const p of PTS){if(activeCountry!=="ALL"&&String(p[2])!==activeCountry)continue;const st=stateOf(p);if(!activeStates.has(st))continue;
   f.push({type:"Feature",geometry:{type:"Point",coordinates:[p[1],p[0]]},properties:{st,src:p[2],tot:p[3],av:p[4],chg:p[5],occ:p[6],ooo:p[7],unk:p[8],kw:p[9]}})}return{type:"FeatureCollection",features:f}}
 function initMap(){
-  map=new maplibregl.Map({container:"map",center:[8,49],zoom:4,minZoom:3,maxBounds:[[-32,22],[45,74]],style:{version:8,sources:{osm:{type:"raster",tiles:["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],tileSize:256,attribution:"© OpenStreetMap"}},layers:[{id:"osm",type:"raster",source:"osm"}]}});
+  map=new maplibregl.Map({container:"map",center:[8,49],zoom:4,minZoom:1,style:{version:8,sources:{osm:{type:"raster",tiles:["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],tileSize:256,attribution:"© OpenStreetMap"}},layers:[{id:"osm",type:"raster",source:"osm"}]}});
   map.addControl(new maplibregl.NavigationControl({showCompass:false}));
   map.on("error",e=>{const m=document.getElementById("mapmsg");if(m&&e&&e.error&&!m.dataset.shown){m.dataset.shown=1;m.textContent="Aviso: el mapa de fondo no se pudo cargar completamente; los puntos pueden verse sin mapa."}});
   map.on("load",()=>{

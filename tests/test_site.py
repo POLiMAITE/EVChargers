@@ -98,7 +98,7 @@ def test_la_rejilla_principal_no_desborda_en_movil():
     assert "grid-template-columns:minmax(0,1fr)" in css and ".grid>*,.card,.block{min-width:0}" in css
 
 
-def test_el_mapa_dibuja_el_numero_de_los_grupos_y_limita_el_zoom_a_europa():
+def test_el_mapa_dibuja_el_numero_de_los_grupos_y_se_puede_navegar_por_todo_el_mundo():
     app = (SITE / "app.js").read_text(encoding="utf-8")
     assert "styleimagemissing" in app and '"icon-image":["concat","cl-"' in app
-    assert "maxBounds" in app and "minZoom:3" in app
+    assert "maxBounds" not in app  # el usuario quiere poder recorrer todo el planeta

@@ -2,7 +2,7 @@
 
 ## 2026-12-06 (mapa)
 - **Puntos en el océano:** el catálogo de Francia incluía territorios de ultramar (Polinesia, Reunión, Guadalupe, Nueva Caledonia; 255 ubicaciones) y había 2 puntos con coordenadas erróneas en el golfo de Vizcaya y el Canal. `core/clean.BOXES` limita Francia a la metropolitana y Córcega y España a península, Baleares, Canarias, Ceuta y Melilla; `isolated_mask` descarta puntos a más de 100 km de cualquier otro (exentos: Laponia y Ceuta/Melilla).
-- **Mapa:** los grupos muestran su número (icono dibujado en canvas, sin servidor de tipografías), el zoom y el desplazamiento se limitan a Europa y Canarias.
+- **Mapa:** los grupos muestran su número (icono dibujado en canvas, sin servidor de tipografías), la vista inicial es Europa pero se puede navegar por todo el mundo (sin límites de zoom ni de desplazamiento).
 
 ## 2026-12-06 (web v3)
 - **Estructura:** la página se organiza en 6 apartados numerados con subapartados (1 Resumen, 2 Mapa, 3 Evolución, 4 Patrón semanal, 5 Calidad, 6 Datos y descargas) y un índice fijo arriba.
