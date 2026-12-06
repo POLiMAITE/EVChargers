@@ -1,7 +1,8 @@
 name: dynamic-15min
-# Medido el 2026-12-05: el cron de GitHub ejecutaba solo ~25 % de las capturas previstas (*/15). Cada ejecucion programada hace ahora
-# 2 capturas separadas por 15 min dentro del mismo job, y se programa dos veces por hora (redundancia): la cadencia
-# real se acerca a 15 min aunque GitHub salte ejecuciones. La concurrencia las encola; ingestion_runs deja constancia.
+# Medido el 2026-12-05/06: el cron de GitHub ejecutaba solo ~25-33 % de las capturas previstas (*/15). Cada ejecucion programada hace ahora
+# 4 capturas separadas por 14 min dentro del mismo job (~48 min) y se programa dos veces por hora: la concurrencia deja UNA
+# ejecucion en curso y OTRA en cola, asi que una empieza cuando acaba la anterior y la captura es casi continua (~15 min)
+# aunque GitHub salte disparos. Repo publico: minutos de Actions gratuitos. ingestion_runs deja constancia de cada ciclo.
 on:
   schedule:
     - cron: "2,32 * * * *"
@@ -23,13 +24,13 @@ concurrency:
 jobs:
   capture:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 65
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with: { python-version: "3.12", cache: pip }
       - run: pip install -r requirements.txt
-      - name: "Capturas (cron interno 2 ciclos con 15 min entre ellos, manual o externo 1 ciclo)"
+      - name: "Capturas (cron interno 4 ciclos con 14 min entre ellos, manual o externo 1 ciclo)"
         env:
           HF_REPO: ${{ secrets.HF_REPO }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
@@ -38,7 +39,7 @@ jobs:
           SOURCES: ${{ inputs.sources }}
         run: |
           case ",$SOURCES," in *,es_reve,*|*,de_mobidata,*) echo "es_reve y de_mobidata tienen su propio workflow (reve.yml / dynamic-slow.yml)"; exit 1;; esac
-          N=1; [ "$EVENT" = schedule ] && N=2
+          N=1; [ "$EVENT" = schedule ] && N=4
           rc=0
           for i in $(seq 1 $N); do
             python -m jobs.run dynamic ${SOURCES:+--sources "$SOURCES"} || rc=1   # un ciclo fallido no impide el siguiente

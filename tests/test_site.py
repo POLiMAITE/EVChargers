@@ -102,3 +102,14 @@ def test_el_mapa_dibuja_el_numero_de_los_grupos_y_se_puede_navegar_por_todo_el_m
     app = (SITE / "app.js").read_text(encoding="utf-8")
     assert "styleimagemissing" in app and '"icon-image":["concat","cl-"' in app
     assert "maxBounds" not in app  # el usuario quiere poder recorrer todo el planeta
+
+
+def test_buscador_de_ciudades_es_local_y_sin_servicios_externos():
+    app = (SITE / "app.js").read_text(encoding="utf-8")
+    html = (SITE / "index.html").read_text(encoding="utf-8")
+    assert 'id="q"' in html and 'list="cities"' in html and "const CITIES=" in app
+    assert "nominatim" not in app.lower() and "geocod" not in html.lower().replace("geocodificacion externo", "")
+
+
+def test_contraste_de_los_numeros_de_apartado_usa_el_color_de_enlace():
+    assert ".sec .num,.subsec .num{color:var(--link)" in CSS

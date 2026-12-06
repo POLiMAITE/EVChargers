@@ -50,7 +50,7 @@
       <div class="controls" id="fState" role="group" aria-label="Estado"></div>
     </section>
     <section class="card">
-      <div class="maphead"><h3 class="subsec"><span class="num">2.2</span>Mapa interactivo</h3><button class="chip" id="locate" type="button">Mi ubicación</button></div>
+      <div class="maphead"><h3 class="subsec"><span class="num">2.2</span>Mapa interactivo</h3><div class="mapact"><input class="search" id="q" type="search" list="cities" placeholder="Buscar ciudad…" aria-label="Buscar ciudad en el mapa" autocomplete="off"><datalist id="cities"></datalist><button class="chip" id="locate" type="button">Mi ubicación</button></div></div>
       <div id="map" role="application" aria-label="Mapa interactivo de estaciones de recarga"></div>
       <div class="legend" id="legend"></div>
       <p class="err" id="mapmsg" role="status"></p>
@@ -74,7 +74,7 @@
       <h3 class="subsec"><span class="num">4.1</span>Mapa de calor por día y hora</h3>
       <p class="sub" id="wDesc">Porcentaje medio por día de la semana y hora (UTC). Se va completando con los días que se acumulan.</p>
       <div class="controls" id="wSrc" role="group" aria-label="Fuente del patrón semanal"></div>
-      <div id="wGrid" class="scrollx"></div><div class="sub note" id="wNote"></div>
+      <div id="wGrid" class="scrollx" tabindex="0" role="region" aria-label="Patrón semanal (desplazable)"></div><div class="sub note" id="wNote"></div>
     </section>
   </section>
 
@@ -83,7 +83,7 @@
     <section class="card" id="qualityCard">
       <h3 class="subsec"><span class="num">5.1</span>Capturas correctas por día</h3>
       <p class="sub">Capturas correctas frente a las esperadas (últimos 7 días). Un día con pocas capturas significa que GitHub retrasó o se saltó ejecuciones; los datos de ese día tienen menos resolución temporal.</p>
-      <div id="qTable" class="scrollx"></div>
+      <div id="qTable" class="scrollx" tabindex="0" role="region" aria-label="Capturas por día (desplazable)"></div>
     </section>
   </section>
 
@@ -92,7 +92,7 @@
     <section class="card" id="tableCard" tabindex="-1">
       <h3 class="subsec"><span class="num">6.1</span>Tabla comparativa</h3>
       <p class="sub">Pulsa el encabezado de una columna para ordenar.</p>
-      <div id="table" class="scrollx"></div>
+      <div id="table" class="scrollx" tabindex="0" role="region" aria-label="Tabla comparativa (desplazable)"></div>
     </section>
     <section class="card">
       <h3 class="subsec"><span class="num">6.2</span>Descargas (CSV)</h3>

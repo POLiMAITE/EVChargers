@@ -118,7 +118,7 @@ footer li b:first-child{color:var(--ink);display:block;font:620 13px var(--displ
 /* ---------- Páginas de texto (metodología) ---------- */
 .doc{max-width:860px;display:block}
 .doc h2{font-size:20px;margin:28px 0 8px;font-weight:620}
-.doc h2 .num{color:var(--brand);margin-right:8px;font-variant-numeric:tabular-nums}
+.doc h2 .num{color:var(--link);margin-right:8px;font-variant-numeric:tabular-nums}
 .doc .card{margin:0 0 4px}.doc .tw td:first-child,.doc .tw th:first-child{white-space:nowrap}.doc .tw>.sub{margin-top:12px;font-size:13px}
 .doc p{margin:0 0 10px;max-width:70ch}.doc ul{margin:0;padding-left:20px}.doc li{margin:6px 0;max-width:70ch}
 .doc code{background:var(--grid);padding:1px 6px;border-radius:5px;font-size:13px}
@@ -136,7 +136,7 @@ footer li b:first-child{color:var(--ink);display:block;font:620 13px var(--displ
 .grid>*,.card,.block{min-width:0}
 .block{display:grid;gap:var(--gap);grid-template-columns:minmax(0,1fr);scroll-margin-top:56px}
 .sec{font-size:22px;margin:0;font-weight:640;display:flex;align-items:baseline;gap:10px}
-.sec .num,.subsec .num{color:var(--brand);font-variant-numeric:tabular-nums;font-weight:600}
+.sec .num,.subsec .num{color:var(--link);font-variant-numeric:tabular-nums;font-weight:600}
 .subsec{font-size:15px;margin:0 0 6px;font-weight:620;display:flex;align-items:baseline;gap:8px}
 .subsec .num{font-size:13px}
 .lead{margin:-4px 0 2px;color:var(--ink2);font-size:14px;max-width:70ch}
@@ -149,10 +149,16 @@ footer li b:first-child{color:var(--ink);display:block;font:620 13px var(--displ
 .toc a{white-space:nowrap;flex:0 0 auto;text-decoration:none;color:var(--ink2);font-size:13px;padding:5px 11px;border-radius:999px;border:1px solid transparent}
 .toc a:hover{border-color:var(--border);color:var(--ink)}
 .toc a:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
-.toc .num{color:var(--brand);margin-right:6px;font-variant-numeric:tabular-nums}
+.toc .num{color:var(--link);margin-right:6px;font-variant-numeric:tabular-nums}
 .sortbtn{all:unset;cursor:pointer;font-weight:inherit;color:inherit;text-align:right;white-space:nowrap}
 .sortbtn:focus-visible{outline:2px solid var(--brand);outline-offset:2px;border-radius:3px}
 th[aria-sort=ascending],th[aria-sort=descending]{color:var(--ink)}
 #tableCard:focus{outline:none}
 .chip:disabled{opacity:.55;cursor:progress}
 @media (max-width:640px){.sec{font-size:19px}.toc .wrap{padding-left:16px;padding-right:16px}}
+.maplibregl-ctrl-attrib a{text-decoration:underline}
+.scrollx:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.mapact{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.search{font:inherit;font-size:13px;color:var(--ink);background:var(--surface);border:1px solid var(--border);border-radius:999px;padding:6px 14px;min-width:190px}
+.search:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+@media (max-width:640px){.mapact{width:100%}.search{flex:1;min-width:0}}

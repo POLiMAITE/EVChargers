@@ -122,7 +122,7 @@ entre operadores; NAP = Punto de Acceso Nacional (reglamento AFIR de la UE); CDC
 ## 10. Operación avanzada (añadido 2026-12-05)
 - **Enfriamiento ante 429 (solo REVE):** tras un 429 se escribe `state/cooldown_es_reve.json` y ninguna ejecución vuelve a llamar hasta la hora siguiente (+1 min). Máx. 3 ejecuciones/hora de REVE (`check_budget`). Borrar ese fichero del dataset solo si Red Eléctrica confirma que el límite se reinició.
 - **Keyframe rechazado por recuento bajo:** `PartialFeedError` ("keyframe parcial") si el primer ciclo del día trae < 50 % de los EVSE de ayer. Si la fuente cambió de verdad: ejecutar `dynamic-15min` a mano con `force_keyframe` marcado (o `FORCE_KEYFRAME=1` en local).
-- **Captura:** `dynamic.yml` = cron `2,32 * * * *`, 2 ciclos por ejecución. Grupos de concurrencia: `datalogger` (dinámico), `datalogger-daily`, `datalogger-reve`, `datalogger-slow` (Alemania), `pages`. GitHub conserva UNA ejecución pendiente por grupo: no compartir grupo entre procesos largos y capturas.
+- **Captura:** `dynamic.yml` = cron `2,32 * * * *`, 4 ciclos (14 min entre ellos, ~48 min) por ejecución: una en curso y otra en cola dan captura casi continua. Grupos de concurrencia: `datalogger` (dinámico), `datalogger-daily`, `datalogger-reve`, `datalogger-slow` (Alemania), `pages`. GitHub conserva UNA ejecución pendiente por grupo: no compartir grupo entre procesos largos y capturas.
 - **Tests aislados:** `tests/conftest.py` limpia credenciales y bloquea la red. `tests/test_workflows.py` valida YAML, SHA y secretos; `tests/test_site.py` valida CSP y contraste.
 
 

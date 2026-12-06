@@ -51,10 +51,10 @@ def test_el_bucle_de_dynamic_ejecuta_n_ciclos_segun_el_evento_y_pasa_las_fuentes
             p = subprocess.run([bash, str(script)], capture_output=True, text=True, env=env)
             return p.returncode, p.stdout
         rc, out = go("schedule")
-        assert rc == 0 and out.count("CAPTURA") == 2 and "SLEEP 840" in out
+        assert rc == 0 and out.count("CAPTURA") == 4 and out.count("SLEEP 840") == 3
         rc, out = go("workflow_dispatch")
         assert rc == 0 and out.count("CAPTURA") == 1 and "SLEEP" not in out
         rc, out = go("workflow_dispatch", sources="nl_ndw")
         assert "--sources nl_ndw" in out
         rc, out = go("schedule", fail="1")
-        assert rc == 1 and out.count("CAPTURA") == 2  # un ciclo fallido no impide el siguiente, y el job termina en error
+        assert rc == 1 and out.count("CAPTURA") == 4  # un ciclo fallido no impide el siguiente, y el job termina en error

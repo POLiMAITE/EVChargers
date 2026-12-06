@@ -1,5 +1,11 @@
 # Changelog (más reciente arriba)
 
+## 2026-12-06 (autoauditoría)
+- **Captura casi continua:** `dynamic.yml` hace 4 ciclos por ejecución (14 min entre ellos, ~48 min); con una ejecución en curso y otra en cola (cron `2,32`) la captura se acerca a 15 min aunque GitHub salte disparos.
+- **Accesibilidad (axe-core 4.10, WCAG 2.1 AA, 8 combinaciones página × tema × viewport): 0 violaciones.** Corregidos: contraste de los números de apartado, enlace de atribución del mapa, regiones desplazables sin foco de teclado, favicon 404 en la metodología.
+- **Buscador de ciudades** (83 ciudades de los países con datos, lista propia sin geocodificador externo).
+- Medido con móvil 4G lento y CPU ×4: contenido en 5,9 s, mapa en 8,7 s, LCP 1,4 s, CLS 0,018.
+
 ## 2026-12-06 (mapa)
 - **Puntos en el océano:** el catálogo de Francia incluía territorios de ultramar (Polinesia, Reunión, Guadalupe, Nueva Caledonia; 255 ubicaciones) y había 2 puntos con coordenadas erróneas en el golfo de Vizcaya y el Canal. `core/clean.BOXES` limita Francia a la metropolitana y Córcega y España a península, Baleares, Canarias, Ceuta y Melilla; `isolated_mask` descarta puntos a más de 100 km de cualquier otro (exentos: Laponia y Ceuta/Melilla).
 - **Mapa:** los grupos muestran su número (icono dibujado en canvas, sin servidor de tipografías), la vista inicial es Europa pero se puede navegar por todo el mundo (sin límites de zoom ni de desplazamiento).

@@ -23,7 +23,7 @@ async function load(){
     const k=document.getElementById("kpis");k.textContent="";const b=el("button",{class:"chip",type:"button",text:"Reintentar"});b.onclick=()=>location.reload();
     k.append(el("div",{class:"card"},el("p",{class:"err",text:"Error al cargar los datos ("+e.message+"). Puede ser un fallo temporal."}),b));return}
   document.getElementById("kpis").textContent="";
-  header();hero();kpis();filters();initMap();charts();weekly();quality();table();downloads();locate();
+  header();hero();kpis();filters();initMap();charts();weekly();quality();table();downloads();locate();search();
 }
 /* Actualiza cifras, gráficas y mapa SIN recargar la página (se conserva la vista del mapa y los filtros). */
 async function softRefresh(){
@@ -210,6 +210,15 @@ function download(name,rows){const q=v=>{v=v==null?"":String(v);return /[",;\n]/
 function downloads(){
   document.getElementById("dlSum").onclick=()=>download("resumen_fuentes.csv",[["fuente","pais","puntos","libres_pct","cargando_pct","ocupados_pct","fuera_servicio_pct","desconocido_pct","operativos_pct","ultima_captura_utc","generado_utc"]].concat(SUM.sources.map(s=>[s.id,s.country,s.evse_total,s.pct_available,s.has_charging?s.pct_charging:"",s.pct_occupied,s.pct_out_of_order,s.pct_unknown,s.operational_only?s.pct_operational:"",s.last_capture_utc,SUM.generated_utc])));
   document.getElementById("dlSer").onclick=()=>download("series_24h.csv",[["fuente","t_utc","libres_pct","cargando_pct","ocupados_pct","fuera_servicio_pct"]].concat(Object.entries(SER).flatMap(([id,r])=>r.map(d=>[id,d.t,d.available,d.charging,d.occupied,d.out_of_order]))))}
+/* ---- buscador de ciudades: lista propia (sin servicio de geocodificacion externo, nada sale de tu navegador) ---- */
+const CITIES=("Ámsterdam,52.37,4.90;Róterdam,51.92,4.48;La Haya,52.08,4.31;Utrecht,52.09,5.12;Eindhoven,51.44,5.47;Groninga,53.22,6.57;Maastricht,50.85,5.69;Dublín,53.35,-6.26;Cork,51.90,-8.47;Galway,53.27,-9.05;Limerick,52.66,-8.63;Helsinki,60.17,24.94;Espoo,60.21,24.66;Tampere,61.50,23.76;Turku,60.45,22.27;Oulu,65.01,25.47;Rovaniemi,66.50,25.73;Jyväskylä,62.24,25.75;Vilna,54.69,25.28;Kaunas,54.90,23.89;Klaipėda,55.71,21.14;Šiauliai,55.93,23.31;Berlín,52.52,13.40;Hamburgo,53.55,9.99;Múnich,48.14,11.58;Colonia,50.94,6.96;Fráncfort,50.11,8.68;Stuttgart,48.78,9.18;Düsseldorf,51.23,6.78;Leipzig,51.34,12.37;Dresde,51.05,13.74;Hannover,52.37,9.74;Núremberg,49.45,11.08;Bremen,53.08,8.80;Friburgo,47.99,7.85;Karlsruhe,49.01,8.40;Zúrich,47.38,8.54;Ginebra,46.20,6.14;Basilea,47.56,7.59;Berna,46.95,7.45;Lausana,46.52,6.63;Lucerna,47.05,8.31;San Galo,47.42,9.38;Lugano,46.01,8.96;Madrid,40.42,-3.70;Barcelona,41.39,2.17;Valencia,39.47,-0.38;Sevilla,37.39,-5.98;Zaragoza,41.65,-0.89;Málaga,36.72,-4.42;Bilbao,43.26,-2.93;Palma,39.57,2.65;Las Palmas,28.12,-15.43;Santa Cruz de Tenerife,28.47,-16.25;Valladolid,41.65,-4.72;Vigo,42.24,-8.72;A Coruña,43.36,-8.41;Granada,37.18,-3.60;Murcia,37.99,-1.13;Alicante,38.35,-0.48;Pamplona,42.82,-1.64;Santander,43.46,-3.81;Oviedo,43.36,-5.85;Córdoba,37.89,-4.78;Toledo,39.86,-4.02;Salamanca,40.97,-5.66;San Sebastián,43.32,-1.98;Gijón,43.53,-5.66;París,48.86,2.35;Marsella,43.30,5.37;Lyon,45.76,4.84;Toulouse,43.60,1.44;Niza,43.70,7.27;Nantes,47.22,-1.55;Estrasburgo,48.57,7.75;Montpellier,43.61,3.88;Burdeos,44.84,-0.58;Lille,50.63,3.06;Rennes,48.11,-1.68;Reims,49.26,4.03;Ajaccio,41.92,8.74;Dijon,47.32,5.04;Grenoble,45.19,5.72").split(";").map(x=>{const[n,a,o]=x.split(",");return{n,lat:+a,lon:+o}});
+const norm=t=>t.normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().trim();
+function search(){const q=document.getElementById("q"),dl=document.getElementById("cities"),m=document.getElementById("mapmsg");
+  CITIES.slice().sort((a,b)=>a.n.localeCompare(b.n,"es")).forEach(c=>dl.append(el("option",{value:c.n})));
+  const go=()=>{const v=norm(q.value);if(!v)return;const c=CITIES.find(x=>norm(x.n)===v)||CITIES.find(x=>norm(x.n).startsWith(v))||CITIES.find(x=>norm(x.n).includes(v));
+    if(!c){m.textContent=`«${q.value}» no está en la lista (${CITIES.length} ciudades de los países con datos). Puedes mover el mapa a mano.`;return}
+    m.textContent="";q.value=c.n;map.flyTo({center:[c.lon,c.lat],zoom:10.5})};
+  q.addEventListener("change",go);q.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();go()}})}
 /* ---- ubicación del usuario: solo centra el mapa en su navegador ---- */
 function locate(){const b=document.getElementById("locate"),m=document.getElementById("mapmsg");
   b.onclick=()=>{if(!navigator.geolocation){m.textContent="Tu navegador no ofrece geolocalización.";return}
