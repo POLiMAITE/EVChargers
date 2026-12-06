@@ -1,5 +1,9 @@
 # Changelog (más reciente arriba)
 
+## 2026-12-06 (título solo en Resumen)
+- El titular, el subtítulo con el sello de frescura y la tira de cifras globales **ya no están fijos en todas las pestañas**: solo aparecen en Resumen. Mapa, Evolución, Calidad y Datos empiezan directamente por su contenido (el mapa sube ~190 px). El `h1` se mantiene oculto visualmente en todas las pestañas para lectores de pantalla.
+- Corregida la insignia «Filtros 0», que se veía aunque no hubiera filtros activos. Tests: 90.
+
 ## 2026-12-06 (gráfica única)
 - **Evolución: una sola gráfica grande** con selector de indicador (En uso = cargando u ocupados, Libres, Fuera de servicio) y de fuentes (botones que activan o desactivan cada línea; los no aplicables, como España en «Libres», aparecen atenuados). Sustituye a las tres gráficas pequeñas. Siete colores categóricos aptos para daltonismo y contraste ≥ 3:1 en claro y oscuro (`--c1`…`--c7`), más un trazo distinto por fuente (continuo, rayas, puntos) para que no dependa solo del color. Se adapta al ancho y se redibuja al mostrar la pestaña o redimensionar. El patrón semanal pasa a 3.2. Tests: 89.
 

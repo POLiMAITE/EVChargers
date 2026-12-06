@@ -200,8 +200,9 @@ footer{padding-top:22px;padding-bottom:36px}
 .barlink:focus-visible{outline:2px solid var(--volt);outline-offset:2px}
 .block[role=tabpanel]:focus{outline:none}
 /* ---------- introduccion y cifras globales ---------- */
-.intro{padding-top:4px}
-.intro h1{font-size:clamp(20px,2.6vw,26px);line-height:1.2;margin:0;font-weight:650}
+.intro{padding-top:0;margin-bottom:6px}
+.intro h1,.intro .title{font:650 clamp(20px,2.6vw,26px)/1.2 var(--display);margin:0}
+.sronly{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .introrow{display:flex;gap:6px 16px;align-items:center;flex-wrap:wrap;margin-top:6px}
 .intro .sub{font-size:14px;max-width:70ch}
 .fresh{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.fresh .sub{font-size:13px}
@@ -248,3 +249,4 @@ footer{padding-top:22px;padding-bottom:36px}
 .chip .key{margin-right:7px}
 #evCard .note{margin-top:10px}
 @media (max-width:640px){#evMetric,#evSeries{flex-wrap:wrap;overflow:visible}}
+.fbadge[hidden]{display:none}

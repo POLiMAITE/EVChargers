@@ -251,3 +251,14 @@ def test_grafica_unica_con_selector_de_indicador_y_fuentes_con_trazos_distintos(
     assert "EV_DASH" in app and "stroke-dasharray" in app  # no depende solo del color
     assert "--c7:" in css and css.count("--c1:") == 3  # paleta categorica en claro y oscuro (dos bloques oscuros)
     assert 'id==="evolucion"&&SUM' in app  # se redibuja al mostrarse (el ancho es 0 con la pestana oculta)
+
+
+def test_titulo_y_cifras_globales_solo_en_el_resumen_y_h1_siempre_presente():
+    html = (SITE / "index.html").read_text(encoding="utf-8")
+    css = (SITE / "style.css").read_text(encoding="utf-8")
+    resumen = html[html.index('id="resumen"'):html.index('id="mapa"')]
+    assert 'class="stats"' in resumen and 'class="title"' in resumen  # solo en la pestana Resumen
+    fuera = html[html.index('id="mapa"'):]
+    assert 'class="stats"' not in fuera and 'class="title"' not in fuera
+    assert '<h1 class="sronly"' in html  # el h1 sigue en el arbol de accesibilidad en todas las pestanas
+    assert ".fbadge[hidden]{display:none}" in css
