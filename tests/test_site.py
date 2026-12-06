@@ -241,3 +241,13 @@ def test_cabecera_compacta_una_sola_barra_con_marca_pestanas_y_controles():
     assert "class=\"topbar\"" in met and "<h1" in met
     app = (SITE / "app.js").read_text(encoding="utf-8")
     assert 'class:"stat"' in app and 'class:"card"' not in app[app.index("function hero"):app.index("function themeInit")]
+
+
+def test_grafica_unica_con_selector_de_indicador_y_fuentes_con_trazos_distintos():
+    html = (SITE / "index.html").read_text(encoding="utf-8")
+    app = (SITE / "app.js").read_text(encoding="utf-8")
+    css = (SITE / "style.css").read_text(encoding="utf-8")
+    assert 'id="evMetric"' in html and 'id="evSeries"' in html and 'id="c2"' not in html and 'id="c3"' not in html
+    assert "EV_DASH" in app and "stroke-dasharray" in app  # no depende solo del color
+    assert "--c7:" in css and css.count("--c1:") == 3  # paleta categorica en claro y oscuro (dos bloques oscuros)
+    assert 'id==="evolucion"&&SUM' in app  # se redibuja al mostrarse (el ancho es 0 con la pestana oculta)

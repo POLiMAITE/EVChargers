@@ -138,9 +138,10 @@ function refresh(){const s=map&&map.getSource("st");if(s)s.setData(features())}
 /* ---- gráficas SVG (una escala, leyenda siempre con >=2 series, tooltip con cruceta) ---- */
 function lineChart(boxId,tipId,series,field,colors){
   const box=document.getElementById(boxId),tip=document.getElementById(tipId);const hadFocus=box.contains(document.activeElement);box.textContent="";tip.setAttribute("aria-live","polite");tip.setAttribute("role","status");
-  const data=series.map(s=>({name:s.name,color:s.color,pts:(SER[s.id]||[]).map(d=>({t:new Date(d.t).getTime(),v:d[field]}))})).filter(s=>s.pts.length>1);
+  const val=typeof field==="function"?field:d=>d[field],keyCss=s=>s.dash?`background:repeating-linear-gradient(90deg,${s.color} 0 5px,transparent 5px 8px)`:`background:${s.color}`;
+  const data=series.map(s=>({name:s.name,color:s.color,dash:s.dash,pts:(SER[s.id]||[]).map(d=>({t:new Date(d.t).getTime(),v:val(d)}))})).filter(s=>s.pts.length>1);
   if(!data.length){box.append(el("p",{class:"sub",text:tt("ch.few")}));return}
-  const W=520,H=230,m={l:40,r:12,t:10,b:24};const all=data.flatMap(s=>s.pts);
+  const cw=box.clientWidth,W=cw>0?Math.max(320,Math.min(1100,Math.round(cw))):520,H=W>700?340:W>480?270:230,m={l:40,r:12,t:10,b:24};const all=data.flatMap(s=>s.pts);
   const x0=Math.min(...all.map(p=>p.t)),x1=Math.max(...all.map(p=>p.t)),ymax=Math.max(1,Math.ceil(Math.max(...all.map(p=>p.v))*1.15));
   const X=t=>m.l+(W-m.l-m.r)*(t-x0)/((x1-x0)||1),Y=v=>H-m.b-(H-m.t-m.b)*v/ymax;
   const ns="http://www.w3.org/2000/svg",S=(n,a={},t)=>{const e=document.createElementNS(ns,n);for(const[k,v]of Object.entries(a))e.setAttribute(k,v);if(t!==undefined)e.textContent=t;return e};
@@ -148,14 +149,14 @@ function lineChart(boxId,tipId,series,field,colors){
   for(let i=0;i<=4;i++){const v=ymax*i/4;svg.append(S("line",{x1:m.l,x2:W-m.r,y1:Y(v),y2:Y(v),stroke:"var(--grid)","stroke-width":1}),S("text",{x:m.l-6,y:Y(v)+4,"text-anchor":"end"},v.toFixed(ymax<5?1:0)+" %"))}
   svg.append(S("line",{x1:m.l,x2:W-m.r,y1:H-m.b,y2:H-m.b,stroke:"var(--axis)"}));
   for(let i=0;i<=4;i++){const t=x0+(x1-x0)*i/4;svg.append(S("text",{x:X(t),y:H-6,"text-anchor":"middle"},new Date(t).toLocaleTimeString(LOC[LANG],{hour:"2-digit",minute:"2-digit"})))}
-  data.forEach(s=>{svg.append(S("polyline",{points:s.pts.map(p=>`${X(p.t)},${Y(p.v)}`).join(" "),fill:"none",stroke:s.color,"stroke-width":2,"stroke-linejoin":"round","stroke-linecap":"round"}));
+  data.forEach(s=>{svg.append(S("polyline",{points:s.pts.map(p=>`${X(p.t)},${Y(p.v)}`).join(" "),fill:"none",stroke:s.color,"stroke-width":2,"stroke-dasharray":s.dash||"none","stroke-linejoin":"round","stroke-linecap":"round"}));
     const l=s.pts[s.pts.length-1];if(data.length<=4)svg.append(S("text",{x:W-m.r-2,y:Y(l.v)-6,"text-anchor":"end"},s.name))});
   const cross=S("line",{y1:m.t,y2:H-m.b,stroke:"var(--axis)","stroke-width":1,visibility:"hidden"});svg.append(cross);
   const hit=S("rect",{x:m.l,y:m.t,width:W-m.l-m.r,height:H-m.t-m.b,fill:"transparent",tabindex:0,role:"group","aria-label":tt("ch.hit")});svg.append(hit);
   const show=cx=>{const r=svg.getBoundingClientRect(),t=x0+(x1-x0)*((cx-r.left)/r.width*W-m.l)/(W-m.l-m.r);
     let ref=data[0].pts.reduce((a,p)=>Math.abs(p.t-t)<Math.abs(a.t-t)?p:a);cross.setAttribute("x1",X(ref.t));cross.setAttribute("x2",X(ref.t));cross.setAttribute("visibility","visible");
     tip.textContent="";tip.append(el("div",{class:"k",text:new Date(ref.t).toLocaleString(LOC[LANG],{dateStyle:"short",timeStyle:"short"})}));
-    data.forEach(s=>{const p=s.pts.reduce((a,q)=>Math.abs(q.t-ref.t)<Math.abs(a.t-ref.t)?q:a);const row=el("div");const k=el("span",{class:"key",style:`background:${s.color}`});row.append(k,el("span",{class:"v",text:p.v.toFixed(1)+" %"}),el("span",{class:"k",text:" "+s.name}));tip.append(row)});
+    data.forEach(s=>{const p=s.pts.reduce((a,q)=>Math.abs(q.t-ref.t)<Math.abs(a.t-ref.t)?q:a);const row=el("div");const k=el("span",{class:"key",style:keyCss(s)});row.append(k,el("span",{class:"v",text:p.v.toFixed(1)+" %"}),el("span",{class:"k",text:" "+s.name}));tip.append(row)});
     const cr=box.parentElement.getBoundingClientRect();tip.style.display="block";tip.style.left=Math.min(cx-cr.left+12,cr.width-170)+"px";tip.style.top="48px"};
   const hide=()=>{tip.style.display="none";cross.setAttribute("visibility","hidden")};
   let ki=data[0].pts.length-1;const atIdx=i=>{ki=Math.max(0,Math.min(data[0].pts.length-1,i));const r=svg.getBoundingClientRect();show(r.left+X(data[0].pts[ki].t)/W*r.width)};
@@ -163,13 +164,24 @@ function lineChart(boxId,tipId,series,field,colors){
   hit.addEventListener("focus",()=>atIdx(ki));hit.addEventListener("blur",hide);
   hit.addEventListener("keydown",e=>{const k=e.key;if(k==="ArrowLeft")atIdx(ki-1);else if(k==="ArrowRight")atIdx(ki+1);else if(k==="Home")atIdx(0);else if(k==="End")atIdx(data[0].pts.length-1);else return;e.preventDefault()});
   box.append(svg);if(hadFocus)hit.focus();
-  if(data.length>=2){const lg=el("div",{class:"legend"});data.forEach(s=>{const sp=el("span");sp.append(el("span",{class:"key",style:`background:${s.color}`}),s.name);lg.append(sp)});box.append(lg)}
+  if(data.length>=2){const lg=el("div",{class:"legend"});data.forEach(s=>{const sp=el("span");sp.append(el("span",{class:"key",style:keyCss(s)}),s.name);lg.append(sp)});box.append(lg)}
 }
-function charts(){
-  const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-  lineChart("c1","t1",[{id:"nl_ndw",name:srcName("nl_ndw"),color:css("--s1")},{id:"ie_tii",name:srcName("ie_tii"),color:css("--s2")}],"charging");
-  lineChart("c2","t2",[{id:"ch_ichtanke",name:srcName("ch_ichtanke"),color:css("--s1")}],"occupied");
-  lineChart("c3","t3",[{id:"es_reve",name:srcName("es_reve"),color:css("--s1")},{id:"nl_ndw",name:srcName("nl_ndw"),color:css("--s2")}],"out_of_order")}
+const EV_METRICS=[["use",d=>d.charging+d.occupied],["free",d=>d.available],["ooo",d=>d.out_of_order]],EV_DASH=["","7 3","2 3","8 3 2 3","","7 3","2 3"];
+let evMetric="use",evSel=null;
+const evOk=(s,m)=>s.live&&s.evse_total&&SER[s.id]&&(m==="ooo"||!s.operational_only);
+function charts(){const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  const live=SUM.sources.filter(s=>s.live&&s.evse_total&&SER[s.id]);if(evSel===null)evSel=new Set(live.map(s=>s.id));
+  const mb=document.getElementById("evMetric"),sb=document.getElementById("evSeries");mb.textContent="";sb.textContent="";
+  const keep=k=>{const e=document.querySelector(`[data-k="${k}"]`);if(e)e.focus()};
+  EV_METRICS.forEach(([m])=>{const b=el("button",{class:"chip",type:"button","aria-pressed":m===evMetric,"data-k":"m-"+m,text:tt("m."+m)});b.onclick=()=>{evMetric=m;charts();keep("m-"+m)};mb.append(b)});
+  const idx=id=>live.findIndex(s=>s.id===id),col=id=>css("--c"+(idx(id)%7+1)),dash=id=>EV_DASH[idx(id)%7];
+  const keyBg=id=>dash(id)?`background:repeating-linear-gradient(90deg,${col(id)} 0 5px,transparent 5px 8px)`:`background:${col(id)}`;
+  live.forEach(s=>{const ok=evOk(s,evMetric),on=ok&&evSel.has(s.id),a={class:"chip",type:"button","aria-pressed":on,"data-k":"s-"+s.id};
+    if(!ok){a["aria-disabled"]="true";a.title=tt("ev.na")}
+    const b=el("button",a),kk=el("span",{class:"key"});kk.style.cssText=keyBg(s.id);b.append(kk,SN(s));
+    b.onclick=()=>{if(!ok)return;evSel.has(s.id)?evSel.delete(s.id):evSel.add(s.id);charts();keep("s-"+s.id)};sb.append(b)});
+  const fn=EV_METRICS.find(x=>x[0]===evMetric)[1],series=live.filter(s=>evOk(s,evMetric)&&evSel.has(s.id)).map(s=>({id:s.id,name:SN(s),color:col(s.id),dash:dash(s.id)}));
+  lineChart("c1","t1",series,fn);document.getElementById("evNote").textContent=tt("ev.note."+evMetric)}
 const dowNames=()=>tt("dow").split(",");
 let weeklySel=null;
 function weekly(){const W=SUM.weekly||{},ids=Object.keys(W),chips=document.getElementById("wSrc"),grid=document.getElementById("wGrid"),note=document.getElementById("wNote");
@@ -234,6 +246,7 @@ const TABS=["resumen","mapa","evolucion","calidad","datos"],TAB_ALIAS={patron:"e
 function showTab(id,focus){if(!TABS.includes(id))id="resumen";
   TABS.forEach(t=>{const on=t===id,pn=document.getElementById(t),b=document.getElementById("tab-"+t);pn.hidden=!on;b.setAttribute("aria-selected",on);b.tabIndex=on?0:-1});
   if(id==="mapa"&&map)setTimeout(()=>map.resize(),0);
+  if(id==="evolucion"&&SUM)charts();
   if(location.hash!=="#"+id)history.replaceState(null,"","#"+id);
   if(focus)document.getElementById("tab-"+id).focus()}
 function initTabs(){const fromHash=()=>{const h=location.hash.slice(1).toLowerCase();return TABS.includes(h)?h:(TAB_ALIAS[h]||"resumen")};
@@ -241,6 +254,7 @@ function initTabs(){const fromHash=()=>{const h=location.hash.slice(1).toLowerCa
     b.onkeydown=e=>{const k=e.key;let n=null;if(k==="ArrowRight")n=(i+1)%TABS.length;else if(k==="ArrowLeft")n=(i-1+TABS.length)%TABS.length;else if(k==="Home")n=0;else if(k==="End")n=TABS.length-1;if(n!==null){e.preventDefault();showTab(TABS[n],true)}}});
   window.addEventListener("hashchange",()=>showTab(fromHash()));showTab(fromHash())}
 initTabs();
+let rzT=null;window.addEventListener("resize",()=>{clearTimeout(rzT);rzT=setTimeout(()=>{if(SUM&&!document.getElementById("evolucion").hidden)charts()},200)});
 initFPanel();
 window.onLang=()=>{if(!SUM)return;document.getElementById("mapmsg").textContent="";header();hero();kpis();filters();charts();weekly();quality();table();fillCities()};
 load();setInterval(()=>{if(SUM)header()},60000);setInterval(()=>{if(!document.hidden&&SUM)softRefresh()},600000);document.addEventListener("visibilitychange",()=>{if(!document.hidden&&SUM&&Date.now()-new Date(SUM.generated_utc)>900000)softRefresh()});

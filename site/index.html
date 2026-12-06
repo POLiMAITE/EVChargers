@@ -73,13 +73,15 @@
   <section class="block" id="evolucion" role="tabpanel" aria-labelledby="tab-evolucion" tabindex="0">
     <h2 class="sec" id="h-evo"><span class="num">3</span><span data-i18n="s3">Evolución en las últimas 24 h</span></h2>
     <p class="lead" data-i18n="s3.lead">Porcentaje de puntos en cada estado a lo largo del día. Pasa el cursor, toca o usa las flechas del teclado sobre una gráfica para leer los valores.</p>
-    <div class="grid two">
-      <section class="card cw"><h3 class="subsec"><span class="num">3.1</span><span data-i18n="s31">Puntos cargando</span></h3><div id="c1"></div><div class="tip" id="t1"></div></section>
-      <section class="card cw"><h3 class="subsec"><span class="num">3.2</span><span data-i18n="s32">Puntos ocupados — Suiza</span></h3><div id="c2"></div><div class="tip" id="t2"></div></section>
-      <section class="card cw"><h3 class="subsec"><span class="num">3.3</span><span data-i18n="s33">Fuera de servicio — España (REVE) y Países Bajos</span></h3><div id="c3"></div><div class="tip" id="t3"></div></section>
-    </div>
+    <section class="card cw" id="evCard">
+      <h3 class="subsec"><span class="num">3.1</span><span data-i18n="s31">Puntos por estado</span></h3>
+      <div class="controls" id="evMetric" role="group" aria-label="Indicador" data-i18n-attr="aria-label=ev.metric.aria"></div>
+      <div class="controls" id="evSeries" role="group" aria-label="Fuentes en la gráfica" data-i18n-attr="aria-label=ev.series.aria"></div>
+      <div id="c1"></div><div class="tip" id="t1"></div>
+      <p class="sub note" id="evNote"></p>
+    </section>
     <section class="card" id="weeklyCard">
-      <h3 class="subsec"><span class="num">3.4</span><span data-i18n="s4">Patrón semanal</span></h3>
+      <h3 class="subsec"><span class="num">3.2</span><span data-i18n="s4">Patrón semanal</span></h3>
       <p class="sub" id="wDesc">Porcentaje medio por día de la semana y hora (UTC). Se va completando con los días que se acumulan.</p>
       <div class="controls" id="wSrc" role="group" aria-label="Fuente del patrón semanal" data-i18n-attr="aria-label=w.src.aria"></div>
       <div id="wGrid" class="scrollx" tabindex="0" role="region" aria-label="Patrón semanal (desplazable)" data-i18n-attr="aria-label=w.scroll.aria"></div><div class="sub note" id="wNote"></div>

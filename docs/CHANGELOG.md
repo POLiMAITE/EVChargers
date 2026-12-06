@@ -1,5 +1,8 @@
 # Changelog (más reciente arriba)
 
+## 2026-12-06 (gráfica única)
+- **Evolución: una sola gráfica grande** con selector de indicador (En uso = cargando u ocupados, Libres, Fuera de servicio) y de fuentes (botones que activan o desactivan cada línea; los no aplicables, como España en «Libres», aparecen atenuados). Sustituye a las tres gráficas pequeñas. Siete colores categóricos aptos para daltonismo y contraste ≥ 3:1 en claro y oscuro (`--c1`…`--c7`), más un trazo distinto por fuente (continuo, rayas, puntos) para que no dependa solo del color. Se adapta al ancho y se redibuja al mostrar la pestaña o redimensionar. El patrón semanal pasa a 3.2. Tests: 89.
+
 ## 2026-12-06 (mapa y tarjetas)
 - **Tarjetas de fuente con barra apilada** (libres / cargando u ocupados / fuera de servicio / desconocido) y leyenda compacta con formas y porcentajes, en lugar de cuatro filas: la tarjeta mide ~275 px frente a ~365 px. La barra lleva el desglose en su etiqueta accesible.
 - **Mapa a ancho completo y más alto** (74 % de la ventana). Los filtros pasan a un **panel flotante** sobre el mapa (botón «Filtros» con insignia del número de filtros activos, Esc cierra y devuelve el foco), junto al buscador y «Mi ubicación». Se elimina el subapartado 2.1 «Filtros» (queda 2.1 «Mapa interactivo»). axe 0 violaciones con el panel abierto. Tests: 88.
