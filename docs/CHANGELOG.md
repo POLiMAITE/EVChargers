@@ -1,5 +1,9 @@
 # Changelog (más reciente arriba)
 
+## 2026-12-06 (vuelven los quesitos, con cifras)
+- **Resumen por fuente: vuelven las tarjetas con quesito interactivo, ahora con el desglose en cifras**: puntos totales y, para cada estado, número y % (Libres, En uso, Fuera de servicio, Desconocido); España (REVE) muestra operativos / fuera de servicio / desconocidos. El centro muestra «% en uso» y, al pasar el ratón o tocar una porción (o su fila), el valor de esa porción.
+- **La tabla comparativa con números y % pasa a la pestaña Datos** (sustituye a la antigua, solo con %), con orden por columna, mini barra de distribución y fila de total; en móvil cada fila se apila. Tests: 90.
+
 ## 2026-12-06 (test intermitente en Windows)
 - `LocalStorage.put` reintenta el renombrado del fichero temporal ante `PermissionError` (en Windows un antivirus o el indexador pueden retenerlo un instante). Solo afecta al almacenamiento local y a los tests; en producción se usa Hugging Face. Antes, `test_429_activa_enfriamiento…` fallaba aproximadamente 1 de cada 6 veces; ahora 0 de 15.
 

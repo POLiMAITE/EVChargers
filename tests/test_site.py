@@ -257,13 +257,14 @@ def test_titulo_y_cifras_globales_solo_en_el_resumen_y_h1_siempre_presente():
     assert ".fbadge[hidden]{display:none}" in css
 
 
-def test_resumen_en_tabla_con_totales_libres_en_uso_fuera_de_servicio_y_desconocidos():
+def test_tarjetas_con_quesito_interactivo_y_cifras_y_tabla_ordenable_en_datos():
     app = (SITE / "app.js").read_text(encoding="utf-8")
     css = (SITE / "style.css").read_text(encoding="utf-8")
     html = (SITE / "index.html").read_text(encoding="utf-8")
-    assert 'class:"sumt"' in app and '"sm.total"' in app and '"sm.use"' in app and '"lbl.free"' in app and '"lbl.ooo"' in app and '"lbl.unk"' in app
-    assert "dotEl(col,shape)" in app  # cabeceras con forma ademas de color
-    assert "sm.tip.reve" in app and "operational_only" in app  # REVE: no se suma «operativo» a los libres
-    assert 'id="kpis"' in html and ".sumt{" in css and "attr(data-label)" in css  # en movil cada fila se apila con su etiqueta
-    assert "function donut" not in app and "statusBlock" not in app
+    assert "function donut" in app and 'class:"donut"' in app and "fmt.format(cnt)" in app and 'tt("sm.total")' in app  # quesito + puntos totales y cifras absolutas
+    for t in ('"pointerenter"', '"pointerdown"', '"pointerleave"', 'ev.pointerType!=="touch"'):
+        assert t in app, t  # interactivo con raton y tactil
+    assert "function sumTable" in app and 'class:"sumt"' in app and "tSort" in app  # tabla comparativa con numero y % en la pestana Datos
+    assert "sm.tip.reve" in app and "operational_only" in app  # REVE: «operativo» nunca se suma a libres
+    assert 'class="grid kpis" id="kpis"' in html and ".kpi .sl{" in css and ".sumt{" in css
 
