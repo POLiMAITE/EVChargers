@@ -73,7 +73,7 @@ def test_workflow_del_reino_unido_pausado_pero_listo_para_reactivarse():
     d = yaml.safe_load(texto)
     on = d.get("on") or d.get(True)
     assert "schedule" not in on and "workflow_dispatch" in on  # sin cron: no falla cada hora
-    assert '# - cron: "25 * * * *"' in texto and '# - cron: "50 4 * * *"' in texto  # las lineas para reactivarlo siguen ahi
+    assert re.search(r'#\s+- cron: "25 \* \* \* \*"', texto) and re.search(r'#\s+- cron: "50 4 \* \* \*"', texto)  # las lineas para reactivarlo siguen ahi
     assert d["concurrency"]["group"] == "datalogger-uk" and d["concurrency"]["cancel-in-progress"] is False
     pasos = [s for s in d["jobs"]["capture"]["steps"] if "jobs.run" in s.get("run", "")]
     din = next(s for s in pasos if "dynamic" in s["run"])
