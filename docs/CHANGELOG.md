@@ -1,5 +1,8 @@
 # Changelog (más reciente arriba)
 
+## 2026-12-07 (traspaso)
+- **Preparado el traspaso a un equipo de agentes (Antigravity):** `docs/HANDOFF.md` (arquitectura, workflows, fuentes, web, decisiones, trampas, estado y pendientes con dueño), `docs/PROMPT_ANTIGRAVITY.md` (prompt de arranque con reglas y carriles de coordinación), `AGENTS.md` y `GUIDE.md` (secciones obsoletas) actualizados, y `tools/` con `health.py` (salud de la captura), `dev_site.py` (web local con datos reales) y `live_axe.py` (accesibilidad de la web publicada). Probadas las tres.
+
 ## 2026-12-07 (derechos)
 - **Repositorio público sin licencia, todos los derechos reservados** (decisión de los autores: no compartir datos ni software por ahora; la licencia se decidirá con los resultados). Nota explícita en el README. Descartado pasar a privado: con cuenta gratuita pararía la captura (2.000 min/mes frente a ~1.000 al día) y la web (Pages no sirve repositorios privados); si algún día se quiere, migrar antes la captura a otra máquina para no perder datos. Datos en bruto siguen privados (Hugging Face).
 

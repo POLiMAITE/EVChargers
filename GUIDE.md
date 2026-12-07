@@ -1,6 +1,6 @@
 # Guía del proyecto (documento vivo)
 
-> Última actualización: 2026-12-04 (tras la auditoría integral: ver `docs/AUDIT_2026-12-04.md`). Si cambias algo, actualiza este documento y `docs/CHANGELOG.md`.
+> Última actualización: 2026-12-07. **Para el traspaso completo (estado, decisiones, trampas, pendientes con dueño) lee `docs/HANDOFF.md`.** Si cambias algo, actualiza este documento y `docs/CHANGELOG.md`.
 
 ## 1. Objetivo
 Recolectar, normalizar y guardar **datos históricos de puntos de recarga de vehículos eléctricos** (España y Europa) para:
@@ -8,7 +8,7 @@ Recolectar, normalizar y guardar **datos históricos de puntos de recarga de veh
    cobertura territorial, fiabilidad por operador, cruce con precio de la electricidad y clima.
 2. **Base para productos futuros**: mapas, recomendador de dónde/cuándo cargar, predicción de ocupación.
 
-El propietario (usuario de GitHub `POLiMAITE`) quiere que funcione **sin tener el PC encendido**, gratis y sin tarjeta.
+Autores: Pol Mestrich Palau y Maria Teresa Sellart Garcia (cuenta de GitHub `POLiMAITE`). Quieren que funcione **sin tener el PC encendido**, gratis y sin tarjeta; la publicación será con los datos obtenidos y, por ahora, ni datos ni software se comparten (repositorio público sin licencia, datos privados).
 
 ## 2. Arquitectura (resumen)
 ```
@@ -23,9 +23,8 @@ Fuentes abiertas (NL, IE, CH, ES, FR)        GitHub Actions (cron)             H
   (captura de cambios), `schemas.py` (esquemas Parquet y estados), `runlog.py` (`ingestion_runs`).
 - `jobs/`: `run.py` (capturas), `compact.py` (compactación diaria), `check.py` (comprobar almacén), `build_site.py` (web).
 - `site/index.html`: web estática (MapLibre + SVG). `site_out/` es la salida generada (no se versiona).
-- `.github/workflows/`: `dynamic.yml` (cron `2,32 * * * *`, 2 capturas de 15 min por ejecución), `reve.yml` (España/REVE), `ci.yml` (tests), `dynamic-slow.yml` (cada 3 h: Alemania), `static-slow.yml` (semanal: catálogo de Alemania),
-  `daily.yml` (03:30 UTC: estático, tarifas, compactación, perfiles horarios, contexto), `site.yml` (cada 30 min: genera y publica la web),
-  `keepalive.yml` (commit vacío quincenal contra la desactivación del cron). **El cron de GitHub es poco fiable** (medido: ~1 de cada 5 ejecuciones en las primeras horas): ver `docs/EXTERNAL_TRIGGER.md`.
+- `.github/workflows/`: la producción (tabla completa con cron y propósito en `docs/HANDOFF.md` §4): `dynamic` (4 capturas por ejecución), `reve` (2 barridos por ejecución), `dynamic-slow`/`static-slow` (Alemania), `daily`, `site` (publica la web, alertas), `ci` (unitarios + navegador), `keepalive`, `uk` (pausado) y `kr` (manual). **El cron de GitHub es poco fiable** (~1 ejecución/hora en los de cron frecuente): ver `docs/EXTERNAL_TRIGGER.md`.
+- `site/`: la web (index, metodología, `i18n.js` es/en/fr). `tools/`: utilidades de operación. `tests/` (unitarios y `tests/e2e`).
 - `probes/`: scripts de inspección usados al descubrir fuentes (histórico del proceso; la salida va a `probes/out/`, ignorada).
 
 ## 3. Modelo de datos (ver `DATA_DICTIONARY.md` para el detalle)
@@ -37,24 +36,12 @@ Fuentes abiertas (NL, IE, CH, ES, FR)        GitHub Actions (cron)             H
 - **Estático y tarifas:** se escriben solo cuando cambia el contenido (hash). `first_seen/last_seen` se derivan comparando capturas.
 - **Calidad:** `meta/ingestion_runs/…` con latencia, HTTP, registros, % nulos/UNKNOWN, errores.
 
-## 4. Fuentes y estado (detalle en `docs/COUNTRIES.md`)
-| Fuente | Integrada | Capas | CHARGING |
-|---|---|---|---|
-| Países Bajos (NDW/DOT-NL, OCPI) | sí | dinámico + estático + tarifas | sí |
-| Irlanda (TII/ZEVI, OCPI 2.2.1) | sí | dinámico + estático + tarifas | sí |
-| Suiza (BFE ich-tanke-strom.ch, OICP) | sí | dinámico + estático | **no** (solo Occupied) |
-| España (NAP DGT, DATEX II) | sí | solo estático (sin estado ni precios) | — |
-| Francia (IRVE data.gouv.fr) | sí | solo estático | — |
-| Finlandia (Fintraffic Digitraffic) | sí | dinámico + estático + tarifas (precios sin IVA: ver `tax_included`) | sí |
-| Lituania (Via Lietuva, DATEX II) | sí | dinámico + estático; **limitación**: estados por «ranura», no casan con los conectores de la tabla en ~45 % de las estaciones | sí |
-| Alemania vía MobiData BW (OCPDB, OCPI 2.2) | sí, **parcial** | dinámico cada 3 h + estático semanal. Solo las 14 fuentes con tiempo real (~50 000 ubicaciones; el resto de las 112 000 son del registro BNetzA sin estado). Filtro `source_uid`, `limit=400`, pausas de 8 s y reintentos ante 429 (límite de uso muy estricto: ~125 peticiones, ~40 min por captura). Fuera `opendata_swiss` (duplica Suiza). Licencias CC0 / CC BY 4.0 (algunas sin declarar). Precios sin comprobar | sí |
-| REVE (España) | **pendiente de acceso** (solicitado por el propietario) | probable estado+precio OCPI | por ver |
-Sin registro/clave: Austria (E-Control), Alemania dinámico (Mobilithek), Noruega/Suecia (NOBIL), Polonia, Eslovenia, etc.
-**No existe histórico público de estado en ningún país**: hay que acumularlo desde ahora o pedirlo (ver `docs/EMAILS.md`).
-
-REVE: API interna de su web `https://www.mapareve.es/api/public/v1` (rutas vistas en el JS: `/stats` funciona;
-`/locations`, `/markers`, `/cpos`, `/facilities`, `/connector_types`…). `GET /locations` dio 404 (probablemente POST con filtro).
-**Límite 5 peticiones/hora**; no sondear sin necesidad. Esperar al acceso oficial.
+## 4. Fuentes y estado
+Tabla completa y actual (cadencia real, límites, estado) en **`docs/HANDOFF.md` §5**; verificaciones en `docs/COUNTRIES.md`.
+Activas: Países Bajos, Irlanda, Finlandia, Lituania, Suiza (cada ~15 min), Alemania (parcial, cada 3 h), España/REVE (2 barridos/h, solo operativo/fuera de servicio) y catálogos de España (DGT) y Francia.
+Preparadas sin activar: **Corea del Sur** (falta la clave de data.go.kr) y **Reino Unido** (agregador de feeds de operadores; en pausa porque char.gy da 403 a las IP de GitHub).
+Sin registro/clave: Austria, Alemania dinámico completo, Noruega/Suecia, Polonia, etc. **No existe histórico público de estado en ningún país**: hay que acumularlo desde ahora o pedirlo (`docs/EMAILS.md`).
+REVE: API externa v1 (`https://www.mapareve.es/api/external/v1`, cabecera `x-api-key`): clave personal e intransferible, sin uso comercial, 5 consultas/h por consulta y límite global no declarado. Detalle en `connectors/es_reve/connector.py`.
 
 ## 5. Decisiones y por qué
 | Decisión | Motivo |
@@ -68,32 +55,16 @@ REVE: API interna de su web `https://www.mapareve.es/api/public/v1` (rutas vista
 | Fallar en rojo en CI si no hay almacén remoto | un bug real: sin secretos caía a disco efímero y terminaba «en verde» sin guardar nada |
 | Estado `CHARGING` añadido a los cinco pedidos | las fuentes OCPI lo distinguen y es clave para contar coches cargando |
 
-## 6. Estado actual (actualizar)
-- ✅ Conectores NL, IE, CH, FI, LT, ES, FR; 18 tests pasan (`LOCAL_ONLY=1 python -m pytest -q tests`).
-- ✅ Auditoría integral hecha y corregida (`docs/AUDIT_2026-12-04.md`): tombstones, feed parcial, limpieza, workflows endurecidos.
-- ✅ Nube funcionando: `dynamic-15min` y `daily-static-and-compact` en verde escribiendo en Hugging Face.
-- ✅ Web generada y probada en local con datos reales (`jobs/build_site.py`, `site/index.html`, workflow `site.yml`).
-- ⏳ **Falta activar GitHub Pages** (Settings → Pages → Source: *GitHub Actions*) y lanzar `publish-site`.
-- ⏳ **Disparador externo** de la captura de 15 min (`docs/EXTERNAL_TRIGGER.md`): requiere token y cuenta en cron-job.org (lo hace el propietario).
-- ✅ Web v2: cifras globales, tema oscuro, color por potencia, patrón semanal, calidad de los datos. Contexto (precio mayorista y clima) en `jobs/context.py`.
-- ✅ REVE: acceso APROBADO (2026-12-04; clave en `.env` como `REVE_API_KEY`, cabecera `x-api-key`, válida hasta 2027-12-04). **API correcta: `https://www.mapareve.es/api/external/v1`** (spec en `/docs/api-docs.json`; NO `/api/public/v1`). **Límite oficial: cada consulta máx. 5 veces/hora + límite global (desconocido); al agotarlo hay que esperar a la hora siguiente.** Máx. 100 elementos/página. Verificado 2026-12-05: 44.771 EVSE y 13.964 locations. `/evses/operational_status` (masivo, filtro `date_from` para cambios) solo da estado OPERACIONAL booleano, SIN `CHARGING`; el estado completo (AVAILABLE/CHARGING/...) solo está en `/evses/{id}/status`, uno a uno (inviable: 44k EVSE a 5/h). `/locations` es estático (sin estado). Plan viable: snapshot diario de operational_status (~448 págs) + delta horario con `date_from`; tarifas en `/connectors/tariffs`. **Conector `es_reve` HECHO (2026-12-05)**: dinámico cada 30 min (~448 págs (REVE no declara límite global; 2 barridos/h = 2/5 del límite por consulta), pausa 0,7 s (antes 1,5 s; ver CHANGELOG 2026-12-06), sin reintentos ante 429) y catálogo diario (~140 págs) vía `.github/workflows/reve.yml`; estado nuevo `OPERATIONAL`(6). **Requiere el secreto de GitHub `REVE_API_KEY`** (lo añade el propietario). Límite global desconocido: vigilar 429 en `ingestion_runs`. Pedida ampliación a Red Eléctrica. Pendiente: tarifas, delta con `date_from`, guardar `last_operational_status_updated`. Condiciones: clave personal e intransferible, SIN uso comercial, mención explícita de Red Eléctrica de España como fuente (correo cortado, falta el final). **Claves de reserva (`REVE_API_KEY_2/_3`): el conector solo cambia si la clave actual da 401/403 (inválida/caducada/revocada); ante 429 NO cambia. No usarlas jamás para multiplicar el límite.**
-- ⏳ Emails de petición de histórico preparados (`docs/EMAILS.md`), **no enviados**.
-- ⚠️ Claves de Cloudflare (`cfat_…`, `cfk_…`, access key de R2) y un token pegados en chat: **deben revocarse** (ya no se usan).
-- ✅ Alemania verificada en local (2026-12-04, `LOCAL_ONLY=1`): 135.104 registros, sin 429, ~10,6 min. Falta que `dynamic-slow` se ejecute en la nube (nunca ha corrido; `publish-site` falla en `check_stale` por `de_mobidata` hasta entonces): lanzarlo a mano en Actions y montar `docs/EXTERNAL_TRIGGER.md`.
+## 6. Estado actual (2026-12-07)
+- ✅ En producción y verde: captura de 7 fuentes en vivo (≈82 % de las capturas nominales de 15 min; antes ≈33 %), web publicada en 3 idiomas con 0 violaciones de accesibilidad, CI con tests unitarios (116) y de navegador (14), alertas por issue, GitHub endurecido (secret scanning, push protection, `main` sin force-push, SHA pinning).
+- ✅ REVE funcionando (2 barridos/h; 429 ocasionales con enfriamiento), Alemania parcial, catálogos de España y Francia.
+- ⏸ Reino Unido en pausa (char.gy bloquea las IP de GitHub); ⏳ Corea sin clave. Ambas preparadas y ocultas en la web hasta tener datos.
+- ⏳ Pendientes del propietario: ver `docs/HANDOFF.md` §12 (clave de Corea, correos a operadores, disparador externo, licencias NL/FI, DOI, decisiones sobre CSV, licencia y PR de Dependabot).
+- ⚠️ Claves de Cloudflare pegadas en chats antiguos: deben revocarse (ya no se usan).
 
-## 7. Pendientes / backlog (prioridad aproximada)
-1. Activar Pages y verificar la web pública.
-2. Pendientes de la auditoría (O(n²) de descargas por ciclo, keepalive del cron, tests con fixtures): ver `docs/AUDIT_2026-12-04.md`.
-3. ~~Conector Alemania~~ hecho (parcial). Pendiente: precios/tarifas de Alemania y ampliar fuentes.
-4. REVE cuando haya acceso (respetar 5 req/h; ver §4).
-5. Contexto: ESIOS (precio PVPC/spot, necesita token), ENTSO-E, Open-Meteo (clima), festivos.
-6. Estimación de kW/consumo y combustible ahorrado: **estimación, no medida** (CHARGING × potencia × factor de utilización
-   calibrado con datos de sesiones, p. ej. ElaadNL). Documentar el error.
-7. Al tener permisos de administrador: instalar `gh` para automatizar secretos, workflows y `git push`.
-8. Dinamarca (Spirii, abierto), Austria y Alemania (requieren registro gratuito), confirmar licencias (NL, FI).
-9. Carpeta `samples/` con muestras pequeñas y notebook/consultas DuckDB de ejemplo.
-11. ✅ Hecho 2026-12-04: página `site/metodologia.html` (metodología, limitaciones, fuentes/licencias, cómo citar; enlazada en el pie) y `python -m jobs.backup` (copia incremental local del dataset de HF; **sin probar contra el dataset real**; ejecutar mensual y guardar fuera del PC/HF). Pendiente: automatizar la copia y publicar instantánea citable (Zenodo) cuando las licencias lo permitan.
-10. **Proyecto futuro (fuera de Europa):** sondear Corea del Sur (data.go.kr, estado casi en vivo, clave gratuita; la mejor candidata), EE. UU./Canadá (NREL/AFDC: cobertura, casi sin estado) y Open Charge Map (solo cobertura). Sin verificar aún: comprobar licencia, límites y si distinguen CHARGING. Australia/NZ/Japón/China/India: sin feed abierto útil.
+## 7. Pendientes / backlog
+Lista priorizada y con dueño en **`docs/HANDOFF.md` §12**. Resumen: vigilar REVE (429); aislar fallos por feed en el Reino Unido; perfil por estación y ficha por país;
+estimaciones (kW/consumo) siempre marcadas como **estimación, no medida**; más fuentes en vivo; análisis y artículo; migrar la captura a un *runner* propio solo si algún día se quiere el repositorio privado.
 
 ## 8. Cómo añadir un conector (receta)
 1. Sondea la fuente en `probes/` (¿abierta? ¿estático/dinámico/tarifas? ¿distingue CHARGING? ¿licencia? ¿límites?).
@@ -153,7 +124,7 @@ entre operadores; NAP = Punto de Acceso Nacional (reglamento AFIR de la UE); CDC
 - **Estado en la URL (2026-12-06):** `syncUrl()` / `applyUrlState()` en `app.js`. Si añades un filtro o control que deba compartirse, añade su parámetro en las dos funciones (con validación) y una prueba en `tests/e2e`. Ojo: `syncUrl` reescribe la URL desde el arranque; lo que se lea de la URL (como `URL_VIEW`) debe leerse una sola vez antes.
 
 ## 15. GitHub: configuración y operación (2026-12-07)
-- **Cuentas `gh`** (instalado en `~/bin` del usuario, en su PATH): `POLiMAITE` (activa por defecto; aquí vive el proyecto) y `PolMestrichPalau`. `gh auth status` dice cuál está activa; `gh auth switch --user X` cambia. No se toca la otra cuenta sin que el propietario lo pida.
+- **Cuentas `gh`** (instalado en `~/bin` del usuario, en su PATH): `POLiMAITE` (activa por defecto; aquí vive el proyecto) y la cuenta personal del propietario. `gh auth status` dice cuál está activa; `gh auth switch --user X` cambia. No se toca la otra cuenta sin que el propietario lo pida.
 - **Ajustes aplicados:** secret scanning + push protection, alertas y seguridad de Dependabot, `main` sin force-push ni borrado (sin PR obligatorio), SHA pinning obligatorio en Actions, permisos por defecto de los workflows en solo lectura. Secretos: `HF_REPO`, `HF_TOKEN`, `REVE_API_KEY`, `_2`, `_3` (futuros: `KR_API_KEY`, `UK_*_TOKEN`).
 - **Comandos útiles:** `gh run list --workflow reve`, `gh run view <id> --log` (logs completos), `gh workflow run uk -f layer=dynamic`, `gh secret set KR_API_KEY`. Los PR de Dependabot suben acciones a versiones mayores: revisar el CI de cada uno antes de fusionar (los que cambian acciones de Pages solo se prueban lanzando `publish-site`).
 - **REVE y los 429:** con 2 barridos/h el 429 salió 2 veces en 24 h (20:58 y 23:58 UTC del 06-12). El enfriamiento funciona (el siguiente ciclo salió bien). Si pasan de ~3/día, bajar a 1 barrido/h. El límite global de REVE sigue sin declararse.
