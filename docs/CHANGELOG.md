@@ -1,5 +1,10 @@
 # Changelog (más reciente arriba)
 
+## 2026-12-07 (revisión de funcionamiento y configuración de GitHub)
+- **Configuración de GitHub endurecida con `gh`:** descripción, web y temas del repositorio; **secret scanning y push protection activados**, alertas de vulnerabilidades y actualizaciones de seguridad de Dependabot; **la rama `main` no admite force-push ni borrado** (sin exigir PR, no estorba el flujo de trabajo); **Actions exige fijar las acciones por SHA** (todas ya lo están).
+- **Medición de capturas (24 h):** Países Bajos, Irlanda, Finlandia, Lituania y Suiza 78–80 de 96 (≈ 82 %, antes ≈ 33 %); Alemania 8/8; REVE 28/32 (2 barridos por ejecución horaria: 429 en 2 ocasiones, ver `GUIDE.md`); Reino Unido en pausa. axe en la web publicada: 0 violaciones (3 idiomas × escritorio y móvil × 5 pestañas + metodología).
+- Pendiente de decisión: 5 PR de Dependabot abiertos (subidas mayores de acciones) y la licencia del repositorio.
+
 ## 2026-12-07 (Reino Unido en pausa)
 - Con `gh` (recién instalado) se leyeron los logs: **char.gy responde 403 a los servidores de GitHub Actions desde la primera petición** (desde otras IP, 200), así que las ejecuciones de `uk.yml` fallaban cada hora. El workflow queda **pausado** (sin cron, solo manual) y listo para reactivar; el conector, los tests y la web (que oculta el Reino Unido sin datos) no cambian. Siguiente paso: que algún operador conceda acceso (plantilla en `docs/UK_OPERATORS.md`) o pedir a char.gy que permita las IP de GitHub.
 
