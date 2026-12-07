@@ -1,0 +1,13 @@
+cff-version: 1.2.0
+message: "Si usa este software o sus datos agregados, cítelo así."
+title: "Cargadores de coches eléctricos en Europa: estado en directo"
+type: software
+authors:
+  - family-names: Mestrich Palau
+    given-names: Pol
+  - family-names: Sellart Garcia
+    given-names: Maria Teresa
+date-released: 2026-12-07
+url: "https://polimaite.github.io/EVChargers/"
+repository-code: "https://github.com/POLiMAITE/EVChargers"
+abstract: "Captura autónoma del estado de los puntos de recarga de vehículos eléctricos en Europa a partir de los datos abiertos de cada país; código, metodología y web con datos agregados."

@@ -1,5 +1,8 @@
 # Changelog (más reciente arriba)
 
+## 2026-12-07 (autoría)
+- **La cita del proyecto usa los nombres completos de los autores** (Mestrich Palau, P. y Sellart Garcia, M. T., 2026) en lugar del nombre de la cuenta de GitHub, en los tres idiomas de la metodología. Nuevo `CITATION.cff` (GitHub muestra «Cite this repository»). El nombre de usuario `POLiMAITE` solo permanece donde es una dirección (URL del repositorio y de la web).
+
 ## 2026-12-07 (revisión de funcionamiento y configuración de GitHub)
 - **Configuración de GitHub endurecida con `gh`:** descripción, web y temas del repositorio; **secret scanning y push protection activados**, alertas de vulnerabilidades y actualizaciones de seguridad de Dependabot; **la rama `main` no admite force-push ni borrado** (sin exigir PR, no estorba el flujo de trabajo); **Actions exige fijar las acciones por SHA** (todas ya lo están).
 - **Medición de capturas (24 h):** Países Bajos, Irlanda, Finlandia, Lituania y Suiza 78–80 de 96 (≈ 82 %, antes ≈ 33 %); Alemania 8/8; REVE 28/32 (2 barridos por ejecución horaria: 429 en 2 ocasiones, ver `GUIDE.md`); Reino Unido en pausa. axe en la web publicada: 0 violaciones (3 idiomas × escritorio y móvil × 5 pestañas + metodología).
