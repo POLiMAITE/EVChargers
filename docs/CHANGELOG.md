@@ -1,5 +1,8 @@
 # Changelog (más reciente arriba)
 
+## 2026-12-07 (Reino Unido en pausa)
+- Con `gh` (recién instalado) se leyeron los logs: **char.gy responde 403 a los servidores de GitHub Actions desde la primera petición** (desde otras IP, 200), así que las ejecuciones de `uk.yml` fallaban cada hora. El workflow queda **pausado** (sin cron, solo manual) y listo para reactivar; el conector, los tests y la web (que oculta el Reino Unido sin datos) no cambian. Siguiente paso: que algún operador conceda acceso (plantilla en `docs/UK_OPERATORS.md`) o pedir a char.gy que permita las IP de GitHub.
+
 ## 2026-12-06 (REVE y Reino Unido: dos capturas por ejecución)
 - El cron de GitHub llega a REVE y al Reino Unido ~1 vez por hora (ya lo vimos con `dynamic`). Para mantener los 2 barridos/h previstos, **cada ejecución programada hace dos barridos separados dentro del mismo job** (REVE: ~30 min entre inicios, pausa de 16 min tras un barrido de ~12; Reino Unido: pausa de 25 min) y el cron pasa a **horario** (`10 * * * *` y `25 * * * *`; el catálogo diario no cambia). Dos crons con jobs largos habrían encolado barridos de más y superado los 2/h. El test ejecuta el bash real del paso. Tests: 116.
 

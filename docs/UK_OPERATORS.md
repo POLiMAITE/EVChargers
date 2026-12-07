@@ -5,8 +5,10 @@
 con licencia abierta (OGL), los datos de ubicación y disponibilidad (OCPI 2.2.1). No hay un feed nacional abierto: el Departamento de
 Transporte contrató a Zapmap, que recopila los datos para el Gobierno y los vende a la industria (Zapmap Insights), no los publica abiertos.
 
-**Estado:** conector `uk_ocpi` hecho y probado (`tests/test_uk.py`), workflow `uk.yml` activo (dinámico cada 30 min, catálogo diario) y web que
-oculta el Reino Unido hasta la primera captura correcta. Se muestra como **«Reino Unido (parcial)»** porque solo cubre los operadores con feed.
+**Estado:** conector `uk_ocpi` hecho y probado (`tests/test_uk.py`), web que oculta el Reino Unido hasta la primera captura correcta y workflow `uk.yml`
+**PAUSADO desde 2026-12-07**: char.gy responde 403 a las IP de GitHub Actions desde la primera petición (desde otras IP responde 200), así que
+cada ejecución fallaba. Para reactivarlo: descomentar el `schedule` de `uk.yml` cuando haya un feed que funcione desde GitHub (acceso concedido por un
+operador o un permiso de char.gy). Mientras, se puede lanzar a mano. Se muestra como **«Reino Unido (parcial)»** porque solo cubre los operadores con feed.
 
 ## Feeds
 La lista vive en `connectors/uk_ocpi/feeds.yaml` (un feed = una entrada; `enabled: true` + `url`). Las claves **nunca** van en el repositorio:

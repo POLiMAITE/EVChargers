@@ -2,10 +2,13 @@ name: uk
 # Reino Unido (agregador de feeds OCPI de operadores, ver connectors/uk_ocpi/feeds.yaml). Dinamico: cron horario con DOS capturas separadas
 # ~25 min dentro del mismo job (el cron de GitHub se salta ejecuciones); catalogo (ubicaciones, potencia) una vez al dia. Si un feed devuelve 403/429 se espera a la hora siguiente (enfriamiento). La web oculta el Reino Unido
 # hasta la primera captura correcta.
+# PAUSADO (2026-12-07): char.gy, el unico feed abierto, responde 403 a las IP de GitHub Actions desde la primera peticion (desde otras IP
+# responde 200), asi que cada ejecucion fallaba. Se reactiva descomentando el cron cuando haya un feed que funcione desde GitHub
+# (p. ej. un operador con acceso concedido o un permiso de char.gy). Sigue disponible a mano (workflow_dispatch).
 on:
-  schedule:
-    - cron: "25 * * * *"
-    - cron: "50 4 * * *"
+  # schedule:
+  #   - cron: "25 * * * *"
+  #   - cron: "50 4 * * *"
   workflow_dispatch:
     inputs:
       layer:

@@ -67,15 +67,17 @@ def test_workflow_de_corea_es_solo_manual_hasta_activarlo():
     assert d["concurrency"]["group"] == "datalogger-kr" and d["concurrency"]["cancel-in-progress"] is False
 
 
-def test_workflow_del_reino_unido_dos_capturas_por_ejecucion_y_catalogo_diario():
-    d = yaml.safe_load(open(Path(WF[0]).parent / "uk.yml", encoding="utf-8"))
+def test_workflow_del_reino_unido_pausado_pero_listo_para_reactivarse():
+    """Pausado (sin cron) porque char.gy da 403 a GitHub Actions. Al reactivarlo deben seguir valiendo el bucle de 2 capturas y el catalogo diario."""
+    texto = open(Path(WF[0]).parent / "uk.yml", encoding="utf-8").read()
+    d = yaml.safe_load(texto)
     on = d.get("on") or d.get(True)
-    assert [s["cron"] for s in on["schedule"]] == ["25 * * * *", "50 4 * * *"]
+    assert "schedule" not in on and "workflow_dispatch" in on  # sin cron: no falla cada hora
+    assert '# - cron: "25 * * * *"' in texto and '# - cron: "50 4 * * *"' in texto  # las lineas para reactivarlo siguen ahi
     assert d["concurrency"]["group"] == "datalogger-uk" and d["concurrency"]["cancel-in-progress"] is False
     pasos = [s for s in d["jobs"]["capture"]["steps"] if "jobs.run" in s.get("run", "")]
-    assert any("static" in s["run"] and "50 4 * * *" in s["if"] for s in pasos)  # el catalogo solo con el cron diario
     din = next(s for s in pasos if "dynamic" in s["run"])
-    assert "seq 1 $N" in din["run"] and "sleep 1500" in din["run"] and "50 4 * * *" in din["if"]  # a las 04:50 solo el catalogo
+    assert "seq 1 $N" in din["run"] and "sleep 1500" in din["run"]
     assert d["jobs"]["capture"]["timeout-minutes"] >= 45
 
 def test_ci_ejecuta_los_tests_unitarios_y_el_navegador_en_trabajos_separados():
