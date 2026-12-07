@@ -1,5 +1,8 @@
 # Changelog (más reciente arriba)
 
+## 2026-12-07 (derechos)
+- **Repositorio público sin licencia, todos los derechos reservados** (decisión de los autores: no compartir datos ni software por ahora; la licencia se decidirá con los resultados). Nota explícita en el README. Descartado pasar a privado: con cuenta gratuita pararía la captura (2.000 min/mes frente a ~1.000 al día) y la web (Pages no sirve repositorios privados); si algún día se quiere, migrar antes la captura a otra máquina para no perder datos. Datos en bruto siguen privados (Hugging Face).
+
 ## 2026-12-07 (autoría)
 - **La cita del proyecto usa los nombres completos de los autores** (Mestrich Palau, P. y Sellart Garcia, M. T., 2026) en lugar del nombre de la cuenta de GitHub, en los tres idiomas de la metodología. Nuevo `CITATION.cff` (GitHub muestra «Cite this repository»). El nombre de usuario `POLiMAITE` solo permanece donde es una dirección (URL del repositorio y de la web).
 

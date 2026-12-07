@@ -4,6 +4,8 @@
 >
 > **Web pública:** <https://polimaite.github.io/EVChargers/> (español, inglés y francés; datos agregados). Metodología, fuentes y licencias: [`metodologia.html`](https://polimaite.github.io/EVChargers/metodologia.html).
 
+> **Todos los derechos reservados.** © 2026 Pol Mestrich Palau y Maria Teresa Sellart Garcia. El código se ve aquí por transparencia del método, pero **no se concede ninguna licencia de uso, copia, modificación ni redistribución** (ni del código ni de los datos). Los datos en bruto son privados. Para cualquier uso, contactad con los autores. Se decidirá una licencia cuando haya resultados.
+
 Captura autónoma, en la nube, de estado y precios de puntos de recarga. Sin servidor propio:
 **GitHub Actions** ejecuta los conectores y escribe **Parquet (ZSTD)** en un dataset privado de **Hugging Face**.
 
