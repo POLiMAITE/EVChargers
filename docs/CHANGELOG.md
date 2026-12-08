@@ -1,5 +1,10 @@
 # Changelog (más reciente arriba)
 
+## 2026-12-08 (Fase 0A: arreglo de `publish-site` y verificación transitiva de SHA)
+- **Arreglada la caída de `publish-site` por SHA pinning:** `actions/upload-pages-artifact` actualizado de `v3` (`56afc609…`, que invocaba `actions/upload-artifact@v4` sin SHA) a `v5.0.0` (`fc324d3547104276b827a68afc52ff2a11cc49c9`, con `include-hidden-files: true` para conservar `.nojekyll` y `upload-artifact` fijado internamente por SHA).
+- **Resiliencia de `site.yml`:** `cancel-in-progress: false`; `deploy` pasa a depender del output `artifact_uploaded == 'true'` (omite despliegues rotos sin artefacto, pero **sigue publicando** cuando solo falla `check_stale`); nuevo modo `jobs.alerts --build-failed` sin dependencia de Hugging Face ni `summary.json`, restringiendo además la tolerancia al HTTP 422 únicamente a `POST /labels`.
+- **Verificación en CI:** nuevo `tools/check_actions_sha.py` integrado en `ci.yml` para comprobar que las acciones compuestas tampoco llamen a sub-acciones sin SHA de 40 caracteres. Tests añadidos en `tests/test_workflows.py` y `tests/test_alerts.py`.
+
 ## 2026-12-07 (traspaso)
 - **Preparado el traspaso a un equipo de agentes (Antigravity):** `docs/HANDOFF.md` (arquitectura, workflows, fuentes, web, decisiones, trampas, estado y pendientes con dueño), `docs/PROMPT_ANTIGRAVITY.md` (prompt de arranque con reglas y carriles de coordinación), `AGENTS.md` y `GUIDE.md` (secciones obsoletas) actualizados, y `tools/` con `health.py` (salud de la captura), `dev_site.py` (web local con datos reales) y `live_axe.py` (accesibilidad de la web publicada). Probadas las tres.
 

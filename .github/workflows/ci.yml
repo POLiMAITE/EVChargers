@@ -21,6 +21,10 @@ jobs:
       - run: python -m pytest -q tests --ignore=tests/e2e
         env:
           LOCAL_ONLY: "1"
+      - name: Verificar SHA transitivo en acciones compuestas
+        run: python -m tools.check_actions_sha
+        env:
+          GH_TOKEN: ${{ github.token }}
   e2e:
     # Navegador real (Chromium) sobre la web con datos de ejemplo: estructura, pestanas, idiomas, quesitos, filtros y movil.
     runs-on: ubuntu-latest

@@ -48,9 +48,9 @@ class GitHub:
         self.c = httpx.Client(base_url=f"https://api.github.com/repos/{repo}", timeout=30,
                               headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json", "User-Agent": "ev-charging-alerts"})
 
-    def call(self, method, path, **kw):
+    def call(self, method, path, *, allow_422: bool = False, **kw):
         r = self.c.request(method, path, **kw)
-        if r.status_code >= 400 and r.status_code != 422:
+        if r.status_code >= 400 and not (allow_422 and r.status_code == 422):
             r.raise_for_status()
         return r.json() if r.content else None
 
@@ -67,7 +67,7 @@ def sync(gh, problems, generated):
         return "cerrado"
     title, body = render(problems, generated)
     if not abierto:
-        gh.call("POST", "/labels", json={"name": LABEL, "color": "d73a4a", "description": "Fuentes de datos sin captura reciente"})  # 422 si ya existe
+        gh.call("POST", "/labels", allow_422=True, json={"name": LABEL, "color": "d73a4a", "description": "Fuentes de datos sin captura reciente"})  # 422 si ya existe
         gh.call("POST", "/issues", json={"title": title, "body": body, "labels": [LABEL]})
         return "creado"
     if abierto.get("body") == body and abierto.get("title") == title:
@@ -80,11 +80,40 @@ def sync(gh, problems, generated):
     return "actualizado"
 
 
-def main(path: str) -> int:
+def sync_build_failed(gh, run_url: str = ""):
+    """Abre o actualiza el issue de alerta cuando falla la construccion o subida de la web (sin depender de summary.json ni HF)."""
+    abiertos = gh.call("GET", "/issues", params={"state": "open", "labels": LABEL, "per_page": 5}) or []
+    abierto = abiertos[0] if abiertos else None
+    title = "⚠️ Alerta de datos: fallo en la publicación de la web (publish-site)"
+    enlace = f"\n\nEjecución fallida: {run_url}" if run_url else ""
+    body = (f"{MARK}build-fail -->\nEl workflow `publish-site` falló antes de completar la generación o subida del sitio.{enlace}\n\n"
+            f"Este aviso no requiere acceso a Hugging Face y se cerrará automáticamente cuando vuelva a publicarse una web con todas las fuentes sanas.")
+    if not abierto:
+        gh.call("POST", "/labels", allow_422=True, json={"name": LABEL, "color": "d73a4a", "description": "Fuentes de datos sin captura reciente"})
+        gh.call("POST", "/issues", json={"title": title, "body": body, "labels": [LABEL]})
+        return "creado"
+    if abierto.get("body") == body and abierto.get("title") == title:
+        return "sin cambios"
+    antes = (abierto.get("body") or "").split(MARK)[-1][:10] if MARK in (abierto.get("body") or "") else None
+    gh.call("PATCH", f"/issues/{abierto['number']}", json={"title": title, "body": body})
+    if antes != "build-fail":
+        gh.call("POST", f"/issues/{abierto['number']}/comments", json={"body": f"Fallo en la publicación de la web (`publish-site`).{enlace}"})
+    return "actualizado"
+
+
+def main(path: str | None = None, *, build_failed: bool = False, run_url: str = "") -> int:
+    repo, token = os.getenv("GITHUB_REPOSITORY"), os.getenv("GITHUB_TOKEN")
+    if build_failed:
+        if not (repo and token):
+            print(f"[alerts] sin GITHUB_TOKEN/GITHUB_REPOSITORY: build-failed solo se muestra ({run_url or 'sin url'})")
+            return 0
+        print("[alerts] issue (build-failed):", sync_build_failed(GitHub(repo, token), run_url))
+        return 0
+    if not path:
+        raise ValueError("falta ruta a summary.json (o --build-failed)")
     summary = json.load(open(path, encoding="utf-8"))
     problems = find_problems(summary)
     print(f"[alerts] {len(problems)} fuente(s) con problemas:", [p["name"] for p in problems])
-    repo, token = os.getenv("GITHUB_REPOSITORY"), os.getenv("GITHUB_TOKEN")
     if not (repo and token):
         print("[alerts] sin GITHUB_TOKEN/GITHUB_REPOSITORY: solo se muestra (no se toca ningun issue)")
         if problems:
@@ -94,5 +123,15 @@ def main(path: str) -> int:
     return 0
 
 
+def _cli(argv=None) -> int:
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("summary", nargs="?")
+    ap.add_argument("--build-failed", action="store_true")
+    ap.add_argument("--run-url", default="")
+    a = ap.parse_args(argv)
+    return main(a.summary, build_failed=a.build_failed, run_url=a.run_url)
+
+
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1]))
+    sys.exit(_cli())

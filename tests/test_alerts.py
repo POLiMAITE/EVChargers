@@ -55,3 +55,25 @@ def test_sin_token_solo_imprime_y_no_falla(tmp_path, monkeypatch, capsys):
     f.write_text(json.dumps(dict(sources=[src("b", "B", 999)], generated_utc="x")), encoding="utf-8")
     monkeypatch.delenv("GITHUB_TOKEN", raising=False)
     assert A.main(str(f)) == 0 and "no se toca ningun issue" in capsys.readouterr().out
+
+
+def test_build_failed_abre_issue_sin_summary_ni_hf_y_se_cierra_al_recuperarse():
+    gh = FakeGH()
+    assert A.sync_build_failed(gh, "https://github.com/POLiMAITE/EVChargers/actions/runs/1") == "creado"
+    assert len(gh.issues) == 1 and "publish-site" in gh.issues[0]["body"] and "runs/1" in gh.issues[0]["body"]
+    assert A.sync_build_failed(gh, "https://github.com/POLiMAITE/EVChargers/actions/runs/1") == "sin cambios"
+    assert A.sync(gh, [], "t2") == "cerrado" and gh.issues[0]["state"] == "closed"
+
+
+def test_422_solo_se_tolera_en_creacion_de_etiqueta(monkeypatch):
+    import httpx
+    import pytest
+    gh = A.GitHub("o/r", "tok")
+
+    def fake_req(method, path, **kw):
+        return httpx.Response(422, request=httpx.Request(method, f"https://api.github.com/repos/o/r{path}"), json={"message": "exists"})
+
+    monkeypatch.setattr(gh.c, "request", fake_req)
+    assert gh.call("POST", "/labels", allow_422=True, json={"name": "x"}) == {"message": "exists"}
+    with pytest.raises(httpx.HTTPStatusError):
+        gh.call("POST", "/issues", json={"title": "x"})

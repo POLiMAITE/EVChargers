@@ -123,3 +123,25 @@ def test_reve_hace_dos_barridos_por_ejecucion_programada_y_uno_en_manual():
         rc, out = go("schedule", fail="1")
         assert rc == 1 and out.count("BARRIDO") == 2  # un barrido fallido no impide el siguiente, y el job termina en error
     assert d["jobs"]["capture"]["timeout-minutes"] >= 75  # 2 barridos de hasta ~17 min + pausa
+
+
+def test_site_deploy_depende_de_artifact_uploaded_y_no_de_check_stale():
+    """Si check_stale falla (>3 h sin captura), la web debe publicarse igualmente; si falla build_site/upload, deploy se omite."""
+    d = yaml.safe_load(open(Path(WF[0]).parent / "site.yml", encoding="utf-8"))
+    assert d["concurrency"]["cancel-in-progress"] is False
+    build = d["jobs"]["build"]
+    assert "artifact_uploaded" in (build.get("outputs") or {})
+    assert "steps.upload.outcome == 'success'" in build["outputs"]["artifact_uploaded"]
+    deploy_if = str(d["jobs"]["deploy"].get("if", ""))
+    assert "!cancelled()" in deploy_if and "needs.build.outputs.artifact_uploaded == 'true'" in deploy_if
+    assert "needs.build.result == 'success'" not in deploy_if
+    alert_fail = next(s for s in build["steps"] if "--build-failed" in s.get("run", ""))
+    assert "steps.check_stale.outcome != 'failure'" in str(alert_fail.get("if", ""))
+
+
+def test_check_actions_sha_detecta_subaccion_sin_sha_en_accion_compuesta():
+    from tools.check_actions_sha import check_composite_yaml
+    mal = "runs:\n  using: composite\n  steps:\n    - uses: actions/upload-artifact@v4\n"
+    bien = "runs:\n  using: composite\n  steps:\n    - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f\n"
+    assert len(check_composite_yaml("actions/upload-pages-artifact@old", mal)) == 1
+    assert check_composite_yaml("actions/upload-pages-artifact@v5", bien) == []

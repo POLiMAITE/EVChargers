@@ -1,6 +1,6 @@
 # Guía del proyecto (documento vivo)
 
-> Última actualización: 2026-12-07. **Para el traspaso completo (estado, decisiones, trampas, pendientes con dueño) lee `docs/HANDOFF.md`.** Si cambias algo, actualiza este documento y `docs/CHANGELOG.md`.
+> Última actualización: 2026-12-08. **Para el traspaso completo (estado, decisiones, trampas, pendientes con dueño) lee `docs/HANDOFF.md`.** Si cambias algo, actualiza este documento y `docs/CHANGELOG.md`.
 
 ## 1. Objetivo
 Recolectar, normalizar y guardar **datos históricos de puntos de recarga de vehículos eléctricos** (España y Europa) para:
