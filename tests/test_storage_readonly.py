@@ -58,8 +58,14 @@ def test_get_storage_read_only_prefiere_hf_token_read_y_escritura_lo_ignora(monk
 
     # Sin read_only ni HF_TOKEN (solo HF_TOKEN_READ), no abre escritura con el token de lectura
     monkeypatch.delenv("HF_TOKEN", raising=False)
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
     st_default = get_storage()
     assert not isinstance(st_default, HFStorage)
+
+    # En GitHub Actions sin HF_TOKEN de escritura debe fallar en rojo aunque exista HF_TOKEN_READ
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    with pytest.raises(RuntimeError):
+        get_storage()
 
 
 def test_jobs_check_read_only_no_escribe(monkeypatch):
