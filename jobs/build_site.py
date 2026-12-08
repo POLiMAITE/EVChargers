@@ -24,6 +24,7 @@ from dotenv import load_dotenv
 
 from core import schemas as S
 from core.clean import coord_ok, isolated_mask
+from core.redact import sanitize_text
 from core.storage import get_storage
 
 MAX_AGE_MIN = 120  # un valor horario del patron semanal solo cuenta si la ultima captura es de hace <= 120 min
@@ -222,7 +223,7 @@ def build(storage, out: Path, now: datetime | None = None):
                 last_capture_utc=last["ts_utc"].isoformat() if last else None,
                 last_latency_ms=last["latency_ms"] if last else None,
                 runs_24h=len(last24), runs_ok_24h=sum(1 for r in last24 if r["ok"]),
-                last_error=(next((r["error"] for r in reversed(runs) if not r["ok"]), None)
+                last_error=(sanitize_text(next((r["error"] for r in reversed(runs) if not r["ok"]), None)) or None
                             if not last or runs[-1]["ts_utc"] > last["ts_utc"] else None),  # solo si sigue sin recuperarse
                 stale_minutes=round((now - last["ts_utc"]).total_seconds() / 60) if last else None)
             series[src] = [dict(t=s.isoformat(),

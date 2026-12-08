@@ -1,5 +1,10 @@
 # Changelog (más reciente arriba)
 
+## 2026-12-08 (Fase 0B: saneación de secretos en HTTP, logs, web e issues)
+- **Prevención de fugas en origen (`core/http.py`):** ante 429/5xx, `http.get()` relanza un `httpx.HTTPStatusError` saneado sin query string (`clean_req`/`clean_resp`) y con `from None` (corta la cadena de excepción para que `traceback` nunca imprima `serviceKey` ni valores URL-encoded), preservando `.response.status_code` y `Retry-After` para `de_mobidata`, `set_cooldown` y `tests/test_audit.py`. `HttpStatusError` también elimina la query string.
+- **Defensa en profundidad (`core/redact.py`):** enmascara parámetros sensibles de URL, prefijos conocidos (`hf_`, `ghp_`, `gho_`, `github_pat_`) y formas exactas/URL-encoded de las variables secretas registradas en `jobs/run.py`, `jobs/build_site.py` (`last_error`) y `jobs/alerts.py` (donde además neutraliza `@usuario`, backticks y `|`).
+- **Tests (`tests/test_redact.py`):** fuga URL-encoded en 429, `set_cooldown` intacto, regresión `de_mobidata._page` con `Retry-After`, `retries=1` en `kr_ev`/`uk_ocpi` y `summary.json` saneado.
+
 ## 2026-12-08 (Fase 0A: arreglo de `publish-site` y verificación transitiva de SHA)
 - **Arreglada la caída de `publish-site` por SHA pinning:** `actions/upload-pages-artifact` actualizado de `v3` (`56afc609…`, que invocaba `actions/upload-artifact@v4` sin SHA) a `v5.0.0` (`fc324d3547104276b827a68afc52ff2a11cc49c9`, con `include-hidden-files: true` para conservar `.nojekyll` y `upload-artifact` fijado internamente por SHA).
 - **Resiliencia de `site.yml`:** `cancel-in-progress: false`; `deploy` pasa a depender del output `artifact_uploaded == 'true'` (omite despliegues rotos sin artefacto, pero **sigue publicando** cuando solo falla `check_stale`); nuevo modo `jobs.alerts --build-failed` sin dependencia de Hugging Face ni `summary.json`, restringiendo además la tolerancia al HTTP 422 únicamente a `POST /labels`.

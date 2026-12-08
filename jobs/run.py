@@ -26,6 +26,7 @@ from connectors.nl_ndw.connector import NlNdw
 from connectors.uk_ocpi.connector import UkOcpi
 from core import cdc, http, schemas as S
 from core.clean import clean_static
+from core.redact import sanitize_text
 from core.runlog import log_run, new_run_id
 from core.storage import get_storage
 
@@ -109,13 +110,13 @@ def run_layer(storage, conn, layer):
                 rec["events_written"] = 0
         rec["ok"] = True
     except Exception as e:  # aislamiento de fallos
-        rec["error"] = f"{type(e).__name__}: {e}"[:500]
+        rec["error"] = sanitize_text(f"{type(e).__name__}: {e}")[:500]
         code = getattr(e, "status", None) or getattr(getattr(e, "response", None), "status_code", None)
         if code:
             rec["http_status"] = code
         if code == 429 and conn.cooldown_on_429 and not isinstance(e, http.RateLimitExceeded):
             set_cooldown(storage, conn.name)
-        traceback.print_exc()
+        print(sanitize_text(traceback.format_exc()), file=sys.stderr, end="")
     log_run(storage, rec)
     print(f"[{conn.name}/{layer}] ok={rec['ok']} records={rec.get('records')} events={rec.get('events_written')} "
           f"latency={rec.get('latency_ms')}ms dups={rec.get('n_dups')} invalid={rec.get('n_invalid')} err={rec.get('error')}")

@@ -6,6 +6,8 @@ from datetime import datetime, timezone
 import httpx
 from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
 
+from core.redact import sanitize_text
+
 UA = "ev-charging-research-datalogger/0.1 (academic study)"
 
 
@@ -16,7 +18,11 @@ class RateLimitExceeded(Exception):
 class HttpStatusError(Exception):
     """Respuesta HTTP no valida (4xx). Lleva el codigo para registrarlo en ingestion_runs."""
     def __init__(self, status: int, url: str):
-        super().__init__(f"HTTP {status} en {url}")
+        try:
+            clean = str(httpx.URL(url).copy_with(query=None))
+        except Exception:
+            clean = sanitize_text(url)
+        super().__init__(f"HTTP {status} en {clean}")
         self.status = status
 
 
@@ -42,9 +48,18 @@ def _get(url, headers, params, timeout):
 def get(url, *, headers=None, params=None, timeout=120, retries=3) -> HttpResult:
     """retries = intentos totales. Una fuente con su propio bucle de reintentos (p. ej. Alemania ante 429) pasa retries=1
     para no multiplicar las peticiones contra una API con limite de uso estricto."""
-    if retries == 3:
-        return _get(url, headers, params, timeout)
-    return _get.retry_with(stop=stop_after_attempt(max(1, retries)))(url, headers, params, timeout)
+    sanitized_err = None
+    try:
+        if retries == 3:
+            return _get(url, headers, params, timeout)
+        return _get.retry_with(stop=stop_after_attempt(max(1, retries)))(url, headers, params, timeout)
+    except httpx.HTTPStatusError as e:
+        clean_url = e.request.url.copy_with(query=None)
+        clean_req = httpx.Request(e.request.method, clean_url)
+        clean_resp = httpx.Response(status_code=e.response.status_code, headers=e.response.headers, request=clean_req)
+        sanitized_err = httpx.HTTPStatusError(f"HTTP {e.response.status_code} en {clean_url}",
+                                              request=clean_req, response=clean_resp)
+    raise sanitized_err
 
 
 def check_budget(storage, source: str, max_per_hour: int) -> None:

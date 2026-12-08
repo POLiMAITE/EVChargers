@@ -13,6 +13,8 @@ import sys
 
 import httpx
 
+from core.redact import sanitize_markdown_cell
+
 LABEL = "alerta-datos"
 MARK = "<!-- ev-alerta-datos:"
 MAX_STALE_MIN = 240
@@ -35,7 +37,7 @@ def render(problems: list[dict], generated: str | None) -> tuple[str, str]:
     key = hashlib.sha1(",".join(sorted(p["id"] for p in problems)).encode()).hexdigest()[:10]
     rows = "\n".join(
         f"| {p['name']} | {'sin ninguna captura correcta' if p['minutes'] is None else str(round(p['minutes'] / 60, 1)) + ' h sin captura'} "
-        f"| {p['runs']} | {(p['error'] or '—').replace('|', '/')[:160]} |" for p in problems)
+        f"| {p['runs']} | {(sanitize_markdown_cell(p['error']) or '—')[:160]} |" for p in problems)
     body = (f"{MARK}{key} -->\nFuentes en vivo sin captura correcta reciente (umbral: max(4 h, 4 ciclos)).\n\n"
             f"| Fuente | Situación | Capturas OK 24 h | Último error |\n|---|---|---|---|\n{rows}\n\n"
             f"Datos de la web generada el {generated or '—'}. Este issue se actualiza solo y se cierra cuando todas se recuperan. "
