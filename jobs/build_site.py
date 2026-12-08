@@ -305,7 +305,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="site_out")
     a = ap.parse_args()
-    s = build(get_storage(), Path(a.out))
+    s = build(get_storage(read_only=True), Path(a.out))
     for e in s["sources"]:
         print(f"[site] {e['id']}: evse={e.get('evse_total')} estaciones={e.get('stations')} "
               f"ultima={e.get('last_capture_utc')}")

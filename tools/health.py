@@ -22,7 +22,7 @@ ESPERADAS = {"nl_ndw": 96, "ie_tii": 96, "fi_digitraffic": 96, "lt_vialietuva": 
 
 
 def main(horas: int = 24):
-    st, now = get_storage(), datetime.now(timezone.utc)
+    st, now = get_storage(read_only=True), datetime.now(timezone.utc)
     dias = {(now - timedelta(days=i)).strftime("%Y-%m-%d") for i in range(2)}
     claves = [k for d in sorted(dias) for k in st.list(f"meta/ingestion_runs/date={d}/") if k.endswith(".parquet")]
     filas = [r for t in _read_many(st, claves) for r in t.to_pylist()]  # descarga en paralelo (HF: una peticion por fichero)

@@ -1,5 +1,9 @@
 # Changelog (más reciente arriba)
 
+## 2026-12-08 (Fase 0C: modo solo lectura en `HFStorage` y lectores puros)
+- **`core/storage.py`:** `HFStorage(..., read_only=True)` omite `create_repo()` en el constructor (evitando 403 con tokens *fine-grained* de solo lectura) y bloquea `put`/`delete`/`flush` con `PermissionError`. `get_storage(read_only=True)` (o `HF_READ_ONLY=1`) prioriza `HF_TOKEN_READ` sobre `HF_TOKEN`.
+- **Lectores puros actualizados:** `jobs/build_site.py`, `tools/health.py` y nueva bandera `jobs/check.py --read-only`. Aislamiento ampliado en `tests/conftest.py` y nuevos tests en `tests/test_storage_readonly.py`. Listo para que el propietario cree `HF_TOKEN_READ` y active el commit `0D` en `site.yml`.
+
 ## 2026-12-08 (Fase 0B: saneación de secretos en HTTP, logs, web e issues)
 - **Prevención de fugas en origen (`core/http.py`):** ante 429/5xx, `http.get()` relanza un `httpx.HTTPStatusError` saneado sin query string (`clean_req`/`clean_resp`) y con `from None` (corta la cadena de excepción para que `traceback` nunca imprima `serviceKey` ni valores URL-encoded), preservando `.response.status_code` y `Retry-After` para `de_mobidata`, `set_cooldown` y `tests/test_audit.py`. `HttpStatusError` también elimina la query string.
 - **Defensa en profundidad (`core/redact.py`):** enmascara parámetros sensibles de URL, prefijos conocidos (`hf_`, `ghp_`, `gho_`, `github_pat_`) y formas exactas/URL-encoded de las variables secretas registradas en `jobs/run.py`, `jobs/build_site.py` (`last_error`) y `jobs/alerts.py` (donde además neutraliza `@usuario`, backticks y `|`).

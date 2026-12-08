@@ -55,8 +55,8 @@ REVE: API externa v1 (`https://www.mapareve.es/api/external/v1`, cabecera `x-api
 | Fallar en rojo en CI si no hay almacén remoto | un bug real: sin secretos caía a disco efímero y terminaba «en verde» sin guardar nada |
 | Estado `CHARGING` añadido a los cinco pedidos | las fuentes OCPI lo distinguen y es clave para contar coches cargando |
 
-## 6. Estado actual (2026-12-07)
-- ✅ En producción y verde: captura de 7 fuentes en vivo (≈82 % de las capturas nominales de 15 min; antes ≈33 %), web publicada en 3 idiomas con 0 violaciones de accesibilidad, CI con tests unitarios (116) y de navegador (14), alertas por issue, GitHub endurecido (secret scanning, push protection, `main` sin force-push, SHA pinning).
+## 6. Estado actual (2026-12-08)
+- ✅ En producción y verde: captura de 7 fuentes en vivo (≈82 % de las capturas nominales de 15 min; antes ≈33 %), web publicada en 3 idiomas con 0 violaciones de accesibilidad (`publish-site` restaurado con `upload-pages-artifact@v5.0.0` fijado por SHA + verificación transitiva en `ci.yml`), CI con tests unitarios (126+) y de navegador (14), alertas por issue (incl. `--build-failed` sin HF), saneación de secretos en `core/http.py`/`core/redact.py`, modo solo lectura `HFStorage(read_only=True)` listo para `HF_TOKEN_READ`, y GitHub endurecido (secret scanning, push protection, `main` sin force-push, SHA pinning).
 - ✅ REVE funcionando (2 barridos/h; 429 ocasionales con enfriamiento), Alemania parcial, catálogos de España y Francia.
 - ⏸ Reino Unido en pausa (char.gy bloquea las IP de GitHub); ⏳ Corea sin clave. Ambas preparadas y ocultas en la web hasta tener datos.
 - ⏳ Pendientes del propietario: ver `docs/HANDOFF.md` §12 (clave de Corea, correos a operadores, disparador externo, licencias NL/FI, DOI, decisiones sobre CSV, licencia y PR de Dependabot).

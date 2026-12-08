@@ -96,16 +96,25 @@ class HFStorage(Storage):
 
     MAX_OPS = 80  # la doc de HF recomienda 50-100 ficheros por commit
 
-    def __init__(self, repo_id: str, token: str, private: bool = True, api=None):
+    def __init__(self, repo_id: str, token: str, private: bool = True, api=None, read_only: bool = False):
         from huggingface_hub import HfApi
-        self.repo, self.token = repo_id, token
+        self.repo, self.token, self.read_only = repo_id, token, read_only
         self.api = api or HfApi(token=token)
         self.pending: dict[str, bytes | None] = {}   # None = borrar
-        if api is None:
+        if api is None and not read_only:
             self.api.create_repo(repo_id, repo_type="dataset", private=private, exist_ok=True)
 
-    def put(self, key, data): self.pending[key] = data
-    def delete(self, key): self.pending[key] = None
+    def _require_writable(self):
+        if self.read_only:
+            raise PermissionError("HFStorage en modo solo lectura: operacion de escritura prohibida")
+
+    def put(self, key, data):
+        self._require_writable()
+        self.pending[key] = data
+
+    def delete(self, key):
+        self._require_writable()
+        self.pending[key] = None
 
     def get(self, key):
         if key in self.pending:
@@ -149,6 +158,7 @@ class HFStorage(Storage):
         return sorted(found)
 
     def flush(self, message: str = "datalogger update"):
+        self._require_writable()
         if not self.pending:
             return
         import io
@@ -161,11 +171,13 @@ class HFStorage(Storage):
         self.pending.clear()
 
 
-def get_storage() -> Storage:
+def get_storage(read_only: bool = False) -> Storage:
     if os.getenv("LOCAL_ONLY") == "1":  # pruebas: ignora HF/S3 aunque .env los defina
         return LocalStorage(os.getenv("DATA_DIR", "./data"))
-    if os.getenv("HF_TOKEN") and os.getenv("HF_REPO"):
-        return HFStorage(os.environ["HF_REPO"], os.environ["HF_TOKEN"])
+    ro = read_only or os.getenv("HF_READ_ONLY") == "1"
+    hf_token = (os.getenv("HF_TOKEN_READ") or os.getenv("HF_TOKEN")) if ro else os.getenv("HF_TOKEN")
+    if hf_token and os.getenv("HF_REPO"):
+        return HFStorage(os.environ["HF_REPO"], hf_token, read_only=ro)
     if os.getenv("S3_BUCKET"):
         return S3Storage(os.environ["S3_BUCKET"], os.getenv("S3_ENDPOINT", ""), os.environ["S3_KEY_ID"],
                          os.environ["S3_SECRET"], os.getenv("S3_PREFIX", ""))
