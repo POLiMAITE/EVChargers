@@ -1,20 +1,17 @@
 name: uk
 # Reino Unido (agregador de feeds OCPI de operadores, ver connectors/uk_ocpi/feeds.yaml). Dinamico: cron horario con DOS capturas separadas
-# ~25 min dentro del mismo job (el cron de GitHub se salta ejecuciones); catalogo (ubicaciones, potencia) una vez al dia. Si un feed devuelve 403/429 se espera a la hora siguiente (enfriamiento). La web oculta el Reino Unido
-# hasta la primera captura correcta.
-# PAUSADO (2026-12-07): char.gy, el unico feed abierto, responde 403 a las IP de GitHub Actions desde la primera peticion (desde otras IP
-# responde 200), asi que cada ejecucion fallaba. Se reactiva descomentando el cron cuando haya un feed que funcione desde GitHub
-# (p. ej. un operador con acceso concedido o un permiso de char.gy). Sigue disponible a mano (workflow_dispatch).
+# ~25 min dentro del mismo job (el cron de GitHub se salta ejecuciones); catalogo y tarifas una vez al dia. Si un feed devuelve 403/429 se
+# espera a la hora siguiente (enfriamiento). Reactivado 2026-12-09 con Eco-Movement (IONITY UK, auth token_raw); char.gy sigue desactivado en feeds.yaml (403 a IP de GitHub).
 on:
-  # schedule:
-  #   - cron: "25 * * * *"
-  #   - cron: "50 4 * * *"
+  schedule:
+    - cron: "25 * * * *"
+    - cron: "50 4 * * *"
   workflow_dispatch:
     inputs:
       layer:
         description: "Capa a capturar (manual)"
         type: choice
-        options: [dynamic, static]
+        options: [dynamic, static, tariffs]
         default: dynamic
 permissions:
   contents: read
@@ -48,6 +45,13 @@ jobs:
           UK_GRIDSERVE_TOKEN: ${{ secrets.UK_GRIDSERVE_TOKEN }}
       - run: python -m jobs.run static --sources uk_ocpi
         if: ${{ !cancelled() && ((github.event_name == 'schedule' && github.event.schedule == '50 4 * * *') || inputs.layer == 'static') }}
+        env:
+          HF_REPO: ${{ secrets.HF_REPO }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          UK_ECOMOVEMENT_TOKEN: ${{ secrets.UK_ECOMOVEMENT_TOKEN }}
+          UK_GRIDSERVE_TOKEN: ${{ secrets.UK_GRIDSERVE_TOKEN }}
+      - run: python -m jobs.run tariffs --sources uk_ocpi
+        if: ${{ !cancelled() && ((github.event_name == 'schedule' && github.event.schedule == '50 4 * * *') || inputs.layer == 'tariffs') }}
         env:
           HF_REPO: ${{ secrets.HF_REPO }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}

@@ -1,4 +1,4 @@
-# Traspaso del proyecto (hand-off) — estado a 2026-12-07
+# Traspaso del proyecto (hand-off) — estado a 2026-12-09
 
 Documento pensado para que una persona o una IA (por ejemplo, un equipo de agentes en Antigravity) entienda **qué es el proyecto, cómo está
 construido, qué decisiones se tomaron y por qué, cómo se opera y qué falta**. Complementa a `AGENTS.md` (reglas), `GUIDE.md` (guía viva)
@@ -55,7 +55,7 @@ fuentes abiertas ──► connectors ──► jobs/run.py ──► core/cdc.p
 | `site.yml` | `7,37 * * * *` y push en `site/**` | construye y publica la web; ejecuta `jobs.alerts` y `jobs.check_stale` |
 | `ci.yml` | push / PR | trabajo `test` (unitarios) y `e2e` (navegador). Si e2e falla, deja el resumen como anotación visible |
 | `keepalive.yml` | quincenal | commit vacío contra la desactivación del cron por inactividad |
-| `uk.yml` | **pausado** (solo manual) | agregador del Reino Unido; char.gy da 403 a las IP de GitHub |
+| `uk.yml` | `25 * * * *` y `50 4 * * *` | Reino Unido (Eco-Movement / IONITY UK): 2 capturas dinámicas/h + catálogo y tarifas diarios; `char.gy` desactivado (403 a IP de GitHub) |
 | `kr.yml` | **solo manual** | Corea del Sur preparada, sin clave todavía |
 - **El cron de GitHub es poco fiable** (llega ~1 vez por hora a los workflows con cron frecuente y salta ejecuciones). Por eso las capturas se hacen **varias veces dentro de un mismo job**.
   Grupos de concurrencia separados por fuente (`datalogger`, `-reve`, `-slow`, `-daily`, `-uk`, `-kr`, `pages`): GitHub conserva UNA ejecución pendiente por grupo.
@@ -73,7 +73,8 @@ fuentes abiertas ──► connectors ──► jobs/run.py ──► core/cdc.p
 | **España `es_reve`** (Red Eléctrica) | dinámico (booleano operativo), estático | 2 barridos/h (~28/32 al día) | clave personal, **sin uso comercial**, 5 consultas/h por consulta + límite global **no declarado**; ~450 páginas por barrido (~12 min); dos 429 en 24 h; sin reintentos ante 429 (enfriamiento hasta la hora siguiente); umbral de completitud 99,5 %; claves `_2`/`_3` solo como respaldo ante 401 |
 | España `es_nap` (DGT) | estático | diario | el catálogo de REVE lo sustituye en el mapa |
 | Francia `fr_irve` | estático | diario | solo catálogo |
-| Reino Unido `uk_ocpi` | dinámico, estático | **pausado** | feeds OCPI de operadores (`feeds.yaml`); solo char.gy es abierto y **bloquea las IP de GitHub**; ver `docs/UK_OPERATORS.md` |
+| Noruega `no_nobil` / Suecia `se_nobil` | estático | diario (`daily.yml`) | NOBIL API v3 (CC BY 4.0): ~34,3k EVSE (NO) y ~66,9k (SE), solo conectores eléctricos; tiempo real requiere suscripción WebSocket aparte en `data.enova.no` |
+| Reino Unido `uk_ocpi` | dinámico, estático, tarifas | 2 barridos/h (`uk.yml`) | Eco-Movement (IONITY UK, 91 ubicaciones / ~942 EVSE, `token_raw`, OGL v3.0); `char.gy` desactivado por 403 a IP de GitHub; ver `docs/UK_OPERATORS.md` |
 | Corea del Sur `kr_ev` | dinámico, estático | **sin activar** | K-eco/data.go.kr, clave gratuita pendiente; ver `docs/KOREA_SETUP.md` |
 Detalle y verificaciones en `docs/COUNTRIES.md`. **No existe histórico público de estado en ningún país**: hay que acumularlo (por eso importa no perder capturas).
 
@@ -98,7 +99,7 @@ Detalle y verificaciones en `docs/COUNTRIES.md`. **No existe histórico público
 ## 8. Operación diaria
 - `gh` (GitHub CLI) está instalado en `~/bin` (en el PATH del usuario). Cuentas: **`POLiMAITE` (activa; aquí vive el proyecto)** y la cuenta personal del propietario (**no tocar sin que el propietario lo pida**; si se cambia, volver a POLiMAITE).
 - Útil: `gh run list --workflow reve`, `gh run view <id> --log` (log completo), `gh workflow run <nombre>`, `gh secret set <NOMBRE>`, `gh issue list --label alerta-datos`.
-- Secretos de GitHub: `HF_REPO`, `HF_TOKEN`, `REVE_API_KEY`, `REVE_API_KEY_2`, `REVE_API_KEY_3`. Previstos: `KR_API_KEY`, `UK_*_TOKEN`. En local, todo en `.env` (ignorado por git).
+- Secretos de GitHub: `HF_REPO`, `HF_TOKEN`, `REVE_API_KEY`, `REVE_API_KEY_2`, `REVE_API_KEY_3`, `UK_ECOMOVEMENT_TOKEN`, `NOBIL_API_KEY` (+ `AT_ECONTROL_API_KEY`, `PL_EIPA_TOKEN`). Previstos: `KR_API_KEY`, `UK_*_TOKEN`. En local, todo en `.env` (ignorado por git).
 - **Con credenciales reales en `.env`, `jobs.run` escribe en el dataset REAL.** Para probar en local: `LOCAL_ONLY=1` y `DATA_DIR=./data`.
 
 ## 9. Entorno del propietario y trampas
@@ -130,7 +131,7 @@ web con 0 violaciones de accesibilidad. Detalle cronológico en `docs/CHANGELOG.
 ## 12. Pendientes (con dueño)
 **Del propietario (el agente no puede ni debe hacerlo solo):**
 1. Clave gratuita de **data.go.kr** (Corea) → luego sonda y activación (`docs/KOREA_SETUP.md`).
-2. Correos a los operadores del Reino Unido pidiendo acceso (plantilla en `docs/UK_OPERATORS.md`; Eco-Movement es el más prometedor) o a char.gy para que permita las IP de GitHub.
+2. Correos al resto de operadores del Reino Unido (Eco-Movement/IONITY UK ya activo; plantilla en `docs/UK_OPERATORS.md`) o a char.gy para que permita las IP de GitHub; suscripción en `https://data.enova.no/signup` («NOBIL Real-time») si se quiere estado en vivo de Noruega y Suecia.
 3. **Disparador externo** (cron-job.org) para no depender del cron de GitHub (`docs/EXTERNAL_TRIGGER.md`).
 4. Cerrar licencias de **Países Bajos y Finlandia**; pedir a Red Eléctrica ampliación de cuota e histórico (`docs/EMAILS.md`).
 5. **DOI en Zenodo** de una versión citable de los datos agregados (cuando se decida publicar).

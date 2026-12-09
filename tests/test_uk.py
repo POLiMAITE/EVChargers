@@ -81,6 +81,11 @@ def test_autenticacion_por_token_y_basic_desde_variables_de_entorno(monkeypatch)
     monkeypatch.setenv("UK_TEST_TOKEN", "secreto")
     U.UkOcpi().fetch_dynamic()
     assert calls[0][2]["Authorization"] == "Token c2VjcmV0bw=="  # Token + base64
+    fr = {**F1, "auth": "token_raw", "env": "UK_TEST_RAW"}
+    calls = _patch(monkeypatch, [fr], {fr["url"]: [[loc(1)]]})
+    monkeypatch.setenv("UK_TEST_RAW", "clave_plana")
+    U.UkOcpi().fetch_dynamic()
+    assert calls[0][2]["Authorization"] == "Token clave_plana"  # Token sin base64 (Eco-Movement)
     fb = {**F1, "auth": "basic", "env": "UK_TEST_BASIC"}
     calls = _patch(monkeypatch, [fb], {fb["url"]: [[loc(1)]]})
     monkeypatch.setenv("UK_TEST_BASIC", "user:pass")
@@ -88,15 +93,25 @@ def test_autenticacion_por_token_y_basic_desde_variables_de_entorno(monkeypatch)
     assert calls[0][2]["Authorization"] == "Basic dXNlcjpwYXNz"
 
 
-def test_feeds_yaml_valido_y_solo_char_gy_activo_de_momento():
+def test_tarifas_ocpi_se_descargan_desde_tariffs_url(monkeypatch):
+    t_url = "https://a.test/tariffs"
+    ft = {**F1, "tariffs_url": t_url}
+    tariff = {"party_id": "IOY", "id": "GB*T1", "currency": "GBP",
+              "elements": [{"restrictions": None, "price_components": [{"type": "ENERGY", "price": 0.519}]}]}
+    _patch(monkeypatch, [ft], {t_url: [[tariff]]})
+    rows = U.UkOcpi().fetch_tariffs().data
+    assert len(rows) == 1 and rows[0]["tariff_id"] == "GB*T1" and rows[0]["currency"] == "GBP" and rows[0]["price_energy_kwh"] == 0.519
+
+
+def test_feeds_yaml_valido_y_ecomovement_activo():
     feeds = U.load_feeds.__wrapped__() if hasattr(U.load_feeds, "__wrapped__") else __import__("yaml").safe_load(open(U.HERE / "feeds.yaml", encoding="utf-8"))["feeds"]
     ids = [f["id"] for f in feeds]
-    assert len(ids) == len(set(ids)) and "chargy" in ids
+    assert len(ids) == len(set(ids)) and "chargy" in ids and "ecomovement" in ids
     activos = [f["id"] for f in feeds if f.get("enabled")]
-    assert activos == ["chargy"]  # el resto necesita una solicitud al operador (docs/UK_OPERATORS.md)
+    assert activos == ["ecomovement"]  # char.gy da 403 a las IP de GitHub Actions (docs/UK_OPERATORS.md)
     for f in feeds:
-        assert f.get("auth") in ("none", "token", "basic")
-        if f.get("auth") in ("token", "basic"):
+        assert f.get("auth") in ("none", "token", "token_raw", "basic")
+        if f.get("auth") in ("token", "token_raw", "basic"):
             assert f["env"].startswith("UK_")  # las claves nunca van en el repositorio
 
 

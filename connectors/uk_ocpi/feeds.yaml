@@ -1,24 +1,25 @@
 # Agregador propio del Reino Unido: feeds OCPI 2.2.1 de los operadores (obligados por las Public Charge Point Regulations 2023 a publicar
 # datos abiertos, licencia OGL). No existe un registro nacional abierto (el NCR se cerro el 28-11-2024; el Departamento de Transporte
 # contrato a Zapmap, que no los publica abiertos), asi que cada operador es un feed. Solo se usan los `enabled: true` con `url`.
-# auth: none | token (cabecera "Authorization: Token <base64(token)>", clave en la variable `env`) | basic (variable `env` = usuario:clave)
+# auth: none | token (cabecera "Authorization: Token <base64(token)>") | token_raw ("Authorization: Token <token>" sin base64) | basic (usuario:clave)
 # Detalle y plantilla de solicitud: docs/UK_OPERATORS.md
 feeds:
   - id: chargy
     name: char.gy
-    enabled: true
+    enabled: false
     url: https://char.gy/open-ocpi/locations
     auth: none
     limit: 100
-    note: "Abierto sin credenciales (comprobado 2026-12-06: ~6.200 ubicaciones, X-Total-Count en la cabecera)."
+    note: "Abierto sin credenciales (~6.200 ubicaciones), pero devuelve 403 a las IP de GitHub Actions desde 2026-12-07; desactivado hasta permiso de char.gy."
   - id: ecomovement
-    name: Eco-Movement (PCPR API; recoge a varios operadores, p. ej. BP Pulse y Shell Recharge)
-    enabled: false
+    name: Eco-Movement (PCPR API — IONITY UK)
+    enabled: true
     url: https://open-chargepoints.com/api/ocpi/cpo/2.2.1/locations/
-    auth: token
+    tariffs_url: https://open-chargepoints.com/api/ocpi/cpo/2.2.1/tariffs/
+    auth: token_raw
     env: UK_ECOMOVEMENT_TOKEN
     limit: 100
-    note: "Sin token responde 401 (comprobado). Hay que pedirlo; cobertura por verificar."
+    note: "Verificado 2026-12-09: requiere 'Token <clave>' sin base64 (token_raw); devuelve 91 ubicaciones IONITY UK (~942 EVSE con estado en vivo y CHARGING) + 3 tarifas GBP."
   - {id: gridserve, name: GRIDSERVE, enabled: false, auth: token, env: UK_GRIDSERVE_TOKEN, request: "https://www.gridserve.com/open-data/", note: "Clave por formulario; la URL del feed la da tras la solicitud."}
   - {id: geniepoint, name: GeniePoint, enabled: false, auth: token, env: UK_GENIEPOINT_TOKEN, request: "https://drivers.geniepoint.co.uk/open-data"}
   - {id: mfg, name: MFG EV Power, enabled: false, auth: token, env: UK_MFG_TOKEN, request: "https://www.motorfuelgroup.com/ev-power/"}

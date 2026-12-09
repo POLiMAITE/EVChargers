@@ -11,7 +11,7 @@ Los ficheros viven bajo la raíz del bucket (o `DATA_DIR`).
 | 2 | OCCUPIED | Ocupado/bloqueado sin que la fuente confirme carga |
 | 3 | OUT_OF_ORDER | Fuera de servicio |
 | 4 | RESERVED | Reservado |
-| 5 | CHARGING | Cargando (solo fuentes OCPI/DATEX: NL, IE, FI, LT) |
+| 5 | CHARGING | Cargando (solo fuentes OCPI/DATEX: NL, IE, FI, LT, DE, GB) |
 | 6 | OPERATIONAL | Operativo, SIN detalle de libre/ocupado/cargando (solo `es_reve`: la ruta masiva de REVE da un booleano). No equivale a AVAILABLE |
 
 `status_raw` conserva SIEMPRE el código original; **un cambio de `status_raw` con el mismo `status` también genera evento**.
@@ -32,8 +32,9 @@ max_power_kw, current_type (AC|DC), connector_types, access_24h, tariff_ids, cap
 **Limpieza aplicada antes de guardar** (se cuenta en `ingestion_runs.n_dups/n_invalid`): `evse_id` duplicado → se conserva la primera fila; `max_power_kw` fuera de (0, 1500] → NULL (probable error de unidades; no se adivina); lat/lon fuera de rango → NULL.
 `max_power_kw` en OCPI: `max_electric_power`/1000; si falta, voltaje × amperaje (×3 en AC trifásico). `current_type`: Francia lo deriva del tipo de conector (CCS/CHAdeMO → DC); Lituania lo deja NULL.
 Lituania: el «EVSE» es una *ranura de estado* (`<estación>#<id>`); posición, operador y potencia son de la estación.
+Noruega y Suecia (`no_nobil`, `se_nobil`, NOBIL API v3): solo conectores eléctricos (`Energy carrier == Electricity`; se descartan biogás e hidrógeno). Los conectores que comparten `EVSE UID` dentro de una estación se agrupan en un único EVSE (`<International_id>#<evseUId>`); los heredados sin UID usan `<International_id>#c<índice>`.
 
-## `tariffs/source=S/capture_date=D/tariffs.parquet` (OCPI: NL, IE; Finlandia vía Digitraffic)
+## `tariffs/source=S/capture_date=D/tariffs.parquet` (OCPI: NL, IE, GB; Finlandia vía Digitraffic)
 `source, tariff_id, party_id, currency, price_energy_kwh, price_time_h, price_flat, has_time_windows, tax_included, elements_json`.
 `tax_included` (texto de la fuente, p. ej. `NO` en Finlandia): **los precios de Finlandia no incluyen IVA**; no comparar sin normalizar.
 Los campos de precio son el primer componente de cada tipo; **las tarifas con franjas horarias o condiciones completas están en `elements_json`** (OCPI `elements`). Se enlazan con `static.tariff_ids`.

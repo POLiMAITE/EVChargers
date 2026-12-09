@@ -39,10 +39,12 @@ SOURCES = {  # nombre mostrado, pais, tiene_estado_en_vivo, distingue_CHARGING
     "es_reve": ("España (REVE)", "ES", True, False),
     "es_nap": ("España (catálogo DGT)", "ES", False, False),
     "fr_irve": ("Francia", "FR", False, False),
+    "no_nobil": ("Noruega", "NO", False, False),
+    "se_nobil": ("Suecia", "SE", False, False),
     "uk_ocpi": ("Reino Unido (parcial)", "GB", True, True),  # agregador propio de feeds OCPI de operadores; oculto mientras no tenga datos
     "kr_ev": ("Corea del Sur", "KR", True, True),  # preparada, sin activar: se oculta mientras no tenga datos (HIDE_IF_EMPTY)
 }
-HIDE_IF_EMPTY = {"kr_ev", "uk_ocpi"}
+HIDE_IF_EMPTY = {"kr_ev", "uk_ocpi", "no_nobil", "se_nobil"}
 ST = S.STATUS
 OPERATIONAL_ONLY = {"es_reve"}  # solo informan operativo / fuera de servicio (sin libre/ocupado/cargando)
 CADENCE_MIN = {"de_mobidata": 180, "es_reve": 30, "kr_ev": 120, "uk_ocpi": 30}  # cadencia nominal en minutos (por defecto 15)
@@ -189,7 +191,7 @@ def build(storage, out: Path, now: datetime | None = None):
     for src, (label, cc, live, has_charging) in SOURCES.items():
         if src == "es_nap" and reve_static:
             continue  # el catalogo de REVE (mismo pais) lo sustituye: evita puntos duplicados en el mapa
-        if src in HIDE_IF_EMPTY and not any(r["source"] == src and r["ok"] for r in all_runs):
+        if src in HIDE_IF_EMPTY and not any(r["source"] == src and r["ok"] for r in all_runs) and (live or latest_static(storage, src)[0] is None):
             continue  # fuente preparada pero aun sin ninguna captura correcta: no aparece en la web
         idx = len(summary["sources"])  # indice de la fuente en summary.sources (lo usa points.json)
         entry = dict(id=src, name=label, country=cc, live=live, has_charging=has_charging, cadence_min=CADENCE_MIN.get(src, 15),

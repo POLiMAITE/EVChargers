@@ -1,6 +1,6 @@
 # Guía del proyecto (documento vivo)
 
-> Última actualización: 2026-12-08. **Para el traspaso completo (estado, decisiones, trampas, pendientes con dueño) lee `docs/HANDOFF.md`.** Si cambias algo, actualiza este documento y `docs/CHANGELOG.md`.
+> Última actualización: 2026-12-09. **Para el traspaso completo (estado, decisiones, trampas, pendientes con dueño) lee `docs/HANDOFF.md`.** Si cambias algo, actualiza este documento y `docs/CHANGELOG.md`.
 
 ## 1. Objetivo
 Recolectar, normalizar y guardar **datos históricos de puntos de recarga de vehículos eléctricos** (España y Europa) para:
@@ -38,9 +38,9 @@ Fuentes abiertas (NL, IE, CH, ES, FR)        GitHub Actions (cron)             H
 
 ## 4. Fuentes y estado
 Tabla completa y actual (cadencia real, límites, estado) en **`docs/HANDOFF.md` §5**; verificaciones en `docs/COUNTRIES.md`.
-Activas: Países Bajos, Irlanda, Finlandia, Lituania, Suiza (cada ~15 min), Alemania (parcial, cada 3 h), España/REVE (2 barridos/h, solo operativo/fuera de servicio) y catálogos de España (DGT) y Francia.
-Preparadas sin activar: **Corea del Sur** (falta la clave de data.go.kr) y **Reino Unido** (agregador de feeds de operadores; en pausa porque char.gy da 403 a las IP de GitHub).
-Sin registro/clave: Austria, Alemania dinámico completo, Noruega/Suecia, Polonia, etc. **No existe histórico público de estado en ningún país**: hay que acumularlo desde ahora o pedirlo (`docs/EMAILS.md`).
+Activas: Países Bajos, Irlanda, Finlandia, Lituania, Suiza (cada ~15 min), Alemania (parcial, cada 3 h), España/REVE (2 barridos/h, solo operativo/fuera de servicio), **Reino Unido (parcial, Eco-Movement / IONITY UK: 2 barridos/h + tarifas GBP)** y catálogos diarios de España (DGT), Francia y **Noruega / Suecia (NOBIL API v3, CC BY 4.0)**.
+Preparada sin activar: **Corea del Sur** (falta la clave de data.go.kr).
+Pendientes de registro/suscripción: **Noruega/Suecia tiempo real** (stream WebSocket «NOBIL Real-time» en `data.enova.no`, independiente de la clave de catálogo de NOBIL), Austria, Alemania dinámico completo, Polonia, etc. **No existe histórico público de estado en ningún país**: hay que acumularlo desde ahora o pedirlo (`docs/EMAILS.md`).
 REVE: API externa v1 (`https://www.mapareve.es/api/external/v1`, cabecera `x-api-key`): clave personal e intransferible, sin uso comercial, 5 consultas/h por consulta y límite global no declarado. Detalle en `connectors/es_reve/connector.py`.
 
 ## 5. Decisiones y por qué
@@ -55,12 +55,11 @@ REVE: API externa v1 (`https://www.mapareve.es/api/external/v1`, cabecera `x-api
 | Fallar en rojo en CI si no hay almacén remoto | un bug real: sin secretos caía a disco efímero y terminaba «en verde» sin guardar nada |
 | Estado `CHARGING` añadido a los cinco pedidos | las fuentes OCPI lo distinguen y es clave para contar coches cargando |
 
-## 6. Estado actual (2026-12-08)
-- ✅ En producción y verde: captura de 7 fuentes en vivo (≈82 % de las capturas nominales de 15 min; antes ≈33 %), web publicada en 3 idiomas con 0 violaciones de accesibilidad (`publish-site` restaurado con `upload-pages-artifact@v5.0.0` fijado por SHA + verificación transitiva en `ci.yml`), CI con tests unitarios (126+) y de navegador (14), alertas por issue (incl. `--build-failed` sin HF), saneación de secretos en `core/http.py`/`core/redact.py`, modo solo lectura `HFStorage(read_only=True)` listo para `HF_TOKEN_READ`, y GitHub endurecido (secret scanning, push protection, `main` sin force-push, SHA pinning).
-- ✅ REVE funcionando (2 barridos/h; 429 ocasionales con enfriamiento), Alemania parcial, catálogos de España y Francia.
-- ⏸ Reino Unido en pausa (char.gy bloquea las IP de GitHub); ⏳ Corea sin clave. Ambas preparadas y ocultas en la web hasta tener datos.
-- ⏳ Pendientes del propietario: ver `docs/HANDOFF.md` §12 (clave de Corea, correos a operadores, disparador externo, licencias NL/FI, DOI, decisiones sobre CSV, licencia y PR de Dependabot).
-- ⚠️ Claves de Cloudflare pegadas en chats antiguos: deben revocarse (ya no se usan).
+## 6. Estado actual (2026-12-09)
+- ✅ En producción y verde: captura de 8 fuentes en vivo (NL, IE, FI, LT, CH cada ~15 min; DE cada 3 h; ES/REVE 2 barridos/h; **RU `uk_ocpi` reactivado con Eco-Movement / IONITY UK**, 2 barridos/h + tarifas GBP) y catálogos diarios de ES (DGT), FR, **NO (`no_nobil`, ~34,3k EVSE)** y **SE (`se_nobil`, ~66,9k EVSE)**. Web publicada en 3 idiomas con 0 violaciones de accesibilidad, CI con tests unitarios (134+) y de navegador (14), alertas por issue, saneación de secretos y GitHub endurecido.
+- ⏳ Corea (`kr_ev`) preparada sin clave; `char.gy` desactivado en `uk_ocpi/feeds.yaml` (403 a IP de GitHub). Tiempo real de Noruega/Suecia requiere suscripción aparte en `data.enova.no` («NOBIL Real-time», WebSockets).
+- ⏳ Pendientes del propietario: ver `docs/HANDOFF.md` §12 (clave de Corea, suscripción Enova Real-time, más operadores RU, disparador externo, licencias NL/FI, DOI, decisiones sobre CSV, licencia y PR de Dependabot).
+- ⚠️ Claves de Cloudflare pegadas en chats antiguos: deben revocarse (ya no se usan). También recordar rotar claves pegadas en chats si procede.
 
 ## 7. Pendientes / backlog
 Lista priorizada y con dueño en **`docs/HANDOFF.md` §12**. Resumen: vigilar REVE (429); aislar fallos por feed en el Reino Unido; perfil por estación y ficha por país;

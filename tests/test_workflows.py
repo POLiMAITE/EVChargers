@@ -17,7 +17,7 @@ def test_todos_los_workflows_son_yaml_valido_y_tienen_jobs():
 
 
 def test_acciones_fijadas_por_sha_y_secretos_conocidos():
-    known = {"HF_REPO", "HF_TOKEN", "REVE_API_KEY", "REVE_API_KEY_2", "REVE_API_KEY_3", "KR_API_KEY", "UK_ECOMOVEMENT_TOKEN", "UK_GRIDSERVE_TOKEN", "GITHUB_TOKEN"}
+    known = {"HF_REPO", "HF_TOKEN", "REVE_API_KEY", "REVE_API_KEY_2", "REVE_API_KEY_3", "KR_API_KEY", "NOBIL_API_KEY", "UK_ECOMOVEMENT_TOKEN", "UK_GRIDSERVE_TOKEN", "GITHUB_TOKEN"}
     for f in WF:
         txt = open(f, encoding="utf-8").read()
         for ref in re.findall(r"uses:\s*(\S+)", txt):
@@ -67,18 +67,25 @@ def test_workflow_de_corea_es_solo_manual_hasta_activarlo():
     assert d["concurrency"]["group"] == "datalogger-kr" and d["concurrency"]["cancel-in-progress"] is False
 
 
-def test_workflow_del_reino_unido_pausado_pero_listo_para_reactivarse():
-    """Pausado (sin cron) porque char.gy da 403 a GitHub Actions. Al reactivarlo deben seguir valiendo el bucle de 2 capturas y el catalogo diario."""
+def test_workflow_del_reino_unido_activo_con_dos_capturas_catalogo_y_tarifas():
+    """Reactivado con Eco-Movement (IONITY UK): 2 capturas dinamicas por hora + catalogo y tarifas diarios."""
     texto = open(Path(WF[0]).parent / "uk.yml", encoding="utf-8").read()
     d = yaml.safe_load(texto)
     on = d.get("on") or d.get(True)
-    assert "schedule" not in on and "workflow_dispatch" in on  # sin cron: no falla cada hora
-    assert re.search(r'#\s+- cron: "25 \* \* \* \*"', texto) and re.search(r'#\s+- cron: "50 4 \* \* \*"', texto)  # las lineas para reactivarlo siguen ahi
+    crons = [s["cron"] for s in on["schedule"]]
+    assert crons == ["25 * * * *", "50 4 * * *"] and "workflow_dispatch" in on
     assert d["concurrency"]["group"] == "datalogger-uk" and d["concurrency"]["cancel-in-progress"] is False
     pasos = [s for s in d["jobs"]["capture"]["steps"] if "jobs.run" in s.get("run", "")]
     din = next(s for s in pasos if "dynamic" in s["run"])
     assert "seq 1 $N" in din["run"] and "sleep 1500" in din["run"]
+    assert any("static --sources uk_ocpi" in s["run"] for s in pasos)
+    assert any("tariffs --sources uk_ocpi" in s["run"] for s in pasos)
     assert d["jobs"]["capture"]["timeout-minutes"] >= 45
+
+
+def test_workflow_daily_pasa_clave_nobil_para_catalogo():
+    texto = open(Path(WF[0]).parent / "daily.yml", encoding="utf-8").read()
+    assert "NOBIL_API_KEY: ${{ secrets.NOBIL_API_KEY }}" in texto
 
 def test_ci_ejecuta_los_tests_unitarios_y_el_navegador_en_trabajos_separados():
     d = yaml.safe_load(open(Path(WF[0]).parent / "ci.yml", encoding="utf-8"))

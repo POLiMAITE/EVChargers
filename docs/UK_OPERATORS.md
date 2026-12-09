@@ -5,10 +5,7 @@
 con licencia abierta (OGL), los datos de ubicación y disponibilidad (OCPI 2.2.1). No hay un feed nacional abierto: el Departamento de
 Transporte contrató a Zapmap, que recopila los datos para el Gobierno y los vende a la industria (Zapmap Insights), no los publica abiertos.
 
-**Estado:** conector `uk_ocpi` hecho y probado (`tests/test_uk.py`), web que oculta el Reino Unido hasta la primera captura correcta y workflow `uk.yml`
-**PAUSADO desde 2026-12-07**: char.gy responde 403 a las IP de GitHub Actions desde la primera petición (desde otras IP responde 200), así que
-cada ejecución fallaba. Para reactivarlo: descomentar el `schedule` de `uk.yml` cuando haya un feed que funcione desde GitHub (acceso concedido por un
-operador o un permiso de char.gy). Mientras, se puede lanzar a mano. Se muestra como **«Reino Unido (parcial)»** porque solo cubre los operadores con feed.
+**Estado:** conector `uk_ocpi` activo (`tests/test_uk.py`) y workflow `uk.yml` **REACTIVADO el 2026-12-09** con **Eco-Movement (IONITY UK)** (dinámico 2 barridos/h, estático y tarifas GBP diarios). `char.gy` queda `enabled: false` en `feeds.yaml` porque responde 403 a las IP de GitHub Actions desde el 2026-12-07. Se muestra como **«Reino Unido (parcial)»** porque solo cubre los operadores con feed activo.
 
 ## Feeds
 La lista vive en `connectors/uk_ocpi/feeds.yaml` (un feed = una entrada; `enabled: true` + `url`). Las claves **nunca** van en el repositorio:
@@ -16,8 +13,8 @@ cada feed lee su clave de una variable `UK_<OPERADOR>_TOKEN` (en `.env` y como s
 
 | Operador | Estado | Acceso |
 |---|---|---|
-| **char.gy** | ✅ activo | Abierto sin credenciales (~6.200 ubicaciones, 1 vía pública urbana en farolas). Estado por EVSE con valores OCPI y uno propio, `WORKING` (**sin verificar**: se guarda como UNKNOWN). |
-| Eco-Movement (PCPR API) | ⏳ por pedir | `open-chargepoints.com/api/ocpi/cpo/2.2.1/locations/` responde 401 sin token. Recoge a varios operadores (BP Pulse, Shell Recharge…); cobertura por verificar. |
+| **char.gy** | ⏸ desactivado | Abierto sin credenciales (~6.200 ubicaciones), pero responde 403 a las IP de GitHub Actions; reactivar solo si char.gy autoriza esas IP. |
+| **Eco-Movement (PCPR API — IONITY UK)** | ✅ activo | `open-chargepoints.com/api/ocpi/cpo/2.2.1/locations/` y `/tariffs/` con `auth: token_raw` (`Authorization: Token <clave>` sin Base64). Verificado 2026-12-09: 91 ubicaciones IONITY UK (~942 EVSE en vivo con `CHARGING`) + 3 tarifas GBP. |
 | GRIDSERVE | ⏳ por pedir | Formulario con nombre, correo y propósito: <https://www.gridserve.com/open-data/> |
 | GeniePoint, MFG EV Power, IONITY, Blink UK, Shell Recharge (+ubitricity), BP Pulse, Clenergy EV, Go Zero | ⏳ por pedir | Formulario o correo en la página de cada operador (URLs en `feeds.yaml`) |
 | Osprey | ⏳ por pedir | URL y credenciales «Basic» bajo petición por correo |

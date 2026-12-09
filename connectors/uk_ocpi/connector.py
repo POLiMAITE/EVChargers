@@ -46,6 +46,8 @@ def _headers(feed):
         raise RuntimeError(f"feed {feed['id']}: falta la variable {feed.get('env')} (ver docs/UK_OPERATORS.md)")
     if kind == "token":
         return {"Authorization": "Token " + base64.b64encode(secret.encode()).decode()}
+    if kind == "token_raw":
+        return {"Authorization": f"Token {secret}"}
     if kind == "basic":
         return {"Authorization": "Basic " + base64.b64encode(secret.encode()).decode()}
     raise ValueError(f"feed {feed['id']}: auth desconocida {kind}")
@@ -54,18 +56,19 @@ def _headers(feed):
 class UkOcpi(OcpiConnector):
     name = "uk_ocpi"
     country = "GB"
-    layers = ("dynamic", "static")
+    layers = ("dynamic", "static", "tariffs")
     slow = True               # no entra en los ciclos por defecto: workflow propio (uk.yml)
     confirm_missing = True    # feeds paginados sobre datos vivos
     cooldown_on_429 = True
-    max_requests_per_hour = 2
+    max_requests_per_hour = 4
     mapping_file = HERE / "mapping.yaml"
 
-    def _fetch_feed(self, feed):
-        limit, offset, locs, total, nbytes, ms, ids = int(feed.get("limit", 100)), 0, [], None, 0, 0, set()
+    def _fetch_feed(self, feed, url=None, *, filter_publish=True):
+        target = url or feed["url"]
+        limit, offset, items, total, nbytes, ms, ids = int(feed.get("limit", 100)), 0, [], None, 0, 0, set()
         for _ in range(MAX_PAGES):
             try:
-                r = http.get(feed["url"], headers=_headers(feed) | {"Accept": "application/json"},
+                r = http.get(target, headers=_headers(feed) | {"Accept": "application/json"},
                              params={"offset": offset, "limit": limit}, timeout=120, retries=1)
             except http.HttpStatusError as e:
                 if e.status in (403, 429):
@@ -77,8 +80,8 @@ class UkOcpi(OcpiConnector):
             hdr = getattr(r, "headers", None) or {}
             if total is None and hdr.get("x-total-count"):
                 total = int(hdr["x-total-count"])
-            ids |= {loc.get("id") for loc in batch}  # la completitud cuenta lo recibido, publicado o no
-            locs += [loc for loc in batch if loc.get("publish", True)]
+            ids |= {item.get("id") for item in batch}  # la completitud cuenta lo recibido, publicado o no
+            items += [item for item in batch if (not filter_publish or item.get("publish", True))]
             offset += len(batch)
             if not batch or (total is not None and offset >= total) or len(batch) < limit and total is None:
                 break
@@ -87,20 +90,21 @@ class UkOcpi(OcpiConnector):
             got = len(ids)
             if got < MIN_COMPLETE * total:
                 raise ValueError(f"feed {feed['id']}: barrido incompleto: {got} frente a X-Total-Count={total}")
-        return locs, nbytes, ms
+        return items, nbytes, ms
 
     def _load(self, kind):
-        feeds = [f for f in load_feeds() if f.get("enabled") and f.get("url")]
+        url_key = "tariffs_url" if kind == "tariffs" else "url"
+        feeds = [f for f in load_feeds() if f.get("enabled") and f.get(url_key)]
         if not feeds:
-            raise RuntimeError("no hay ningun feed activo en connectors/uk_ocpi/feeds.yaml")
-        locs, nbytes, ms, seen = [], 0, 0, set()
+            raise RuntimeError(f"no hay ningun feed activo con {url_key} en connectors/uk_ocpi/feeds.yaml")
+        items, nbytes, ms, seen = [], 0, 0, set()
         for i, feed in enumerate(feeds):
             if i:
                 time.sleep(PAUSE_S)
-            got, nb, t = self._fetch_feed(feed)
+            got, nb, t = self._fetch_feed(feed, url=feed[url_key], filter_publish=(kind != "tariffs"))
             nbytes += nb; ms += t
-            for loc in got:  # un mismo punto puede llegar por dos vias (operador y agregador): se conserva el primero
-                key = (loc.get("party_id"), loc.get("id"))
+            for item in got:  # un mismo punto/tarifa puede llegar por dos vias (operador y agregador): se conserva el primero
+                key = (item.get("party_id"), item.get("id"))
                 if key not in seen:
-                    seen.add(key); locs.append(loc)
-        return locs, _Res(nbytes, ms)
+                    seen.add(key); items.append(item)
+        return items, _Res(nbytes, ms)

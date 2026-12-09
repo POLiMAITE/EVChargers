@@ -4,8 +4,9 @@
 # (p. ej. puntos neerlandeses en EE. UU., (0,0) o (90,135)). Francia y Espana no se acotan: tienen territorios de ultramar.
 BBOX = {"NL": (50.7, 53.7, 3.2, 7.3), "IE": (51.2, 55.5, -10.8, -5.3), "FI": (59.5, 70.2, 19.0, 32.0),
         "LT": (53.8, 56.5, 20.8, 26.9), "DE": (46.3, 55.2, 5.5, 17.2),  # DE incluye algun operador austriaco
-         "CH": (45.7, 47.9, 5.9, 10.6), "KR": (33.0, 38.7, 124.5, 131.95),
-        "GB": (49.8, 60.95, -8.7, 1.85)}  # GB incluye Irlanda del Norte; no las Islas del Canal  # KR incluye Jeju y Ulleungdo
+        "CH": (45.7, 47.9, 5.9, 10.6), "KR": (33.0, 38.7, 124.5, 131.95),
+        "GB": (49.8, 60.95, -8.7, 1.85),  # GB incluye Irlanda del Norte; no las Islas del Canal
+        "NO": (57.8, 71.3, 4.4, 31.3), "SE": (55.2, 69.2, 10.8, 24.3)}
 # paises con mas de una caja: territorios de ultramar fuera de Europa (Polinesia, Reunion, Caledonia...) quedan fuera del mapa
 BOXES = {"FR": [(41.2, 51.3, -5.3, 9.7)],  # Francia metropolitana y Corcega
          "ES": [(35.8, 43.9, -9.5, 4.5),  # peninsula y Baleares

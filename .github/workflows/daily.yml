@@ -21,6 +21,7 @@ jobs:
         env:
           HF_REPO: ${{ secrets.HF_REPO }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          NOBIL_API_KEY: ${{ secrets.NOBIL_API_KEY }}
       - run: python -m jobs.run tariffs
         if: ${{ !cancelled() }}
         env:

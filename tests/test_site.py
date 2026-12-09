@@ -124,7 +124,7 @@ def test_fuentes_y_licencias_viven_en_la_metodologia_y_el_pie_solo_atribuye():
     pie = html[html.index("<footer>"):html.index("</footer>")]
     assert 'id="srcBody"' not in html and 'id="srcBody"' in met and 'id="fuentes"' in met  # la tabla ya no esta en la pagina principal
     assert len(pie) < 1200 and "<table" not in pie and "metodologia.html#fuentes" in pie
-    for txt in ("Red Eléctrica de España", "OpenStreetMap", "NDW", "TII", "Fintraffic", "Via Lietuva", "MobiData BW", "BFE", "DGT", "IRVE"):
+    for txt in ("Red Eléctrica de España", "OpenStreetMap", "NDW", "TII", "Fintraffic", "Via Lietuva", "MobiData BW", "BFE", "DGT", "IRVE", "NOBIL"):
         assert txt in pie, txt  # atribuciones obligatorias que se mantienen visibles
     for txt in ("Bundesamt für Energie", "MobiData BW", "Via Lietuva", "Licence Ouverte"):
         assert txt in js, txt
@@ -167,7 +167,7 @@ def test_tabla_de_fuentes_alfabetica_en_cada_idioma_y_con_los_dos_idiomas():
     es = sorted(r["n"][0] for r in rows)
     assert es[0] == "Alemania" and es[-1] == "Suiza"
     en = sorted(r["n"][1] for r in rows)
-    assert en[0] == "Base map" and en[-1] == "Switzerland"
+    assert en[0] == "Base map" and en[-1] == "United Kingdom (partial)"
 
 
 def test_selector_de_idioma_guarda_la_eleccion_y_cambia_el_atributo_lang():

@@ -15,7 +15,7 @@
 | Estonia | PARCIAL | Solo Tesla (abierto) | idem | — | | |
 | Luxemburgo | PARCIAL/NO | GML/GeoJSON abiertos | No verificado | — | | |
 | Austria | NO (sin registro) | API E-Control 401 | idem | — | Registro gratuito + API key | Candidato si te registras |
-| Noruega / Suecia | NO (sin registro) | NOBIL requiere clave | Suscripción Enova | — | Clave gratuita con aprobación manual | NOBIL ya no cubre DK, FI, IS |
+| Noruega / Suecia | PARCIAL (catálogo integrado vía NOBIL) | ~34,3k EVSE (NO) + ~66,9k EVSE (SE) | Stream WebSocket aparte en `data.enova.no` («NOBIL Real-time») | — | Clave NOBIL (catálogo, CC BY 4.0) + cuenta Enova para tiempo real | `no_nobil` y `se_nobil` diarios; NOBIL ya no cubre DK, FI, IS |
 | Polonia | NO | API UDT 401 | 401 | 401 | Cuenta de operador (JWT) | |
 | Eslovenia | NO | 401 Basic auth | 401 | — | Solicitud B2B | |
 | Italia, Portugal, Grecia, Chequia, Letonia, Hungría, Croacia | NO | Sin descarga pública hallada | — | — | | Reino Unido: NCR cerrado en nov-2024; solo feeds por operador |
@@ -25,6 +25,6 @@
 
 ## Fuera de Europa y Reino Unido (investigado 2026-12-06)
 - **Corea del Sur (K-eco / data.go.kr, 15076352): PREPARADA, SIN ACTIVAR.** Estado por cargador casi en directo, clave gratuita, KOGL tipo 1. Conector, sonda y workflow listos; ver `docs/KOREA_SETUP.md`.
-- **Reino Unido: agregador propio en marcha, parcial.** El NCR se desmanteló el 28-11-2024 y no hay feed nacional abierto (los operadores deben publicar OCPI bajo OGL desde el 24-11-2024; Zapmap lo recopila para el Gobierno pero no lo publica abierto). Conector `uk_ocpi` con una lista de feeds: hoy char.gy (abierto); el resto requiere solicitud al operador. Ver `docs/UK_OPERATORS.md`.
+- **Reino Unido: agregador propio ACTIVO (parcial, Eco-Movement / IONITY UK).** El NCR se desmanteló el 28-11-2024 y no hay feed nacional abierto (los operadores deben publicar OCPI bajo OGL desde el 24-11-2024; Zapmap lo recopila para el Gobierno pero no lo publica abierto). Conector `uk_ocpi` activo con Eco-Movement (91 ubicaciones IONITY UK, ~942 EVSE en vivo con `CHARGING` + 3 tarifas GBP); `char.gy` desactivado por 403 a IP de GitHub. Ver `docs/UK_OPERATORS.md`.
 - **EE. UU. / Canadá (AFDC/NREL):** catálogo muy completo, estado en vivo casi inexistente (se empuja el estándar OCPI, aún sin feed abierto agregado).
 - **Australia, Nueva Zelanda, Japón, China, India:** sin feed abierto de estado encontrado (solo datos comerciales de pago). Sin verificar a fondo.
