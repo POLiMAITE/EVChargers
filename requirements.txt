@@ -8,4 +8,4 @@ PyYAML==6.0.4
 tenacity==9.2.1
 tzdata==2026.6
 huggingface_hub==2.5.0
-boto3==1.44.18
+boto3==1.44.20
