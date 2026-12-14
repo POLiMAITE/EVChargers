@@ -2,6 +2,9 @@
 # datos abiertos, licencia OGL). No existe un registro nacional abierto (el NCR se cerro el 28-11-2024; el Departamento de Transporte
 # contrato a Zapmap, que no los publica abiertos), asi que cada operador es un feed. Solo se usan los `enabled: true` con `url`.
 # auth: none | token (cabecera "Authorization: Token <base64(token)>") | token_raw ("Authorization: Token <token>" sin base64) | basic (usuario:clave)
+#       | header (cabecera personalizada: nombre en `header:`, valor = la variable `env`; p. ej. GRIDSERVE "ec-subscription-key")
+# paginate: false -> una sola peticion sin offset/limit (el feed devuelve todo de una vez; por defecto true). La respuesta puede ser
+#   {data: [...]} o una lista JSON directa en la raiz.
 # Detalle y plantilla de solicitud: docs/UK_OPERATORS.md
 feeds:
   - id: chargy
@@ -20,7 +23,16 @@ feeds:
     env: UK_ECOMOVEMENT_TOKEN
     limit: 100
     note: "Verificado 2026-12-09: requiere 'Token <clave>' sin base64 (token_raw); devuelve 91 ubicaciones IONITY UK (~942 EVSE con estado en vivo y CHARGING) + 3 tarifas GBP."
-  - {id: gridserve, name: GRIDSERVE, enabled: false, auth: token, env: UK_GRIDSERVE_TOKEN, request: "https://www.gridserve.com/open-data/", note: "Clave por formulario; la URL del feed la da tras la solicitud."}
+  - id: gridserve
+    name: GRIDSERVE
+    enabled: true
+    url: https://api.gridserve.com/ocpi/v1/locations
+    tariffs_url: https://api.gridserve.com/ocpi/v1/tariffs
+    auth: header
+    header: ec-subscription-key
+    env: UK_GRIDSERVE_TOKEN
+    paginate: false
+    note: "Verificado 2026-12-14: lista JSON en raiz con las 240 ubicaciones de una vez (ignora offset/limit, sin X-Total-Count); 207 con publish=true (~2.400 EVSE, hasta 400 kW DC) + 7 tarifas GBP. Estados con guiones bajos (OUT_OF_ORDER)."
   - {id: geniepoint, name: GeniePoint, enabled: false, auth: token, env: UK_GENIEPOINT_TOKEN, request: "https://drivers.geniepoint.co.uk/open-data"}
   - {id: mfg, name: MFG EV Power, enabled: false, auth: token, env: UK_MFG_TOKEN, request: "https://www.motorfuelgroup.com/ev-power/"}
   - {id: ionity, name: IONITY, enabled: false, auth: token, env: UK_IONITY_TOKEN, request: "https://www.ionity.eu/open-data-request"}

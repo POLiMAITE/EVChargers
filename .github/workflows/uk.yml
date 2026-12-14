@@ -1,7 +1,7 @@
 name: uk
 # Reino Unido (agregador de feeds OCPI de operadores, ver connectors/uk_ocpi/feeds.yaml). Dinamico: cron horario con DOS capturas separadas
 # ~25 min dentro del mismo job (el cron de GitHub se salta ejecuciones); catalogo y tarifas una vez al dia. Si un feed devuelve 403/429 se
-# espera a la hora siguiente (enfriamiento). Reactivado 2026-12-09 con Eco-Movement (IONITY UK, auth token_raw); char.gy sigue desactivado en feeds.yaml (403 a IP de GitHub).
+# espera a la hora siguiente (enfriamiento). Reactivado 2026-12-09 con Eco-Movement (IONITY UK, auth token_raw); GRIDSERVE activado 2026-12-14 (auth header ec-subscription-key, sin paginacion); char.gy sigue desactivado en feeds.yaml (403 a IP de GitHub).
 on:
   schedule:
     - cron: "25 * * * *"

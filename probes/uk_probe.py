@@ -29,11 +29,13 @@ def main():
         except RuntimeError as e:
             print("  ", e); continue
         t = time.time()
-        r = httpx.get(f["url"], headers=h, params={"offset": 0, "limit": 100}, timeout=60)
+        params = {"offset": 0, "limit": 100} if f.get("paginate", True) else None
+        r = httpx.get(f["url"], headers=h, params=params, timeout=60)
         print(f"  HTTP {r.status_code}, {len(r.content)} bytes, {time.time() - t:.1f} s, X-Total-Count={r.headers.get('x-total-count')}")
         if r.status_code != 200:
             print("  ", r.text[:200]); continue
-        data = r.json().get("data", [])
+        doc = r.json()
+        data = doc.get("data", []) if isinstance(doc, dict) else doc
         print("  ubicaciones en la pagina:", len(data))
         st = Counter(e.get("status") for loc in data for e in loc.get("evses", []))
         print("  estados OCPI vistos (revisar mapping.yaml):", dict(st))

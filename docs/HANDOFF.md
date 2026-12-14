@@ -55,7 +55,7 @@ fuentes abiertas ──► connectors ──► jobs/run.py ──► core/cdc.p
 | `site.yml` | `7,37 * * * *` y push en `site/**` | construye y publica la web; ejecuta `jobs.alerts` y `jobs.check_stale` |
 | `ci.yml` | push / PR | trabajo `test` (unitarios) y `e2e` (navegador). Si e2e falla, deja el resumen como anotación visible |
 | `keepalive.yml` | quincenal | commit vacío contra la desactivación del cron por inactividad |
-| `uk.yml` | `25 * * * *` y `50 4 * * *` | Reino Unido (Eco-Movement / IONITY UK): 2 capturas dinámicas/h + catálogo y tarifas diarios; `char.gy` desactivado (403 a IP de GitHub) |
+| `uk.yml` | `25 * * * *` y `50 4 * * *` | Reino Unido (Eco-Movement / IONITY UK + GRIDSERVE desde 2026-12-14): 2 capturas dinámicas/h + catálogo y tarifas diarios; `char.gy` desactivado (403 a IP de GitHub) |
 | `kr.yml` | **solo manual** | Corea del Sur preparada, sin clave todavía |
 - **El cron de GitHub es poco fiable** (llega ~1 vez por hora a los workflows con cron frecuente y salta ejecuciones). Por eso las capturas se hacen **varias veces dentro de un mismo job**.
   Grupos de concurrencia separados por fuente (`datalogger`, `-reve`, `-slow`, `-daily`, `-uk`, `-kr`, `pages`): GitHub conserva UNA ejecución pendiente por grupo.
@@ -74,7 +74,7 @@ fuentes abiertas ──► connectors ──► jobs/run.py ──► core/cdc.p
 | España `es_nap` (DGT) | estático | diario | el catálogo de REVE lo sustituye en el mapa |
 | Francia `fr_irve` | estático | diario | solo catálogo |
 | Noruega `no_nobil` / Suecia `se_nobil` | estático | diario (`daily.yml`) | NOBIL API v3 (CC BY 4.0): ~34,3k EVSE (NO) y ~66,9k (SE), solo conectores eléctricos; tiempo real requiere suscripción WebSocket aparte en `data.enova.no` |
-| Reino Unido `uk_ocpi` | dinámico, estático, tarifas | 2 barridos/h (`uk.yml`) | Eco-Movement (IONITY UK, 91 ubicaciones / ~942 EVSE, `token_raw`, OGL v3.0); `char.gy` desactivado por 403 a IP de GitHub; ver `docs/UK_OPERATORS.md` |
+| Reino Unido `uk_ocpi` | dinámico, estático, tarifas | 2 barridos/h (`uk.yml`) | Eco-Movement (IONITY UK, 91 ubicaciones / ~942 EVSE, `token_raw`, OGL v3.0) + GRIDSERVE (activado 2026-12-14: 207 ubicaciones publicadas, ~2.400 EVSE, 7 tarifas GBP, auth `header` `ec-subscription-key`, `paginate: false`, estado `OUT_OF_ORDER` mapeado); `char.gy` desactivado por 403 a IP de GitHub; ver `docs/UK_OPERATORS.md` |
 | Corea del Sur `kr_ev` | dinámico, estático | **sin activar** | K-eco/data.go.kr, clave gratuita pendiente; ver `docs/KOREA_SETUP.md` |
 Detalle y verificaciones en `docs/COUNTRIES.md`. **No existe histórico público de estado en ningún país**: hay que acumularlo (por eso importa no perder capturas).
 
@@ -131,7 +131,7 @@ web con 0 violaciones de accesibilidad. Detalle cronológico en `docs/CHANGELOG.
 ## 12. Pendientes (con dueño)
 **Del propietario (el agente no puede ni debe hacerlo solo):**
 1. Clave gratuita de **data.go.kr** (Corea) → luego sonda y activación (`docs/KOREA_SETUP.md`).
-2. Correos al resto de operadores del Reino Unido (Eco-Movement/IONITY UK ya activo; plantilla en `docs/UK_OPERATORS.md`) o a char.gy para que permita las IP de GitHub; suscripción en `https://data.enova.no/signup` («NOBIL Real-time») si se quiere estado en vivo de Noruega y Suecia.
+2. Correos al resto de operadores del Reino Unido (Eco-Movement/IONITY UK y GRIDSERVE ya activos; plantilla en `docs/UK_OPERATORS.md`) o a char.gy para que permita las IP de GitHub; suscripción en `https://data.enova.no/signup` («NOBIL Real-time») si se quiere estado en vivo de Noruega y Suecia.
 3. **Disparador externo** (cron-job.org) para no depender del cron de GitHub (`docs/EXTERNAL_TRIGGER.md`).
 4. Cerrar licencias de **Países Bajos y Finlandia**; pedir a Red Eléctrica ampliación de cuota e histórico (`docs/EMAILS.md`).
 5. **DOI en Zenodo** de una versión citable de los datos agregados (cuando se decida publicar).

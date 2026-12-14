@@ -103,19 +103,67 @@ def test_tarifas_ocpi_se_descargan_desde_tariffs_url(monkeypatch):
     assert len(rows) == 1 and rows[0]["tariff_id"] == "GB*T1" and rows[0]["currency"] == "GBP" and rows[0]["price_energy_kwh"] == 0.519
 
 
-def test_feeds_yaml_valido_y_ecomovement_activo():
+def test_feeds_yaml_valido_y_ecomovement_y_gridserve_activos():
     feeds = U.load_feeds.__wrapped__() if hasattr(U.load_feeds, "__wrapped__") else __import__("yaml").safe_load(open(U.HERE / "feeds.yaml", encoding="utf-8"))["feeds"]
     ids = [f["id"] for f in feeds]
-    assert len(ids) == len(set(ids)) and "chargy" in ids and "ecomovement" in ids
+    assert len(ids) == len(set(ids)) and "chargy" in ids and "ecomovement" in ids and "gridserve" in ids
     activos = [f["id"] for f in feeds if f.get("enabled")]
-    assert activos == ["ecomovement"]  # char.gy da 403 a las IP de GitHub Actions (docs/UK_OPERATORS.md)
+    assert activos == ["ecomovement", "gridserve"]  # char.gy da 403 a las IP de GitHub Actions (docs/UK_OPERATORS.md)
     for f in feeds:
-        assert f.get("auth") in ("none", "token", "token_raw", "basic")
-        if f.get("auth") in ("token", "token_raw", "basic"):
+        assert f.get("auth") in ("none", "token", "token_raw", "basic", "header")
+        if f.get("auth") in ("token", "token_raw", "basic", "header"):
             assert f["env"].startswith("UK_")  # las claves nunca van en el repositorio
+        if f.get("auth") == "header":
+            assert f.get("header")  # nombre de la cabecera obligatorio
+    gs = next(f for f in feeds if f["id"] == "gridserve")
+    assert gs["auth"] == "header" and gs["header"] == "ec-subscription-key" and gs["paginate"] is False and gs["tariffs_url"]
 
 
 def test_registrado_pero_fuera_de_los_ciclos_por_defecto():
     from jobs.run import REGISTRY
     c = REGISTRY["uk_ocpi"]
     assert c.slow and c.confirm_missing and c.cooldown_on_429 and c.country == "GB"
+
+
+def test_auth_header_cabecera_personalizada(monkeypatch):
+    fh = {**F1, "auth": "header", "header": "ec-subscription-key", "env": "UK_TEST_HDR"}
+    calls = _patch(monkeypatch, [fh], {fh["url"]: [[loc(1)]]})
+    with pytest.raises(RuntimeError, match="UK_TEST_HDR"):
+        U.UkOcpi().fetch_dynamic()  # sin la variable no se hace ninguna peticion
+    assert calls == []
+    monkeypatch.setenv("UK_TEST_HDR", "clave123")
+    fx = {**F1, "auth": "header", "env": "UK_TEST_HDR"}  # sin `header`
+    with pytest.raises(ValueError, match="header"):
+        U._headers(fx)
+    U.UkOcpi().fetch_dynamic()
+    assert calls[0][2]["ec-subscription-key"] == "clave123" and "Authorization" not in calls[0][2]
+
+
+def _patch_root_list(monkeypatch, feed, items):
+    monkeypatch.setattr(U, "PAUSE_S", 0)
+    calls = []
+
+    def fake_get(url, **kw):
+        calls.append((url, kw.get("params"), kw.get("headers")))
+        return HttpResult(json.dumps(items).encode(), 200, 7, {})  # lista JSON en raiz, sin X-Total-Count
+    monkeypatch.setattr(U.http, "get", fake_get)
+    return calls
+
+
+def test_paginate_false_una_peticion_sin_offset_ni_limit_con_lista_en_raiz(monkeypatch):
+    fg = {**F1, "paginate": False}  # limit=2 pero devuelve 5 ubicaciones
+    calls = _patch_root_list(monkeypatch, fg, [loc(i) for i in range(1, 6)])
+    items, _, _ = U.UkOcpi()._fetch_feed(fg)
+    assert len(calls) == 1 and calls[0][1] is None and len(items) == 5
+
+
+def test_antibucle_si_la_api_ignora_offset_y_limit_y_no_hay_total(monkeypatch):
+    calls = _patch_root_list(monkeypatch, F1, [loc(1), loc(2)])  # paginate por defecto, limit=2: siempre los mismos IDs
+    items, _, _ = U.UkOcpi()._fetch_feed(F1)
+    assert len(calls) == 2  # la segunda pagina no aporta IDs nuevos: se corta (no MAX_PAGES)
+    assert len({i["id"] for i in items}) == 2
+
+
+def test_gridserve_out_of_order_con_guiones_bajos_mapea_a_estado_3(monkeypatch):
+    _patch(monkeypatch, [F1], {F1["url"]: [[loc(1, "OUT_OF_ORDER")]]})
+    assert U.UkOcpi().fetch_dynamic().data["GB*CGY*E*00001"] == (3, "OUT_OF_ORDER")

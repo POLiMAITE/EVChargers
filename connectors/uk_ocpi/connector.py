@@ -50,6 +50,11 @@ def _headers(feed):
         return {"Authorization": f"Token {secret}"}
     if kind == "basic":
         return {"Authorization": "Basic " + base64.b64encode(secret.encode()).decode()}
+    if kind == "header":  # cabecera personalizada (p. ej. GRIDSERVE: ec-subscription-key)
+        name = feed.get("header")
+        if not name:
+            raise ValueError(f"feed {feed['id']}: auth header requiere la clave `header` (nombre de la cabecera)")
+        return {name: secret}
     raise ValueError(f"feed {feed['id']}: auth desconocida {kind}")
 
 
@@ -66,10 +71,11 @@ class UkOcpi(OcpiConnector):
     def _fetch_feed(self, feed, url=None, *, filter_publish=True):
         target = url or feed["url"]
         limit, offset, items, total, nbytes, ms, ids = int(feed.get("limit", 100)), 0, [], None, 0, 0, set()
+        paginate = feed.get("paginate", True)  # False: el feed devuelve todo de una vez e ignora offset/limit (GRIDSERVE)
         for _ in range(MAX_PAGES):
             try:
                 r = http.get(target, headers=_headers(feed) | {"Accept": "application/json"},
-                             params={"offset": offset, "limit": limit}, timeout=120, retries=1)
+                             params={"offset": offset, "limit": limit} if paginate else None, timeout=120, retries=1)
             except http.HttpStatusError as e:
                 if e.status in (403, 429):
                     raise RateLimited(f"{feed['id']}: HTTP {e.status} (bloqueo o cuota); se espera a la hora siguiente") from e
@@ -80,9 +86,14 @@ class UkOcpi(OcpiConnector):
             hdr = getattr(r, "headers", None) or {}
             if total is None and hdr.get("x-total-count"):
                 total = int(hdr["x-total-count"])
-            ids |= {item.get("id") for item in batch}  # la completitud cuenta lo recibido, publicado o no
+            new_ids = {item.get("id") for item in batch} - ids
+            ids |= new_ids  # la completitud cuenta lo recibido, publicado o no
             items += [item for item in batch if (not filter_publish or item.get("publish", True))]
             offset += len(batch)
+            if not paginate:
+                break
+            if total is None and not new_ids:  # defensa: la API ignora offset/limit y repite las mismas paginas
+                break
             if not batch or (total is not None and offset >= total) or len(batch) < limit and total is None:
                 break
             time.sleep(PAUSE_S)

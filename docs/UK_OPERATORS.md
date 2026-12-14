@@ -5,7 +5,7 @@
 con licencia abierta (OGL), los datos de ubicación y disponibilidad (OCPI 2.2.1). No hay un feed nacional abierto: el Departamento de
 Transporte contrató a Zapmap, que recopila los datos para el Gobierno y los vende a la industria (Zapmap Insights), no los publica abiertos.
 
-**Estado:** conector `uk_ocpi` activo (`tests/test_uk.py`) y workflow `uk.yml` **REACTIVADO el 2026-12-09** con **Eco-Movement (IONITY UK)** (dinámico 2 barridos/h, estático y tarifas GBP diarios). `char.gy` queda `enabled: false` en `feeds.yaml` porque responde 403 a las IP de GitHub Actions desde el 2026-12-07. Se muestra como **«Reino Unido (parcial)»** porque solo cubre los operadores con feed activo.
+**Estado:** conector `uk_ocpi` activo (`tests/test_uk.py`) y workflow `uk.yml` **REACTIVADO el 2026-12-09** con **Eco-Movement (IONITY UK)** (dinámico 2 barridos/h, estático y tarifas GBP diarios) y **GRIDSERVE activado el 2026-12-14** (207 ubicaciones publicadas de 240, ~2.400 EVSE con potencia hasta 400 kW DC, 7 tarifas GBP; auth `header` con `ec-subscription-key` = `UK_GRIDSERVE_TOKEN`; `paginate: false`: una sola petición sin `offset`/`limit`, lista JSON en la raíz; estados con guiones bajos, `OUT_OF_ORDER`, ya mapeado). `char.gy` queda `enabled: false` en `feeds.yaml` porque responde 403 a las IP de GitHub Actions desde el 2026-12-07. Se muestra como **«Reino Unido (parcial)»** porque solo cubre los operadores con feed activo.
 
 ## Feeds
 La lista vive en `connectors/uk_ocpi/feeds.yaml` (un feed = una entrada; `enabled: true` + `url`). Las claves **nunca** van en el repositorio:
@@ -15,7 +15,7 @@ cada feed lee su clave de una variable `UK_<OPERADOR>_TOKEN` (en `.env` y como s
 |---|---|---|
 | **char.gy** | ⏸ desactivado | Abierto sin credenciales (~6.200 ubicaciones), pero responde 403 a las IP de GitHub Actions; reactivar solo si char.gy autoriza esas IP. |
 | **Eco-Movement (PCPR API — IONITY UK)** | ✅ activo | `open-chargepoints.com/api/ocpi/cpo/2.2.1/locations/` y `/tariffs/` con `auth: token_raw` (`Authorization: Token <clave>` sin Base64). Verificado 2026-12-09: 91 ubicaciones IONITY UK (~942 EVSE en vivo con `CHARGING`) + 3 tarifas GBP. |
-| GRIDSERVE | ⏳ por pedir | Formulario con nombre, correo y propósito: <https://www.gridserve.com/open-data/> |
+| GRIDSERVE | ✅ activo (2026-12-14) | `https://api.gridserve.com/ocpi/v1/locations` y `/tariffs`; cabecera `ec-subscription-key` (`UK_GRIDSERVE_TOKEN`); sin paginación |
 | GeniePoint, MFG EV Power, IONITY, Blink UK, Shell Recharge (+ubitricity), BP Pulse, Clenergy EV, Go Zero | ⏳ por pedir | Formulario o correo en la página de cada operador (URLs en `feeds.yaml`) |
 | Osprey | ⏳ por pedir | URL y credenciales «Basic» bajo petición por correo |
 | InstaVolt, Tesla Supercharger | ⏳ por pedir | Sin página pública: correo |
