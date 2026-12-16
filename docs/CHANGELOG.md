@@ -1,5 +1,11 @@
 # Changelog (más reciente arriba)
 
+## 2026-12-16 (Shell Recharge UK activado y Ubitricity preparado)
+- **`uk_ocpi`:** soporte de autenticación `auth: bearer` (`Authorization: Bearer <token>`), captura de `httpx.HTTPStatusError` 429 hacia `RateLimited` (cortando la cadena de excepción para saneación de secretos) y opciones por feed `pause_s` y `retry_429` (reintentos ante 429 respetando `Retry-After` o backoff creciente).
+- **Shell Recharge activado (`shell`):** Eco-Movement PCPR API (`open-chargepoints.com/api/ocpi/cpo/2.2.1/locations/` y `/tariffs/`, `auth: bearer`, `UK_SHELL_TOKEN`). Verificado con captura real local (`LOCAL_ONLY=1`): 269 ubicaciones, 1.404 EVSE (1.231 DC / 173 AC hasta 400 kW) y 309 tarifas GBP (`party_id=TNM`). Total combinado `uk_ocpi`: 4.794 EVSE (0 inválidos, todos los estados mapeados) y 319 tarifas GBP.
+- **Ubitricity preparado (`ubitricity`, `enabled: false`):** `UK_UBITRICITY_TOKEN` configurado en `.env` y secretos de GitHub; verificado HTTP 200 (12.630 ubicaciones = 127 páginas + 8 tarifas GBP, y soporte de `date_from` ~331 ubicaciones/30 min). Se mantiene pausado porque un barrido completo de 127 páginas supera los 13 min debido al límite por minuto de `open-chargepoints.com`; pendiente de decidir entre captura delta (`date_from`) o conector lento separado.
+- **Web, workflow y tests:** atribución a Shell Recharge en es/en/fr (`site/index.html`, `site/metodologia.html`, `site/i18n.js`), `.env.example`, `.github/workflows/uk.yml` (`UK_SHELL_TOKEN`), `tests/conftest.py`, `tests/test_workflows.py` y nuevos tests unitarios en `tests/test_uk.py` (`auth: bearer`, wrapping de `httpx` 429 y `retry_429`).
+
 ## 2026-12-14 (GRIDSERVE UK activado)
 - **`uk_ocpi`:** nueva autenticación `auth: header` (nombre en `header:`; GRIDSERVE usa `ec-subscription-key` = `UK_GRIDSERVE_TOKEN`) y feeds con `paginate: false` (una sola petición sin `offset`/`limit`; respuesta en lista JSON raíz o `{data}`). Protección anti-bucle: sin `X-Total-Count`, una página sin IDs nuevos corta el barrido.
 - **GRIDSERVE activado** (verificado 2026-12-14 con la API real): 240 ubicaciones, 207 con `publish: true` (~2.400 EVSE, hasta 400 kW DC) + 7 tarifas GBP. Estados vistos: AVAILABLE, CHARGING, UNKNOWN y `OUT_OF_ORDER` (con guiones bajos), añadido a `mapping.yaml`.

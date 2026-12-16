@@ -12,6 +12,7 @@ import os
 import time
 from pathlib import Path
 
+import httpx
 import yaml
 
 from connectors.ocpi_common import OcpiConnector
@@ -48,6 +49,8 @@ def _headers(feed):
         return {"Authorization": "Token " + base64.b64encode(secret.encode()).decode()}
     if kind == "token_raw":
         return {"Authorization": f"Token {secret}"}
+    if kind == "bearer":
+        return {"Authorization": f"Bearer {secret}"}
     if kind == "basic":
         return {"Authorization": "Basic " + base64.b64encode(secret.encode()).decode()}
     if kind == "header":  # cabecera personalizada (p. ej. GRIDSERVE: ec-subscription-key)
@@ -68,18 +71,34 @@ class UkOcpi(OcpiConnector):
     max_requests_per_hour = 4
     mapping_file = HERE / "mapping.yaml"
 
-    def _fetch_feed(self, feed, url=None, *, filter_publish=True):
-        target = url or feed["url"]
-        limit, offset, items, total, nbytes, ms, ids = int(feed.get("limit", 100)), 0, [], None, 0, 0, set()
-        paginate = feed.get("paginate", True)  # False: el feed devuelve todo de una vez e ignora offset/limit (GRIDSERVE)
-        for _ in range(MAX_PAGES):
+    def _get_page(self, feed, target, params):
+        retry_429 = int(feed.get("retry_429", 0))
+        hdrs = _headers(feed) | {"Accept": "application/json"}
+        n429 = 0
+        while True:
             try:
-                r = http.get(target, headers=_headers(feed) | {"Accept": "application/json"},
-                             params={"offset": offset, "limit": limit} if paginate else None, timeout=120, retries=1)
+                return http.get(target, headers=hdrs, params=params, timeout=120, retries=1)
             except http.HttpStatusError as e:
                 if e.status in (403, 429):
                     raise RateLimited(f"{feed['id']}: HTTP {e.status} (bloqueo o cuota); se espera a la hora siguiente") from e
                 raise
+            except httpx.HTTPStatusError as e:
+                if e.response.status_code != 429:
+                    raise
+                if n429 >= retry_429:
+                    raise RateLimited(f"{feed['id']}: HTTP 429 (bloqueo o cuota); se espera a la hora siguiente") from None
+                ra = (e.response.headers.get("retry-after") or "").strip()
+                wait = min(90, int(ra)) if ra.isdigit() else min(65, 20 * (n429 + 1))
+                time.sleep(wait)
+                n429 += 1
+
+    def _fetch_feed(self, feed, url=None, *, filter_publish=True):
+        target = url or feed["url"]
+        limit, offset, items, total, nbytes, ms, ids = int(feed.get("limit", 100)), 0, [], None, 0, 0, set()
+        paginate = feed.get("paginate", True)  # False: el feed devuelve todo de una vez e ignora offset/limit (GRIDSERVE)
+        pause = float(feed.get("pause_s", PAUSE_S)) if PAUSE_S > 0 else 0.0
+        for _ in range(MAX_PAGES):
+            r = self._get_page(feed, target, {"offset": offset, "limit": limit} if paginate else None)
             doc = json.loads(r.content)
             batch = doc.get("data", []) if isinstance(doc, dict) else doc
             nbytes += len(r.content); ms += r.latency_ms
@@ -96,7 +115,8 @@ class UkOcpi(OcpiConnector):
                 break
             if not batch or (total is not None and offset >= total) or len(batch) < limit and total is None:
                 break
-            time.sleep(PAUSE_S)
+            if pause:
+                time.sleep(pause)
         if total is not None:
             got = len(ids)
             if got < MIN_COMPLETE * total:

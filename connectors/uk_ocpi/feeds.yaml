@@ -1,10 +1,11 @@
 # Agregador propio del Reino Unido: feeds OCPI 2.2.1 de los operadores (obligados por las Public Charge Point Regulations 2023 a publicar
 # datos abiertos, licencia OGL). No existe un registro nacional abierto (el NCR se cerro el 28-11-2024; el Departamento de Transporte
 # contrato a Zapmap, que no los publica abiertos), asi que cada operador es un feed. Solo se usan los `enabled: true` con `url`.
-# auth: none | token (cabecera "Authorization: Token <base64(token)>") | token_raw ("Authorization: Token <token>" sin base64) | basic (usuario:clave)
+# auth: none | token (cabecera "Authorization: Token <base64(token)>") | token_raw ("Authorization: Token <token>" sin base64) | bearer ("Authorization: Bearer <token>") | basic (usuario:clave)
 #       | header (cabecera personalizada: nombre en `header:`, valor = la variable `env`; p. ej. GRIDSERVE "ec-subscription-key")
 # paginate: false -> una sola peticion sin offset/limit (el feed devuelve todo de una vez; por defecto true). La respuesta puede ser
 #   {data: [...]} o una lista JSON directa en la raiz.
+# pause_s / retry_429 (opcionales por feed): pausa entre paginas (por defecto PAUSE_S=2 s) y reintentos ante 429 respetando Retry-After.
 # Detalle y plantilla de solicitud: docs/UK_OPERATORS.md
 feeds:
   - id: chargy
@@ -33,11 +34,31 @@ feeds:
     env: UK_GRIDSERVE_TOKEN
     paginate: false
     note: "Verificado 2026-12-14: lista JSON en raiz con las 240 ubicaciones de una vez (ignora offset/limit, sin X-Total-Count); 207 con publish=true (~2.400 EVSE, hasta 400 kW DC) + 7 tarifas GBP. Estados con guiones bajos (OUT_OF_ORDER)."
+  - id: shell
+    name: Shell Recharge
+    enabled: true
+    url: https://open-chargepoints.com/api/ocpi/cpo/2.2.1/locations/
+    tariffs_url: https://open-chargepoints.com/api/ocpi/cpo/2.2.1/tariffs/
+    auth: bearer
+    env: UK_SHELL_TOKEN
+    limit: 100
+    retry_429: 2
+    note: "Verificado 2026-12-16 (Eco-Movement PCPR API, auth bearer): 269 ubicaciones Shell Recharge (1.404 EVSE: 1.231 DC / 173 AC, hasta 400 kW) + 309 tarifas GBP (party_id=TNM)."
+  - id: ubitricity
+    name: Ubitricity
+    enabled: false
+    url: https://open-chargepoints.com/api/ocpi/cpo/2.2.1/locations/
+    tariffs_url: https://open-chargepoints.com/api/ocpi/cpo/2.2.1/tariffs/
+    auth: bearer
+    env: UK_UBITRICITY_TOKEN
+    limit: 100
+    pause_s: 3.5
+    retry_429: 4
+    note: "Verificado 2026-12-16 HTTP 200 (Eco-Movement PCPR API, auth bearer): 12.630 ubicaciones (127 pags) + 8 tarifas GBP; soporta date_from (~331 locs/30 min). Pausado hasta definir estrategia delta (date_from) o cadencia lenta para evitar 429 por minuto en uk_ocpi."
   - {id: geniepoint, name: GeniePoint, enabled: false, auth: token, env: UK_GENIEPOINT_TOKEN, request: "https://drivers.geniepoint.co.uk/open-data"}
   - {id: mfg, name: MFG EV Power, enabled: false, auth: token, env: UK_MFG_TOKEN, request: "https://www.motorfuelgroup.com/ev-power/"}
   - {id: ionity, name: IONITY, enabled: false, auth: token, env: UK_IONITY_TOKEN, request: "https://www.ionity.eu/open-data-request"}
   - {id: blink, name: Blink Charging UK, enabled: false, auth: token, env: UK_BLINK_TOKEN, request: "https://blinkcharging.com/en-gb/getintouch/blink-open-data-request"}
-  - {id: shell, name: Shell Recharge (incl. ubitricity), enabled: false, auth: token, env: UK_SHELL_TOKEN, request: "https://www.shell.co.uk/electric-vehicle-charging/shell-recharge-open-data-request.html"}
   - {id: bppulse, name: BP Pulse, enabled: false, auth: token, env: UK_BPPULSE_TOKEN, request: "https://www.bppulse.co.uk/help-centre/charging/faq/public-charge-point-regulations"}
   - {id: clenergy, name: Clenergy EV, enabled: false, auth: token, env: UK_CLENERGY_TOKEN, request: "https://www.clenergy-ev.com/open-data/"}
   - {id: gozero, name: Go Zero, enabled: false, auth: token, env: UK_GOZERO_TOKEN, request: "https://gozerocharge.com/public-charge-point-open-data/"}

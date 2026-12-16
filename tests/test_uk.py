@@ -1,6 +1,7 @@
 """Agregador del Reino Unido (feeds OCPI de operadores): sin red, con respuestas OCPI simuladas (forma real de char.gy)."""
 import json
 
+import httpx
 import pytest
 
 from connectors.uk_ocpi import connector as U
@@ -103,20 +104,25 @@ def test_tarifas_ocpi_se_descargan_desde_tariffs_url(monkeypatch):
     assert len(rows) == 1 and rows[0]["tariff_id"] == "GB*T1" and rows[0]["currency"] == "GBP" and rows[0]["price_energy_kwh"] == 0.519
 
 
-def test_feeds_yaml_valido_y_ecomovement_y_gridserve_activos():
+def test_feeds_yaml_valido_y_feeds_activos_configurados():
     feeds = U.load_feeds.__wrapped__() if hasattr(U.load_feeds, "__wrapped__") else __import__("yaml").safe_load(open(U.HERE / "feeds.yaml", encoding="utf-8"))["feeds"]
     ids = [f["id"] for f in feeds]
-    assert len(ids) == len(set(ids)) and "chargy" in ids and "ecomovement" in ids and "gridserve" in ids
+    assert len(ids) == len(set(ids)) and "chargy" in ids and "ecomovement" in ids and "gridserve" in ids and "shell" in ids and "ubitricity" in ids
     activos = [f["id"] for f in feeds if f.get("enabled")]
-    assert activos == ["ecomovement", "gridserve"]  # char.gy da 403 a las IP de GitHub Actions (docs/UK_OPERATORS.md)
+    assert activos == ["ecomovement", "gridserve", "shell"]  # char.gy da 403 a GitHub; ubitricity preparado (enabled: false)
     for f in feeds:
-        assert f.get("auth") in ("none", "token", "token_raw", "basic", "header")
-        if f.get("auth") in ("token", "token_raw", "basic", "header"):
+        assert f.get("auth") in ("none", "token", "token_raw", "bearer", "basic", "header")
+        if f.get("auth") in ("token", "token_raw", "bearer", "basic", "header"):
             assert f["env"].startswith("UK_")  # las claves nunca van en el repositorio
         if f.get("auth") == "header":
             assert f.get("header")  # nombre de la cabecera obligatorio
     gs = next(f for f in feeds if f["id"] == "gridserve")
     assert gs["auth"] == "header" and gs["header"] == "ec-subscription-key" and gs["paginate"] is False and gs["tariffs_url"]
+    sh = next(f for f in feeds if f["id"] == "shell")
+    ub = next(f for f in feeds if f["id"] == "ubitricity")
+    assert sh["auth"] == "bearer" and sh["env"] == "UK_SHELL_TOKEN" and sh["url"] and sh["tariffs_url"]
+    assert ub["enabled"] is False and ub["auth"] == "bearer" and ub["env"] == "UK_UBITRICITY_TOKEN"
+    assert ub["pause_s"] >= 3.0 and ub["retry_429"] >= 1
 
 
 def test_registrado_pero_fuera_de_los_ciclos_por_defecto():
@@ -167,3 +173,60 @@ def test_antibucle_si_la_api_ignora_offset_y_limit_y_no_hay_total(monkeypatch):
 def test_gridserve_out_of_order_con_guiones_bajos_mapea_a_estado_3(monkeypatch):
     _patch(monkeypatch, [F1], {F1["url"]: [[loc(1, "OUT_OF_ORDER")]]})
     assert U.UkOcpi().fetch_dynamic().data["GB*CGY*E*00001"] == (3, "OUT_OF_ORDER")
+
+
+def test_auth_bearer_desde_variable_de_entorno(monkeypatch):
+    fb = {**F1, "auth": "bearer", "env": "UK_TEST_BEARER"}
+    calls = _patch(monkeypatch, [fb], {fb["url"]: [[loc(1)]]})
+    with pytest.raises(RuntimeError, match="UK_TEST_BEARER"):
+        U.UkOcpi().fetch_dynamic()
+    assert calls == []
+    monkeypatch.setenv("UK_TEST_BEARER", "tok_bearer_123")
+    U.UkOcpi().fetch_dynamic()
+    assert calls[0][2]["Authorization"] == "Bearer tok_bearer_123"
+
+
+def test_http_429_de_httpx_se_envuelve_en_ratelimited(monkeypatch):
+    monkeypatch.setattr(U, "PAUSE_S", 0)
+
+    def fake_get(*a, **kw):
+        req = httpx.Request("GET", "https://open-chargepoints.test/locations")
+        resp = httpx.Response(429, request=req)
+        raise httpx.HTTPStatusError("HTTP 429", request=req, response=resp)
+
+    monkeypatch.setattr(U.http, "get", fake_get)
+    with pytest.raises(U.RateLimited) as e:
+        U.UkOcpi()._fetch_feed(F1)
+    assert e.value.status == 429 and e.value.__cause__ is None
+
+
+def test_retry_429_en_feed_respeta_retry_after_y_agota_reintentos(monkeypatch):
+    monkeypatch.setattr(U, "PAUSE_S", 0)
+    sleeps = []
+    monkeypatch.setattr(U.time, "sleep", lambda s: sleeps.append(s))
+
+    calls = [0]
+
+    def fake_ok_after_retry(*a, **kw):
+        calls[0] += 1
+        req = httpx.Request("GET", "https://open-chargepoints.test/locations")
+        if calls[0] == 1:
+            resp = httpx.Response(429, request=req, headers={"retry-after": "5"})
+            raise httpx.HTTPStatusError("HTTP 429", request=req, response=resp)
+        return HttpResult(json.dumps({"data": [loc(1)], "status_code": 1000}).encode(), 200, 7, {"X-Total-Count": "1"})
+
+    monkeypatch.setattr(U.http, "get", fake_ok_after_retry)
+    items, _, _ = U.UkOcpi()._fetch_feed({**F1, "retry_429": 2})
+    assert sleeps == [5] and len(items) == 1
+
+    sleeps.clear()
+
+    def fake_always_429(*a, **kw):
+        req = httpx.Request("GET", "https://open-chargepoints.test/locations")
+        resp = httpx.Response(429, request=req)
+        raise httpx.HTTPStatusError("HTTP 429", request=req, response=resp)
+
+    monkeypatch.setattr(U.http, "get", fake_always_429)
+    with pytest.raises(U.RateLimited) as e:
+        U.UkOcpi()._fetch_feed({**F1, "retry_429": 1})
+    assert sleeps == [20] and e.value.status == 429 and e.value.__cause__ is None

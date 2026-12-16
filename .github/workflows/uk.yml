@@ -1,7 +1,7 @@
 name: uk
 # Reino Unido (agregador de feeds OCPI de operadores, ver connectors/uk_ocpi/feeds.yaml). Dinamico: cron horario con DOS capturas separadas
 # ~25 min dentro del mismo job (el cron de GitHub se salta ejecuciones); catalogo y tarifas una vez al dia. Si un feed devuelve 403/429 se
-# espera a la hora siguiente (enfriamiento). Reactivado 2026-12-09 con Eco-Movement (IONITY UK, auth token_raw); GRIDSERVE activado 2026-12-14 (auth header ec-subscription-key, sin paginacion); char.gy sigue desactivado en feeds.yaml (403 a IP de GitHub).
+# espera a la hora siguiente (enfriamiento). Reactivado 2026-12-09 con Eco-Movement (IONITY UK, auth token_raw); GRIDSERVE activado 2026-12-14 (auth header ec-subscription-key, sin paginacion); Shell Recharge activado 2026-12-16 (Eco-Movement PCPR API, auth bearer); Ubitricity preparado (enabled: false, pendiente estrategia delta/lenta); char.gy sigue desactivado en feeds.yaml (403 a IP de GitHub).
 on:
   schedule:
     - cron: "25 * * * *"
@@ -43,6 +43,7 @@ jobs:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           UK_ECOMOVEMENT_TOKEN: ${{ secrets.UK_ECOMOVEMENT_TOKEN }}
           UK_GRIDSERVE_TOKEN: ${{ secrets.UK_GRIDSERVE_TOKEN }}
+          UK_SHELL_TOKEN: ${{ secrets.UK_SHELL_TOKEN }}
       - run: python -m jobs.run static --sources uk_ocpi
         if: ${{ !cancelled() && ((github.event_name == 'schedule' && github.event.schedule == '50 4 * * *') || inputs.layer == 'static') }}
         env:
@@ -50,6 +51,7 @@ jobs:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           UK_ECOMOVEMENT_TOKEN: ${{ secrets.UK_ECOMOVEMENT_TOKEN }}
           UK_GRIDSERVE_TOKEN: ${{ secrets.UK_GRIDSERVE_TOKEN }}
+          UK_SHELL_TOKEN: ${{ secrets.UK_SHELL_TOKEN }}
       - run: python -m jobs.run tariffs --sources uk_ocpi
         if: ${{ !cancelled() && ((github.event_name == 'schedule' && github.event.schedule == '50 4 * * *') || inputs.layer == 'tariffs') }}
         env:
@@ -57,3 +59,4 @@ jobs:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           UK_ECOMOVEMENT_TOKEN: ${{ secrets.UK_ECOMOVEMENT_TOKEN }}
           UK_GRIDSERVE_TOKEN: ${{ secrets.UK_GRIDSERVE_TOKEN }}
+          UK_SHELL_TOKEN: ${{ secrets.UK_SHELL_TOKEN }}
