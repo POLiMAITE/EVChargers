@@ -128,7 +128,8 @@ def test_feeds_yaml_valido_y_feeds_activos_configurados():
 def test_registrado_pero_fuera_de_los_ciclos_por_defecto():
     from jobs.run import REGISTRY
     c = REGISTRY["uk_ocpi"]
-    assert c.slow and c.confirm_missing and c.cooldown_on_429 and c.country == "GB"
+    assert c.slow and c.confirm_missing and c.country == "GB"
+    assert not c.cooldown_on_429  # el enfriamiento es por feed, no de toda la fuente (2026-12-19)
 
 
 def test_auth_header_cabecera_personalizada(monkeypatch):
@@ -266,3 +267,95 @@ def test_run_layer_usa_el_presupuesto_por_capa_solo_si_el_conector_lo_pide(tmp_p
     C.budget_per_layer = False
     assert run_layer(st, C(), "dynamic") is True
     assert st.get("state/ratelimit_x_test.json") is not None
+
+
+# --- aislamiento por feed (2026-12-19) ---
+F2 = {**F1, "id": "b", "url": "https://b.test/locations"}
+
+
+def _patch_feeds(monkeypatch, pages, down=None, code=429):
+    """pages: url -> lista de paginas. down: urls que devuelven `code`."""
+    monkeypatch.setattr(U, "PAUSE_S", 0)
+    monkeypatch.setattr(U, "load_feeds", lambda: [F1, F2])
+    calls = []
+
+    def fake_get(url, **kw):
+        calls.append(url)
+        if url in (down or ()):
+            raise http.HttpStatusError(code, url)
+        n = kw["params"]["offset"] // kw["params"]["limit"]
+        page = pages[url][n] if n < len(pages[url]) else []
+        return HttpResult(json.dumps({"data": page, "status_code": 1000}).encode(), 200, 7, {"X-Total-Count": str(sum(len(p) for p in pages[url]))})
+    monkeypatch.setattr(U.http, "get", fake_get)
+    return calls
+
+
+def _conn(storage):
+    c = U.UkOcpi()
+    c.storage = storage
+    return c
+
+
+def test_un_feed_caido_no_tumba_a_los_demas_y_hereda_su_estado_sin_tombstones(monkeypatch, tmp_path):
+    from core import cdc
+    from core.storage import LocalStorage
+    st = LocalStorage(str(tmp_path))
+    pages = {F1["url"]: [[loc(1, "AVAILABLE")]], F2["url"]: [[loc(2, "CHARGING", party="SHL")]]}
+    _patch_feeds(monkeypatch, pages)
+    c = _conn(st)
+    first = c.fetch_dynamic()
+    assert sorted(first.data) == ["GB*CGY*E*00001", "GB*CGY*E*00002"] and not first.notes
+    cdc.write_cycle(st, "uk_ocpi", "GB", first.data, "r1")  # estado de partida en el almacen
+    # el feed B cae (429): A responde
+    _patch_feeds(monkeypatch, pages, down={F2["url"]})
+    f = _conn(st).fetch_dynamic()
+    assert f.data["GB*CGY*E*00002"] == (5, "CHARGING")            # heredado del ultimo estado conocido
+    assert "b (RateLimited" in f.notes["warning"] and "1 EVSE" in f.notes["warning"]
+    assert cdc.diff(cdc.load_state(st, cdc.part_prefix("uk_ocpi", "GB", __import__("datetime").datetime.now(__import__("datetime").timezone.utc))), f.data) == []  # ningun tombstone
+    assert st.get("state/cooldown_uk_ocpi_b.json") is not None and st.get("state/cooldown_uk_ocpi_a.json") is None
+
+
+def test_feed_en_enfriamiento_se_salta_sin_hacer_peticiones(monkeypatch, tmp_path):
+    from core.storage import LocalStorage
+    st = LocalStorage(str(tmp_path))
+    pages = {F1["url"]: [[loc(1)]], F2["url"]: [[loc(2, party="SHL")]]}
+    _patch_feeds(monkeypatch, pages)
+    _conn(st).fetch_dynamic()                                     # escribe el mapa de propietarios
+    _patch_feeds(monkeypatch, pages, down={F2["url"]})
+    _conn(st).fetch_dynamic()                                     # B da 429 -> enfriamiento
+    calls = _patch_feeds(monkeypatch, pages)
+    f = _conn(st).fetch_dynamic()
+    assert F2["url"] not in calls and "en espera hasta" in f.notes["warning"]
+
+
+def test_si_fallan_todos_los_feeds_falla_con_la_causa_original(monkeypatch, tmp_path):
+    from core.storage import LocalStorage
+    _patch_feeds(monkeypatch, {F1["url"]: [[loc(1)]], F2["url"]: [[loc(2)]]}, down={F1["url"], F2["url"]})
+    with pytest.raises(U.RateLimited):
+        _conn(LocalStorage(str(tmp_path))).fetch_dynamic()
+
+
+def test_sin_mapa_de_propietarios_no_se_hereda_a_ciegas(monkeypatch, tmp_path):
+    from core.storage import LocalStorage
+    _patch_feeds(monkeypatch, {F1["url"]: [[loc(1)]], F2["url"]: [[loc(2)]]}, down={F2["url"]})
+    with pytest.raises(RuntimeError, match="uk_owner"):
+        _conn(LocalStorage(str(tmp_path))).fetch_dynamic()
+
+
+def test_estatico_y_tarifas_no_escriben_catalogo_parcial(monkeypatch, tmp_path):
+    from core.storage import LocalStorage
+    _patch_feeds(monkeypatch, {F1["url"]: [[loc(1)]], F2["url"]: [[loc(2)]]}, down={F2["url"]})
+    with pytest.raises(RuntimeError, match="incompleta"):
+        _conn(LocalStorage(str(tmp_path))).fetch_static()
+
+
+def test_run_layer_deja_ok_con_aviso_cuando_hay_exito_parcial(monkeypatch, tmp_path):
+    from core.storage import LocalStorage
+    from jobs.run import run_layer
+    st = LocalStorage(str(tmp_path))
+    pages = {F1["url"]: [[loc(1)]], F2["url"]: [[loc(2, party="SHL")]]}
+    c = U.UkOcpi()
+    _patch_feeds(monkeypatch, pages)
+    assert run_layer(st, c, "dynamic") is True
+    _patch_feeds(monkeypatch, pages, down={F2["url"]})
+    assert run_layer(st, c, "dynamic") is True                    # exito parcial: no pone el workflow en rojo

@@ -85,6 +85,7 @@ def run_layer(storage, conn, layer):
             check_cooldown(storage, conn.name)
         if conn.max_requests_per_hour:
             http.check_budget(storage, conn.name, conn.max_requests_per_hour, layer if conn.budget_per_layer else None)
+        conn.storage = storage
         f = getattr(conn, f"fetch_{layer}")()
         ts = datetime.now(timezone.utc).replace(microsecond=0)  # instante de la captura (tras la descarga)
         rec.update(ts_utc=ts, latency_ms=f.latency_ms, http_status=f.http_status, bytes_downloaded=f.bytes_downloaded)
@@ -110,6 +111,9 @@ def run_layer(storage, conn, layer):
             else:
                 rec["events_written"] = 0
         rec["ok"] = True
+        if f.notes.get("warning"):  # exito parcial (p. ej. un feed de uk_ocpi caido): queda en ingestion_runs.error sin poner la ejecucion en rojo
+            rec["error"] = str(f.notes["warning"])[:500]
+            print(f"[{conn.name}/{layer}] AVISO: {rec['error']}")
     except Exception as e:  # aislamiento de fallos
         rec["error"] = sanitize_text(f"{type(e).__name__}: {e}")[:500]
         code = getattr(e, "status", None) or getattr(getattr(e, "response", None), "status_code", None)

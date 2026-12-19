@@ -140,7 +140,7 @@ web con 0 violaciones de accesibilidad. Detalle cronológico en `docs/CHANGELOG.
 
 **Del equipo técnico (orden de prioridad sugerido):**
 1. Vigilar REVE: si los 429 pasan de ~3/día, bajar a 1 barrido/h; probar barrido con páginas en paralelo solo con visto bueno.
-2. Aislar fallos por feed en `uk_ocpi` antes de añadir más operadores.
+2. ~~Aislar fallos por feed en `uk_ocpi`~~ (hecho 2026-12-19; vigilar `ingestion_runs.error` por feeds caídos).
 3. Perfil por estación (cómo suele estar cada punto a cada hora) acotado por tamaño; ficha por país.
 4. Estimaciones (kW/consumo): siempre marcadas como **estimación, no medida**; documentar el error.
 5. Más fuentes con estado en vivo (ver `docs/COUNTRIES.md`); pruebas con lector de pantalla (NVDA/VoiceOver).

@@ -26,6 +26,7 @@ class Connector:
     cooldown_on_429: bool = False  # True: un 429 bloquea las ejecuciones siguientes hasta la hora siguiente (cuota estricta)
     slow: bool = False           # True: fuente pesada/limitada; no entra en las ejecuciones por defecto (workflow propio, --sources)
     mapping_file: Path | None = None
+    storage = None               # lo inyecta jobs.run.run_layer: conectores con estado propio (enfriamiento por feed, herencia de estado)
 
     def fetch_static(self) -> Fetched: raise NotImplementedError
     def fetch_dynamic(self) -> Fetched: raise NotImplementedError

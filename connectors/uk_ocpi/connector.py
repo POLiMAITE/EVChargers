@@ -3,8 +3,11 @@
 No hay un registro nacional abierto, asi que cada operador es un feed (feeds.yaml). Un feed puede ser anonimo o requerir una clave que
 el operador concede por solicitud (variable de entorno UK_<OPERADOR>_TOKEN). Solo se usan los feeds `enabled: true` con URL.
 Los feeds se descargan en serie con pausa (un WAF de char.gy devolvio 403 a esta IP tras ~8 peticiones seguidas): un 403 o un 429 se
-tratan como cuota agotada (enfriamiento hasta la hora siguiente). Si un feed falla, falla todo el barrido: asi no se marcan como
-desaparecidos los EVSE de un operador que simplemente no respondio.
+tratan como cuota agotada: ESE feed queda en enfriamiento hasta la hora siguiente (state/cooldown_uk_ocpi_<feed>.json), sin
+afectar a los demas. Aislamiento por feed (2026-12-19): si un feed falla pero otro responde, en la capa dinamica los EVSE del feed caido
+conservan su ultimo estado conocido (no se emiten tombstones falsos; necesita state/uk_owner.json, que escribe cada barrido completo) y la
+ejecucion queda OK con un aviso en ingestion_runs.error. En estatico y tarifas no se escribe un catalogo parcial (se reintenta).
+Si fallan todos los feeds, falla la ejecucion.
 """
 import base64
 import json
@@ -15,13 +18,17 @@ from pathlib import Path
 import httpx
 import yaml
 
+from datetime import datetime, timedelta, timezone
+
+from connectors.base import Fetched
 from connectors.ocpi_common import OcpiConnector
-from core import http
+from core import cdc, http
 
 PAUSE_S = float(os.getenv("UK_PAUSE_S", "2.0"))  # 1 peticion cada 2 s: el WAF de char.gy bloqueo a esta IP con ~8 seguidas sin pausa
 MAX_PAGES = 500
 MIN_COMPLETE = 0.995
 HERE = Path(__file__).parent
+OWNER_KEY = "state/uk_owner.json"  # evse_id -> feed que lo publica (para heredar estado si ese feed cae)
 
 
 class RateLimited(Exception):
@@ -67,8 +74,9 @@ class UkOcpi(OcpiConnector):
     layers = ("dynamic", "static", "tariffs")
     slow = True               # no entra en los ciclos por defecto: workflow propio (uk.yml)
     confirm_missing = True    # feeds paginados sobre datos vivos
-    cooldown_on_429 = True
+    cooldown_on_429 = False   # el enfriamiento es POR FEED (state/cooldown_uk_ocpi_<feed>.json), no de toda la fuente
     max_requests_per_hour = 4
+    failed: dict = {}         # feed -> motivo, del ultimo _load (siempre se reasigna, nunca se muta)
     budget_per_layer = True   # 2026-12-19: static/tariffs diarios chocaban con los 2 barridos dinamicos (RateLimitExceeded 4/4) y se perdian las tarifas
     mapping_file = HERE / "mapping.yaml"
 
@@ -130,13 +138,102 @@ class UkOcpi(OcpiConnector):
         if not feeds:
             raise RuntimeError(f"no hay ningun feed activo con {url_key} en connectors/uk_ocpi/feeds.yaml")
         items, nbytes, ms, seen = [], 0, 0, set()
+        self.failed, errors = {}, []
         for i, feed in enumerate(feeds):
+            fid = feed["id"]
+            until = self._feed_cooldown(fid)
+            if until:
+                self.failed[fid] = f"en espera hasta {until:%H:%M} UTC"
+                errors.append(RateLimited(f"{fid}: en espera por un 429/403 anterior hasta {until:%H:%M} UTC"))
+                continue
             if i:
                 time.sleep(PAUSE_S)
-            got, nb, t = self._fetch_feed(feed, url=feed[url_key], filter_publish=(kind != "tariffs"))
+            try:
+                got, nb, t = self._fetch_feed(feed, url=feed[url_key], filter_publish=(kind != "tariffs"))
+            except Exception as e:  # un feed caido no tumba a los demas
+                if isinstance(e, RateLimited):
+                    self._set_feed_cooldown(fid)
+                self.failed[fid] = f"{type(e).__name__}: {e}"[:140]
+                errors.append(e)
+                print(f"[uk_ocpi] feed {fid} fallido: {self.failed[fid]}")
+                continue
             nbytes += nb; ms += t
             for item in got:  # un mismo punto/tarifa puede llegar por dos vias (operador y agregador): se conserva el primero
                 key = (item.get("party_id"), item.get("id"))
                 if key not in seen:
-                    seen.add(key); items.append(item)
+                    seen.add(key); item["_feed"] = fid; items.append(item)
+        if len(self.failed) == len(feeds):
+            raise errors[0]  # todos fallaron: la ejecucion falla con la causa original (tipo y status conservados)
         return items, _Res(nbytes, ms)
+
+    # --- enfriamiento por feed ---
+    @staticmethod
+    def _cd_key(fid):
+        return f"state/cooldown_uk_ocpi_{fid}.json"
+
+    def _feed_cooldown(self, fid):
+        raw = self.storage.get(self._cd_key(fid)) if self.storage is not None else None
+        if not raw:
+            return None
+        until = datetime.fromisoformat(json.loads(raw)["until"])
+        return until if datetime.now(timezone.utc) < until else None
+
+    def _set_feed_cooldown(self, fid):
+        if self.storage is None:
+            return
+        until = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0) + timedelta(hours=1, minutes=1)
+        self.storage.put(self._cd_key(fid), json.dumps({"until": until.isoformat()}).encode())
+
+    # --- capas ---
+    def _incomplete(self, layer):
+        if self.failed:
+            raise RuntimeError(f"capa {layer} incompleta (feeds fallidos: {', '.join(self.failed)}): no se escribe un catalogo parcial; se reintenta")
+
+    def fetch_static(self):
+        f = super().fetch_static()
+        self._incomplete("estatica")
+        return f
+
+    def fetch_tariffs(self):
+        f = super().fetch_tariffs()
+        self._incomplete("de tarifas")
+        return f
+
+    def fetch_dynamic(self) -> Fetched:
+        doc, r = self._load("dynamic")
+        out, owner = {}, {}
+        for loc in self._locations(doc):
+            for e in loc.get("evses") or []:
+                eid = e.get("evse_id") or e.get("uid")
+                if eid:
+                    raw = e.get("status")
+                    out[eid] = (self.normalize_status(raw), raw)
+                    owner[eid] = loc.get("_feed")
+        notes, carried = {}, 0
+        if self.failed:
+            carried = self._carry_forward(out, owner)
+            notes["warning"] = f"feeds fallidos: {'; '.join(f'{k} ({v})' for k, v in self.failed.items())}; {carried} EVSE con el ultimo estado conocido"
+        self._save_owner(owner)
+        return Fetched(out, r.status, r.latency_ms, self._nb(r), notes)
+
+    def _carry_forward(self, out, owner) -> int:
+        """EVSE de los feeds caidos: se heredan de su ultimo estado conocido para no emitir tombstones falsos."""
+        st = self.storage
+        raw = st.get(OWNER_KEY) if st is not None else None
+        if not raw:
+            raise RuntimeError(f"feeds fallidos ({', '.join(self.failed)}) y no hay {OWNER_KEY}: no se puede heredar su estado; se reintenta")
+        old_owner, now = json.loads(raw), datetime.now(timezone.utc)
+        prev = cdc.load_state(st, cdc.part_prefix(self.name, self.country, now)) or \
+            cdc.load_state(st, cdc.part_prefix(self.name, self.country, now - timedelta(days=1)))
+        n = 0
+        for eid, v in prev.items():
+            if eid not in out and old_owner.get(eid) in self.failed:
+                out[eid] = tuple(v[:2]); owner[eid] = old_owner[eid]; n += 1
+        return n
+
+    def _save_owner(self, owner):
+        if self.storage is None:
+            return
+        data = json.dumps(owner, sort_keys=True, separators=(",", ":")).encode()
+        if self.storage.get(OWNER_KEY) != data:
+            self.storage.put(OWNER_KEY, data)
