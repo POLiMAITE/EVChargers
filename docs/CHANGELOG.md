@@ -1,5 +1,8 @@
 # Changelog (más reciente arriba)
 
+## 2026-12-19 (`tools.health` muestra los éxitos parciales)
+- Los feeds caídos de `uk_ocpi` ya no ponen la ejecución en rojo (ver «Auditoría 1/6»), así que `python -m tools.health` ahora cuenta y muestra los **avisos de éxito parcial** (`ingestion_runs.error` en ejecuciones `ok`) con el último texto, y espera ~48 capturas/24 h de `uk_ocpi`. Test: `tests/test_health.py`. Revisar esta salida a diario mientras no haya alerta automática por feed.
+
 ## 2026-12-19 (CDC: keyframe no descargable; copia de seguridad verificable)
 - **CDC (`core/cdc.py`):** si el keyframe del día aparece en el listado pero no se puede leer (404 transitorio, carrera con `compact`), `write_cycle`/`load_state` fallan con un error claro en vez de dar por hecho «sin keyframe» y escribir uno nuevo (los eventos anteriores se reaplicarían encima: regresión de estado). Solo se consulta el listado cuando falta el keyframe (1.ª captura del día). Test en `tests/test_guards.py`.
 - **`jobs/backup.py` reescrito:** token de solo lectura (`HF_TOKEN_READ`, si no `HF_TOKEN`); copia de solo añadir; `manifest.sha256.json` (bytes, mtime, SHA-256); comprobación de superconjunto (nada desaparece; los **inmutables** `keyframe.parquet`/`events_*.parquet` no pueden cambiar de tamaño y con `--full-verify` ni de SHA; el manifiesto no absorbe una corrupción); lectura de prueba con DuckDB del keyframe más reciente; ping opcional a Healthchecks (`HEALTHCHECK_URL`, `/fail` si falla); códigos de salida 0/1/2/3. Bug cazado por los tests: DuckDB 2.0 ya no tiene `fetchone()` en relaciones. Guía de operación y de programación en Windows sin admin en `docs/BACKUP.md`. Tests: `tests/test_backup.py` (8).

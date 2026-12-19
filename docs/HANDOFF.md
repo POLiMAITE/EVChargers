@@ -139,6 +139,7 @@ web con 0 violaciones de accesibilidad. Detalle cronológico en `docs/CHANGELOG.
 7. Pedir nuevas claves de REVE si hacen falta; revocar las claves de Cloudflare pegadas en chats antiguos (ya no se usan).
 
 **Del equipo técnico (orden de prioridad sugerido):**
+0. Revisar a diario `python -m tools.health`: muestra los feeds caídos de `uk_ocpi` (éxito parcial) que ya no ponen nada en rojo.
 1. Vigilar REVE: si los 429 pasan de ~3/día, bajar a 1 barrido/h; probar barrido con páginas en paralelo solo con visto bueno.
 2. ~~Aislar fallos por feed en `uk_ocpi`~~ (hecho 2026-12-19; vigilar `ingestion_runs.error` por feeds caídos).
 3. Perfil por estación (cómo suele estar cada punto a cada hora) acotado por tamaño; ficha por país.
