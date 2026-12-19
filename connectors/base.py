@@ -21,6 +21,7 @@ class Connector:
     country: str = ""
     layers: tuple = ()           # ("static",), ("dynamic", "static")...
     max_requests_per_hour: int | None = None
+    budget_per_layer: bool = False  # True: max_requests_per_hour se cuenta por (fuente, capa); dinamico, estatico y tarifas no compiten por los mismos huecos
     confirm_missing: bool = False  # True: tombstone solo si el EVSE falta en dos barridos seguidos (feeds paginados sobre datos vivos)
     cooldown_on_429: bool = False  # True: un 429 bloquea las ejecuciones siguientes hasta la hora siguiente (cuota estricta)
     slow: bool = False           # True: fuente pesada/limitada; no entra en las ejecuciones por defecto (workflow propio, --sources)

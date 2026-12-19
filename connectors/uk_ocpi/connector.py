@@ -69,6 +69,7 @@ class UkOcpi(OcpiConnector):
     confirm_missing = True    # feeds paginados sobre datos vivos
     cooldown_on_429 = True
     max_requests_per_hour = 4
+    budget_per_layer = True   # 2026-12-19: static/tariffs diarios chocaban con los 2 barridos dinamicos (RateLimitExceeded 4/4) y se perdian las tarifas
     mapping_file = HERE / "mapping.yaml"
 
     def _get_page(self, feed, target, params):

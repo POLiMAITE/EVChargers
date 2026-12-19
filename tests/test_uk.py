@@ -230,3 +230,39 @@ def test_retry_429_en_feed_respeta_retry_after_y_agota_reintentos(monkeypatch):
     with pytest.raises(U.RateLimited) as e:
         U.UkOcpi()._fetch_feed({**F1, "retry_429": 1})
     assert sleeps == [20] and e.value.status == 429 and e.value.__cause__ is None
+
+
+def test_presupuesto_por_capa_en_uk_y_global_por_fuente_en_reve(tmp_path):
+    """2026-12-19: las tarifas diarias de UK se perdian (RateLimitExceeded 4/4) porque dinamico/estatico/tarifas compartian contador."""
+    import pytest
+    from connectors.es_reve.connector import EsReve
+    from core import http as H
+    from core.storage import LocalStorage
+    assert U.UkOcpi.budget_per_layer is True and EsReve.budget_per_layer is False  # REVE conserva su contador global (cuota oficial)
+    st = LocalStorage(str(tmp_path))
+    for _ in range(4):
+        H.check_budget(st, "uk_ocpi", 4, "dynamic")
+    with pytest.raises(H.RateLimitExceeded):
+        H.check_budget(st, "uk_ocpi", 4, "dynamic")
+    H.check_budget(st, "uk_ocpi", 4, "static")    # otra capa: no compite
+    H.check_budget(st, "uk_ocpi", 4, "tariffs")
+    H.check_budget(st, "es_reve", 3)              # sin capa: clave historica state/ratelimit_<fuente>.json
+    assert st.get("state/ratelimit_es_reve.json") is not None
+
+
+def test_run_layer_usa_el_presupuesto_por_capa_solo_si_el_conector_lo_pide(tmp_path):
+    from connectors.base import Connector, Fetched
+    from core.storage import LocalStorage
+    from jobs.run import run_layer
+
+    class C(Connector):
+        name, country, layers, max_requests_per_hour = "x_test", "NL", ("dynamic",), 1
+        budget_per_layer = True
+        def fetch_dynamic(self): return Fetched({"a": (1, "AVAILABLE")})
+
+    st = LocalStorage(str(tmp_path))
+    assert run_layer(st, C(), "dynamic") is True
+    assert st.get("state/ratelimit_x_test_dynamic.json") is not None and st.get("state/ratelimit_x_test.json") is None
+    C.budget_per_layer = False
+    assert run_layer(st, C(), "dynamic") is True
+    assert st.get("state/ratelimit_x_test.json") is not None

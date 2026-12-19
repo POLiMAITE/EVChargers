@@ -62,9 +62,10 @@ def get(url, *, headers=None, params=None, timeout=120, retries=3) -> HttpResult
     raise sanitized_err
 
 
-def check_budget(storage, source: str, max_per_hour: int) -> None:
-    """Limitador por ventana de 1h. El estado vive en storage porque en la nube cada ejecucion es efimera."""
-    key = f"state/ratelimit_{source}.json"
+def check_budget(storage, source: str, max_per_hour: int, layer: str | None = None) -> None:
+    """Limitador por ventana de 1h. El estado vive en storage porque en la nube cada ejecucion es efimera.
+    layer=None: un contador por fuente (REVE, Corea); layer="static"...: un contador por (fuente, capa)."""
+    key = f"state/ratelimit_{source}_{layer}.json" if layer else f"state/ratelimit_{source}.json"
     now = datetime.now(timezone.utc).timestamp()
     raw = storage.get(key)
     hits = [t for t in (json.loads(raw) if raw else []) if now - t < 3600]

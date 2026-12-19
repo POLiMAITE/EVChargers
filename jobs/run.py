@@ -84,7 +84,7 @@ def run_layer(storage, conn, layer):
         if conn.cooldown_on_429:
             check_cooldown(storage, conn.name)
         if conn.max_requests_per_hour:
-            http.check_budget(storage, conn.name, conn.max_requests_per_hour)
+            http.check_budget(storage, conn.name, conn.max_requests_per_hour, layer if conn.budget_per_layer else None)
         f = getattr(conn, f"fetch_{layer}")()
         ts = datetime.now(timezone.utc).replace(microsecond=0)  # instante de la captura (tras la descarga)
         rec.update(ts_utc=ts, latency_ms=f.latency_ms, http_status=f.http_status, bytes_downloaded=f.bytes_downloaded)
