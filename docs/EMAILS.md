@@ -53,3 +53,10 @@ Mismo texto en inglés, sustituyendo el punto 1 por: "Do you offer a historical 
 ## Francia (en francés, breve)
 **Objet :** Historique du dataset IRVE (usage recherche)
 Bonjour, je souhaite savoir si l'historique de la Base nationale des IRVE (« ressources historisées ») est accessible en téléchargement avant la suppression de l'ancienne base le 31/12/2026, et s'il existe un historique de l'état/disponibilité des points de recharge. Usage : étude académique, publication de résultats agrégés. Merci. [NOM]
+
+## Peticiones de acceso / aclaración (añadidas 2026-12-19, tras la auditoría)
+| # | Organismo | Canal | Qué pedir |
+|---|---|---|---|
+| A | **Via Lietuva (Lituania)** | formulario de `ev.vialietuva.lt` («Join» / contacto) | Su endpoint OCPI 2.3.0 (`/ocpi/2.3.0/locations`) devuelve solo ~1.990 de las 3.344 ubicaciones (`X-Total-Count`), con páginas solapadas y vacías a partir de `offset`≈2100, y un `Link` mal formado. Preguntar si es un fallo conocido; con un catálogo completo por OCPI se resolvería el problema de las «ranuras» del feed DATEX II. |
+| B | **UDT / EIPA (Polonia)** | eipa@udt.gov.pl | La documentación de la API REST solo se entrega con la cuenta de operador. Pedir el enlace a la especificación y las condiciones de reutilización (licencia) del estado y precios de acceso público; el secreto `PL_EIPA_TOKEN` ya existe en GitHub pero no se sabe a qué API corresponde. |
+| C | **Eco-Movement (Bélgica)** | sales@eco-movement.com (o su soporte NAP) | El NAP belga (`nap-be.eco-movement.com/datex2/v1/locations`, CC BY 4.0, 1000 ubicaciones por página, «CPO seleccionados») devuelve 401 sin credenciales. Preguntar si el token que ya tenéis para el Reino Unido (PCPR) sirve o cómo obtener acceso de lectura. |

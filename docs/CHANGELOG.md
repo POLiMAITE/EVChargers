@@ -1,5 +1,10 @@
 # Changelog (más reciente arriba)
 
+## 2026-12-19 (Auditoría 6/6: `compact`, países y sonda de Austria)
+- **`jobs/compact.py`:** si un fichero listado ya no existe al leerlo (otro proceso lo fusionó/borró), `_merge` pospone esa fusión en vez de abortar toda la compactación con `TypeError` (y no emite borrados de ficheros inexistentes). Test en `tests/test_guards.py`.
+- **Lituania OCPI 2.3.0 evaluada y descartada por ahora:** el endpoint es público y trae `evse_id` real (5.925 EVSE en 2.100 ubicaciones), pero está **incompleto** (3.344 ubicaciones según `X-Total-Count`; `limit=5000` devuelve 1.987 y la paginación solapa y se vacía en `offset`≈2100). Se mantiene el feed DATEX II. Petición de aclaración redactada en `docs/EMAILS.md` (A).
+- **Austria:** `probes/at_probe.py` + workflow manual `probe-at.yml` (usa `AT_ECONTROL_API_KEY`, que solo existe en GitHub) leen la especificación OpenAPI de E-Control (solo rutas y parámetros; nunca la clave) para escribir el conector con datos reales. **Polonia** (documentación solo con cuenta de operador) y **Bélgica** (NAP de Eco-Movement, 401 sin credenciales): peticiones de acceso en `docs/EMAILS.md` (B, C).
+
 ## 2026-12-19 (Auditoría 5/6: validez de las medidas publicadas)
 - **Patrón semanal de Suiza:** `CHARGING_SINCE` excluye los días anteriores al 2026-12-19 (feed OICP, `charging`=0 por falta de dato) para no mezclar regímenes en la misma celda; con ello la celda de Suiza se rellena solo con datos OCPI.
 - **Antigüedad máxima por cadencia:** la web descartaba las horas con `age_min` > 120 aunque `profiles.py` admite `max(90, 1,5 × cadencia)`; con Alemania cada 3 h se perdía ~1/3 de las celdas. Ahora el tope es `max(120, 1,5 × cadencia)` (Alemania: 270).

@@ -8,8 +8,14 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 
-def _merge(storage, keys, out_key, sort_by=None):
-    tables = [pq.read_table(io.BytesIO(storage.get(k))) for k in keys]
+def _merge(storage, keys, out_key, sort_by=None) -> bool:
+    """Fusiona `keys` en `out_key`. Si alguno ya no existe (otro proceso lo fusiono/borro entre el listado y la lectura) NO se toca nada
+    en esta pasada (la siguiente lo recoge): antes un None abortaba la compactacion del dia entera con TypeError."""
+    blobs = [storage.get(k) for k in keys]
+    if any(b is None for b in blobs):
+        print(f"[compact] {out_key}: falta algun fichero listado; se pospone")
+        return False
+    tables = [pq.read_table(io.BytesIO(b)) for b in blobs]
     t = pa.concat_tables(tables, promote_options="permissive")  # los ingestion_runs antiguos no tienen columnas nuevas
     if sort_by:
         t = t.sort_by(sort_by)
@@ -19,6 +25,7 @@ def _merge(storage, keys, out_key, sort_by=None):
     for k in keys:
         if k != out_key:
             storage.delete(k)
+    return True
 
 
 def compact_day(storage, day: datetime, sources=None, listings=None) -> int:
@@ -37,12 +44,12 @@ def compact_day(storage, day: datetime, sources=None, listings=None) -> int:
     for folder, keys in groups.items():
         if len(keys) == 1 and keys[0].endswith("/events.parquet"):
             continue  # ya compactado
-        _merge(storage, keys, f"{folder}/events.parquet", [("ts_utc", "ascending"), ("evse_id", "ascending")])
-        merged += len(keys)
+        if _merge(storage, keys, f"{folder}/events.parquet", [("ts_utc", "ascending"), ("evse_id", "ascending")]):
+            merged += len(keys)
     runs = storage.list(f"meta/ingestion_runs/date={day:%Y-%m-%d}/")  # incluye runs.parquet si ya existia
     if len(runs) > 1:
-        _merge(storage, runs, f"meta/ingestion_runs/date={day:%Y-%m-%d}/runs.parquet", [("ts_utc", "ascending")])
-        merged += len(runs)
+        if _merge(storage, runs, f"meta/ingestion_runs/date={day:%Y-%m-%d}/runs.parquet", [("ts_utc", "ascending")]):
+            merged += len(runs)
     return merged
 
 

@@ -121,3 +121,18 @@ def test_flush_altas_antes_que_borrados_y_lotes_ya_confirmados_salen_de_pending(
     with pytest.raises(httpx.HTTPStatusError):
         st2.flush()
     assert st2.pending == {"c": b"3"}
+
+
+def test_compact_pospone_si_falta_un_fichero_listado_en_vez_de_abortar(tmp_path):
+    import io
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+    from jobs.compact import _merge
+    st = LocalStorage(str(tmp_path))
+    buf = io.BytesIO(); pq.write_table(pa.table({"ts_utc": [1], "evse_id": ["a"]}), buf)
+    st.put("d/events_000001.parquet", buf.getvalue())
+    assert _merge(st, ["d/events_000001.parquet", "d/events_000002.parquet"], "d/events.parquet") is False   # el 2.o no existe
+    assert st.get("d/events.parquet") is None and st.get("d/events_000001.parquet") is not None              # nada se borra ni se escribe
+    st.put("d/events_000002.parquet", buf.getvalue())
+    assert _merge(st, ["d/events_000001.parquet", "d/events_000002.parquet"], "d/events.parquet") is True
+    assert st.get("d/events_000001.parquet") is None and pq.read_table(io.BytesIO(st.get("d/events.parquet"))).num_rows == 2
