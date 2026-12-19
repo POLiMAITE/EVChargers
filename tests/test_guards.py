@@ -136,3 +136,20 @@ def test_compact_pospone_si_falta_un_fichero_listado_en_vez_de_abortar(tmp_path)
     st.put("d/events_000002.parquet", buf.getvalue())
     assert _merge(st, ["d/events_000001.parquet", "d/events_000002.parquet"], "d/events.parquet") is True
     assert st.get("d/events_000001.parquet") is None and pq.read_table(io.BytesIO(st.get("d/events.parquet"))).num_rows == 2
+
+
+def test_keyframe_listado_pero_no_descargable_no_se_reescribe(tmp_path):
+    from datetime import datetime, timezone
+    st = LocalStorage(str(tmp_path))
+    t = datetime(2026, 12, 4, 0, 5, tzinfo=timezone.utc)
+    cdc.write_cycle(st, "x", "NL", {"a": (1, "AVAILABLE")}, "r1", t)
+    kf = "dynamic/source=x/country=NL/year=2026/month=12/day=04/keyframe.parquet"
+    assert st.get(kf) is not None
+    real_get = st.get
+    st.get = lambda k: None if k == kf else real_get(k)   # 404 transitorio: el listado lo ve, la descarga falla
+    with pytest.raises(RuntimeError, match="no se reescribe"):
+        cdc.write_cycle(st, "x", "NL", {"a": (5, "CHARGING")}, "r2", t.replace(minute=20))
+    with pytest.raises(RuntimeError, match="no se pudo leer"):
+        cdc.load_state(st, "dynamic/source=x/country=NL/year=2026/month=12/day=04/")
+    st.get = real_get                                      # sin fallo: comportamiento normal
+    assert cdc.write_cycle(st, "x", "NL", {"a": (5, "CHARGING")}, "r3", t.replace(minute=30)) == 1

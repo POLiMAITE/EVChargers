@@ -41,6 +41,7 @@ def _load_rows(storage, prefix):
     """(filas del keyframe, filas de eventos ordenadas por ts, claves de ficheros de eventos). Vacio si no hay keyframe."""
     kf = storage.get(prefix + "keyframe.parquet")
     if kf is None:
+        _assert_no_keyframe(storage, prefix)
         return [], [], []
     ev, keys = [], []
     for k in storage.list(prefix):
@@ -72,6 +73,13 @@ def load_state(storage, prefix: str) -> dict:
     return _fold(kf + ev)
 
 
+def _assert_no_keyframe(storage, prefix):
+    """Un keyframe que el listado ve pero no se descarga (404 transitorio, carrera con compact) NO es 'sin keyframe': reescribir uno nuevo
+    haria retroceder el estado (los eventos previos se reaplicarian encima). Solo se consulta el listado cuando falta, es decir, en la 1.a captura del dia."""
+    if prefix + "keyframe.parquet" in storage.list(prefix):
+        raise RuntimeError(f"{prefix}keyframe.parquet aparece en el listado pero no se pudo leer; no se reescribe (se reintenta en el proximo ciclo)")
+
+
 def _force() -> bool:
     return os.getenv("FORCE_KEYFRAME") == "1"
 
@@ -98,6 +106,7 @@ def write_cycle(storage, source, country, new, run_id, ts: datetime | None = Non
                 for k, s, r, st in items]
 
     if storage.get(prefix + "keyframe.parquet") is None:
+        _assert_no_keyframe(storage, prefix)
         # el keyframe fija la linea base del dia: tampoco se acepta un feed parcial frente al estado final de ayer
         # FORCE_KEYFRAME=1: la fuente cambio de verdad (purga, nuevo feed) y el nuevo recuento es el correcto
         yesterday = {} if _force() else load_state(storage, part_prefix(source, country, ts - timedelta(days=1)))
