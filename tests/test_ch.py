@@ -1,0 +1,119 @@
+"""Suiza (ich-tanke-strom.ch): API OCPI 2.3 del BFE desde el 2026-12-18. Todo con HTTP simulado (sin red)."""
+import json
+
+import pytest
+
+from connectors.ch_ichtanke import connector as C
+from core import schemas as S
+from core.http import HttpResult
+
+CPO = ("CH", "AAA")
+
+
+def evse(uid, evse_id=None, status="AVAILABLE"):
+    e = {"uid": uid, "status": status, "connectors": [{"standard": "IEC_62196_T2", "power_type": "DC", "max_electric_power": 50000}]}
+    if evse_id:
+        e["evse_id"] = evse_id
+    return e
+
+
+def loc(lid, evses, cc="CH", party="AAA", **kw):
+    d = {"country_code": cc, "party_id": party, "id": lid, "publish": True, "address": "Calle 1\t", "city": "Zug ",
+         "postal_code": "6300\t", "country": "CHE", "coordinates": {"latitude": "47.17", "longitude": "8.51"}, "evses": evses}
+    d.update(kw)
+    return d
+
+
+def st(lid, uid, status, last, party="AAA"):
+    return {"country_code": "CH", "party_id": party, "location_id": lid, "evse_uid": uid, "status": status, "last_updated": last}
+
+
+def _patch(monkeypatch, loc_pages, status_pages, total=None, code=1000, status_page=2):
+    """loc_pages / status_pages: lista de paginas. Devuelve la lista de (ruta, params) pedidos."""
+    calls = []
+    monkeypatch.setattr(C, "STATUS_PAGE", status_page)
+
+    def fake_get(url, *, headers=None, params=None, timeout=120, retries=3):
+        route = url.removeprefix(C.BASE)
+        calls.append((route, dict(params or {})))
+        if route == "locations":
+            i = sum(1 for r, _ in calls if r == "locations") - 1
+            page = loc_pages[i]
+            hdr = {"X-Total-Count": str(total if total is not None else sum(len(p) for p in loc_pages))}
+            if i + 1 < len(loc_pages):
+                hdr["Link"] = '<https://x/ocpi/locations?offset=1>; rel="next"'
+        else:
+            i = sum(1 for r, _ in calls if r == "status") - 1
+            page, hdr = status_pages[i], {}
+        return HttpResult(json.dumps({"data": page, "status_code": code}).encode(), 200, 5, hdr)
+
+    monkeypatch.setattr(C.http, "get", fake_get)
+    return calls
+
+
+def test_dinamico_cruza_status_con_catalogo_pagina_por_cursor_y_deduplica(monkeypatch):
+    locs = [[loc("L1", [evse("u1", "CH*AAA*E1"), evse("u2")])], [loc("L2", [evse("u3", "CH*AAA*E1")])]]  # u2 sin evse_id; u3 duplica E1
+    pages = [[st("L1", "u1", "AVAILABLE", "2026-12-19T09:00:00Z"), st("L1", "u2", "CHARGING", "2026-12-19T09:30:00Z"),
+              st("L9", "uX", "CHARGING", "2026-12-19T09:10:00Z")],  # L9 no esta en el catalogo
+             [st("L2", "u3", "BLOCKED", "2026-12-19T10:00:00.250Z")]]
+    calls = _patch(monkeypatch, locs, pages)
+    f = C.ChIchTankeStrom().fetch_dynamic()
+    assert f.data["CH*AAA*E1"] == (S.STATUS["OCCUPIED"], "BLOCKED")        # gana el last_updated mas reciente; status_raw se conserva
+    assert f.data["u2"] == (S.STATUS["CHARGING"], "CHARGING")                # sin evse_id se usa el uid (igual que la capa estatica)
+    assert "uX" not in f.data and f.notes["estados_sin_catalogo"] == 1       # nunca se inventa un id
+    assert [c for c in calls if c[0] == "locations"][1][1]["offset"] == 1    # sigue desde lo realmente recibido
+    status_calls = [c[1] for c in calls if c[0] == "status"]
+    assert status_calls[0]["date_from"] == C.STATUS_EPOCH
+    assert status_calls[1]["date_from"] == "2026-12-19T08:30:00Z"            # max(last_updated) - 1 h de solape
+
+
+def test_cobertura_baja_se_rechaza_como_parcial(monkeypatch):
+    locs = [[loc("L1", [evse(f"u{i}", f"CH*AAA*E{i}") for i in range(10)])]]
+    _patch(monkeypatch, locs, [[st("L1", "u0", "AVAILABLE", "2026-12-19T09:00:00Z")]])
+    with pytest.raises(ValueError, match="parcial"):
+        C.ChIchTankeStrom().fetch_dynamic()
+
+
+def test_paginacion_incompleta_de_ubicaciones_se_rechaza(monkeypatch):
+    _patch(monkeypatch, [[loc("L1", [evse("u1", "CH*AAA*E1")])]], [[]], total=500)
+    with pytest.raises(ValueError, match="incompleta"):
+        C.ChIchTankeStrom().fetch_dynamic()
+
+
+def test_respuesta_ocpi_de_error_no_se_parsea(monkeypatch):
+    _patch(monkeypatch, [[]], [[]], code=2001)
+    with pytest.raises(ValueError, match="no valida"):
+        C.ChIchTankeStrom().fetch_dynamic()
+
+
+def test_status_vacio_se_rechaza(monkeypatch):
+    _patch(monkeypatch, [[loc("L1", [evse("u1", "CH*AAA*E1")])]], [[]])
+    with pytest.raises(ValueError, match="respuesta vacia"):
+        C.ChIchTankeStrom().fetch_dynamic()
+
+
+def test_cursor_que_no_avanza_aborta_en_vez_de_buclar(monkeypatch):
+    locs = [[loc("L1", [evse("u1", "CH*AAA*E1")])]]
+    calls = _patch(monkeypatch, locs, [[st("L1", "u1", "AVAILABLE", "2020-01-01T00:30:00Z")]] * 3, status_page=1)
+    with pytest.raises(ValueError, match="no avanza"):
+        C.ChIchTankeStrom().fetch_dynamic()
+    assert sum(1 for c in calls if c[0] == "status") == 1
+
+
+def test_estatico_pais_de_la_fuente_y_texto_limpio(monkeypatch):
+    locs = [[loc("L1", [evse("u1", "FR*073*EX1")], cc="FR", party="073", operator={"name": "EKZ"})]]  # CPO frances operando en Suiza
+    _patch(monkeypatch, locs, [[]])
+    f = C.ChIchTankeStrom().fetch_static()
+    r = f.data[0]
+    assert r["country"] == "CH" and r["evse_id"] == "FR*073*EX1" and r["operator"] == "EKZ"
+    assert (r["address"], r["postcode"], r["municipality"]) == ("Calle 1", "6300", "Zug")
+    assert r["max_power_kw"] == 50 and r["current_type"] == "DC" and (r["lat"], r["lon"]) == (47.17, 8.51)
+
+
+def test_mapeo_ocpi_distingue_charging_y_codigo_nuevo_es_unknown():
+    c = C.ChIchTankeStrom()
+    esperado = {"AVAILABLE": "AVAILABLE", "CHARGING": "CHARGING", "BLOCKED": "OCCUPIED", "RESERVED": "RESERVED",
+                "INOPERATIVE": "OUT_OF_ORDER", "OUTOFORDER": "OUT_OF_ORDER", "PLANNED": "UNKNOWN", "REMOVED": "UNKNOWN", "UNKNOWN": "UNKNOWN"}
+    for raw, norm in esperado.items():
+        assert c.normalize_status(raw) == S.STATUS[norm], raw
+    assert c.normalize_status("ALGO_NUEVO") == S.STATUS["UNKNOWN"]

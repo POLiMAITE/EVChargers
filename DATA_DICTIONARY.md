@@ -16,7 +16,7 @@ Los ficheros viven bajo la raíz del bucket (o `DATA_DIR`).
 
 `status_raw` conserva SIEMPRE el código original; **un cambio de `status_raw` con el mismo `status` también genera evento**.
 Tombstone: cuando un EVSE desaparece del feed se escribe un evento con `status=0` y `status_raw="__MISSING__"` (el estado reconstruido lo elimina). El mapeo por fuente está en `connectors/<fuente>/mapping.yaml`.
-**Suiza (OICP) no distingue "cargando" de "ocupado"**: ambos llegan como `Occupied`. Un código nuevo no mapeado pasa a UNKNOWN (nunca se inventa).
+**Suiza:** hasta ~2026-12-18 06:09 UTC (feed OICP) no distinguía "cargando" de "ocupado" (ambos llegaban como `Occupied`); desde la migración a la API OCPI 2.3 del BFE sí distingue `CHARGING` (`status_raw` OCPI: `AVAILABLE`, `CHARGING`, `BLOCKED`→OCCUPIED, `INOPERATIVE`/`OUTOFORDER`→OUT_OF_ORDER...). **Ruptura de serie:** no mezclar `CHARGING` de CH anterior y posterior a esa fecha. Un código nuevo no mapeado pasa a UNKNOWN (nunca se inventa).
 
 ## `dynamic/source=S/country=C/year=Y/month=M/day=D/`
 - `keyframe.parquet`: estado completo en la primera captura del día UTC.

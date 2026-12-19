@@ -6,7 +6,7 @@
 | Irlanda | FUNCIONA (integrado) | 4,1k EVSE | Sí, CHARGING | 144 tarifas | Abierto | CC BY 4.0 (D). Pide uso razonable |
 | Finlandia | FUNCIONA (integrado) | Sí | Sí, CHARGING (25k EVSE) | Sí | Abierto (Digitraffic) | Licencia a confirmar |
 | Lituania | FUNCIONA (integrado; estados por ranura) | Sí | Sí, CHARGING | Sí (importes sin inspeccionar) | Abierto, DATEX II XML | CC BY 4.0 (D) |
-| Suiza | FUNCIONA (integrado) | 19,7k EVSE | Sí, sin CHARGING (solo Occupied) | No | Abierto | Atribución obligatoria |
+| Suiza | FUNCIONA (integrado; migrado el 2026-12-19 a OCPI 2.3, `api.emobility-prod.prometheon.bfe.admin.ch/ocpi/`) | 11,9k EVSE (10,1k con estado en vivo; antes 19,7k con el feed OICP) | Sí, CHARGING (desde 2026-12-19; antes solo Occupied) | Sí (`/ocpi/tariffs`, sin integrar) | Abierto, sin clave (2000 peticiones/5 min por IP) | Cita de la fuente; uso comercial requiere permiso del BFE |
 | España | PARCIAL (integrado vía REVE) | 44,8k EVSE (REVE `/locations`) + 36k puntos (NAP) | REVE: solo operativo/fuera de servicio (booleano, sin CHARGING) | REVE: `/connectors/tariffs` (sin integrar) | REVE con clave personal; límites 5 consultas/h por ruta + global | Sin uso comercial; citar a Red Eléctrica de España. Ver GUIDE |
 | Francia | PARCIAL | 168k puntos | No | Texto libre | Abierto | Ver histórico en transport.data.gouv.fr |
 | Dinamarca | PARCIAL | Solo Spirii (abierto) | Sí, sin CHARGING | Sí (pricePerKWh) | Resto de operadores con token | |

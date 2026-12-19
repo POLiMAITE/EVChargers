@@ -24,7 +24,7 @@ docs/                  COUNTRIES.md (radar), UK_OPERATORS.md, KOREA_SETUP.md, EM
 |---|---|---|
 | `nl_ndw` Países Bajos | dinámico + estático + tarifas | sí |
 | `ie_tii` Irlanda | dinámico + estático + tarifas | sí |
-| `ch_ichtanke` Suiza | dinámico + estático | no (OICP: solo Occupied) |
+| `ch_ichtanke` Suiza | dinámico + estático | sí (OCPI 2.3 desde 2026-12-19; antes OICP: solo Occupied) |
 | `fi_digitraffic` Finlandia | dinámico + estático + tarifas | sí |
 | `lt_vialietuva` Lituania | dinámico + estático | sí |
 | `de_mobidata` Alemania (parcial, MobiData BW) | dinámico (cada 3 h) + estático (semanal) | sí |

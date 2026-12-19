@@ -1,55 +1,142 @@
+"""Suiza: plataforma nacional ich-tanke-strom.ch / «recharge my car» (BFE/SFOE), API OCPI 2.3 abierta.
+
+Migracion (2026-12-18 ~06:19 UTC): el BFE vacio los ficheros OICP antiguos de data.geo.admin.ch (`.../oicp/...`) y paso a una
+API OCPI nueva sin autenticacion: https://api.emobility-prod.prometheon.bfe.admin.ch/ocpi/ (limite 2000 peticiones/5 min por IP;
+un 403 sin cuerpo indica bloqueo temporal del WAF). Documentacion: github.com/SFOE/ichtankestrom_Documentation.
+
+- Catalogo: /locations (paginado con limit/offset; cabeceras X-Total-Count y Link).
+- Estado en vivo: /status?date_from=... (maximo 5000 por peticion, sin cabeceras de paginacion; ordenado por recepcion).
+  El estado embebido en /locations es el «inicial» y esta desactualizado (medido el 2026-12-19: mediana de ~32 dias), por eso
+  NO se usa. Los registros de /status no traen `evse_id`, solo location_id + evse_uid: se cruzan con /locations.
+- A diferencia del feed OICP antiguo, OCPI distingue CHARGING (ruptura de serie: antes solo existia «Occupied»).
+Licencia: uso abierto con cita de la fuente; el uso comercial requiere permiso del titular (BFE).
+"""
 import json
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from connectors.base import Connector, Fetched
+from connectors.base import Fetched
+from connectors.ocpi_common import OcpiConnector
 from core import http
-from core.util import utc_today
 
-BASE = "https://data.geo.admin.ch/ch.bfe.ladestellen-elektromobilitaet/"
-CURRENT = {"AC_1_PHASE": "AC", "AC_3_PHASE": "AC", "DC": "DC"}
+BASE = "https://api.emobility-prod.prometheon.bfe.admin.ch/ocpi/"
+HEADERS = {"Accept": "application/json"}
+LOC_PAGE = 1000          # maximo permitido por la API en /locations
+MAX_LOC_PAGES = 20       # tope de seguridad (~4,6k ubicaciones el 2026-12-19: 5 paginas)
+STATUS_PAGE = 5000       # maximo permitido en /status
+MAX_STATUS_PAGES = 12    # tope de seguridad (~12k EVSE: 3 paginas)
+STATUS_EPOCH = "2020-01-01T00:00:00Z"
+STATUS_OVERLAP = timedelta(hours=1)  # /status filtra por instante de RECEPCION; last_updated puede ir algo por detras
+# Fraccion minima de EVSE del catalogo con estado; por debajo el barrido se rechaza (parcial). Medido el 2026-12-19: ~85 % (10.099 de
+# 11.924); el resto son operadores sin estado en tiempo real (p. ej. EPO, AVI), que no entran en la capa dinamica (no se usa el estado
+# embebido de /locations, desactualizado). Perder una pagina de /status (5000) dejaria la cobertura en ~43 %.
+MIN_COVERAGE = 0.7
 
 
-class ChIchTankeStrom(Connector):
+def _ts(s: str) -> datetime:
+    return datetime.fromisoformat(s.replace("Z", "+00:00"))
+
+
+def _data(r, kind: str) -> list:
+    """Cuerpo OCPI valido (status_code 1000 y `data` lista) o ValueError: nunca se parsea una pagina de error."""
+    doc = json.loads(r.content)
+    if doc.get("status_code") != 1000 or not isinstance(doc.get("data"), list):
+        raise ValueError(f"{kind}: respuesta OCPI no valida (status_code={doc.get('status_code')})")
+    return doc["data"]
+
+
+def _agg(latency_ms: int, nbytes: int) -> http.HttpResult:
+    """Resultado agregado de varias peticiones (OcpiConnector._nb lee `nbytes`)."""
+    r = http.HttpResult(b"", 200, latency_ms)
+    r.nbytes = nbytes
+    return r
+
+
+class ChIchTankeStrom(OcpiConnector):
     name = "ch_ichtanke"
     country = "CH"
     layers = ("dynamic", "static")
     mapping_file = Path(__file__).with_name("mapping.yaml")
 
+    def _locations_all(self):
+        """Todas las ubicaciones (con sus EVSE). Rechaza el barrido si faltan paginas (X-Total-Count)."""
+        items, offset, nbytes, lat, total = [], 0, 0, 0, None
+        for _ in range(MAX_LOC_PAGES):
+            r = http.get(BASE + "locations", params={"limit": LOC_PAGE, "offset": offset}, headers=HEADERS, timeout=120)
+            page = _data(r, "locations")
+            items += page
+            nbytes += len(r.content)
+            lat += r.latency_ms
+            total = int(r.headers.get("x-total-count") or 0) or total
+            if not page or 'rel="next"' not in r.headers.get("link", ""):
+                break
+            offset += len(page)  # una pagina puede traer menos de `limit` objetos: se sigue desde lo realmente recibido
+        else:
+            raise ValueError(f"locations: mas de {MAX_LOC_PAGES} paginas")
+        if total and len(items) < total:
+            raise ValueError(f"locations: paginacion incompleta ({len(items)} de {total})")
+        return items, _agg(lat, nbytes)
+
+    def _status_all(self):
+        """Estado actual de todos los EVSE: /status paginado por cursor `date_from` (solapado 1 h); gana el last_updated mas reciente."""
+        seen, cursor, nbytes, lat = {}, STATUS_EPOCH, 0, 0
+        for _ in range(MAX_STATUS_PAGES):
+            r = http.get(BASE + "status", params={"date_from": cursor, "limit": STATUS_PAGE}, headers=HEADERS, timeout=120)
+            page = _data(r, "status")
+            nbytes += len(r.content)
+            lat += r.latency_ms
+            for s in page:
+                k = (s.get("country_code"), s.get("party_id"), s.get("location_id"), s.get("evse_uid"))
+                if k not in seen or _ts(s.get("last_updated") or STATUS_EPOCH) >= _ts(seen[k].get("last_updated") or STATUS_EPOCH):
+                    seen[k] = s
+            if len(page) < STATUS_PAGE:
+                return seen, _agg(lat, nbytes)
+            stamps = [_ts(s["last_updated"]) for s in page if s.get("last_updated")]
+            if not stamps:
+                raise ValueError("status: pagina completa sin last_updated, no se puede avanzar el cursor")
+            nxt = min(max(stamps), datetime.now(timezone.utc)) - STATUS_OVERLAP
+            if nxt <= _ts(cursor):
+                raise ValueError("status: el cursor date_from no avanza")
+            cursor = nxt.strftime("%Y-%m-%dT%H:%M:%SZ")
+        raise ValueError(f"status: mas de {MAX_STATUS_PAGES} paginas")
+
     def fetch_dynamic(self) -> Fetched:
-        r = http.get(BASE + "status/oicp/ch.bfe.ladestellen-elektromobilitaet.json")
-        d = json.loads(r.content)
-        out = {}
-        for g in d["EVSEStatuses"]:
-            for rec in g["EVSEStatusRecord"]:
-                if not rec.get("EvseID"):
-                    continue
-                raw = rec.get("EVSEStatus")
-                out[rec["EvseID"]] = (self.normalize_status(raw), raw)
-        return Fetched(out, r.status, r.latency_ms, len(r.content))
+        locs, r_loc = self._locations_all()
+        idmap = {}  # (pais CPO, party, ubicacion, uid del EVSE) -> evse_id (el mismo identificador que la capa estatica)
+        for loc in locs:
+            for e in loc.get("evses") or []:
+                eid = e.get("evse_id") or e.get("uid")
+                if eid:
+                    idmap[(loc.get("country_code"), loc.get("party_id"), loc.get("id"), e.get("uid"))] = eid
+        seen, r_st = self._status_all()
+        out, newest, sin_id = {}, {}, 0
+        for k, s in seen.items():
+            eid = idmap.get(k)
+            if not eid:
+                sin_id += 1  # estado de un EVSE que ya no esta en el catalogo: sin evse_id fiable, no se inventa
+                continue
+            ts = _ts(s.get("last_updated") or STATUS_EPOCH)
+            if eid in out and ts < newest[eid]:
+                continue  # evse_id duplicado en el catalogo: se conserva el estado mas reciente
+            raw = s.get("status")
+            out[eid] = (self.normalize_status(raw), raw)
+            newest[eid] = ts
+        catalogo = len(set(idmap.values()))
+        if not out:
+            raise ValueError("respuesta vacia")
+        if catalogo and len(out) < MIN_COVERAGE * catalogo:
+            raise ValueError(f"estado parcial: {len(out)} EVSE con estado de {catalogo} del catalogo")
+        notes = dict(locations=len(locs), evse_catalogo=catalogo, evse_con_estado=len(out), estados_sin_catalogo=sin_id)
+        return Fetched(out, 200, r_loc.latency_ms + r_st.latency_ms, r_loc.nbytes + r_st.nbytes, notes)
+
+    def _load(self, kind):  # OcpiConnector.fetch_static pide aqui el catalogo
+        return self._locations_all()
 
     def fetch_static(self) -> Fetched:
-        r = http.get(BASE + "data/oicp/ch.bfe.ladestellen-elektromobilitaet.json", timeout=180)
-        d = json.loads(r.content)
-        rows, today = [], utc_today()
-        for g in d["EVSEData"]:
-            op = g.get("OperatorName")
-            for e in g["EVSEDataRecord"]:
-                try:
-                    lat, lon = (float(x) for x in e["GeoCoordinates"]["Google"].split())
-                except Exception:
-                    lat = lon = None
-                fac = (e.get("ChargingFacilities") or [{}])[0]
-                try:
-                    kw = float(fac.get("power"))
-                except (TypeError, ValueError):
-                    kw = None
-                a = e.get("Address") or {}
-                if not e.get("EvseID"):
-                    continue
-                rows.append(dict(
-                    source=self.name, country="CH", station_id=e.get("ChargingStationId"), evse_id=e["EvseID"],
-                    lat=lat, lon=lon, operator=op, address=a.get("Street"), postcode=a.get("PostalCode"),
-                    municipality=a.get("City"), region=a.get("Region"), max_power_kw=kw,
-                    current_type=CURRENT.get(fac.get("powertype")), connector_types=";".join(e.get("Plugs") or []),
-                    access_24h=e.get("IsOpen24Hours"), capture_date=today))
-        return Fetched(rows, r.status, r.latency_ms, len(r.content))
+        f = super().fetch_static()
+        for row in f.data:
+            row["country"] = self.country  # la fuente es suiza: `country` es el de la fuente, no el del CPO (FR*073... opera en CH)
+            for k in ("address", "postcode", "municipality"):
+                if isinstance(row.get(k), str):
+                    row[k] = row[k].strip()  # la API trae tabuladores y espacios finales
+        return f

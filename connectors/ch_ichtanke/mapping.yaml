@@ -1,6 +1,17 @@
-# Suiza, ich-tanke-strom.ch (BFE), protocolo OICP. Valores vistos en muestra real 2026-12-04.
-# OICP NO distingue "Occupied" (ocupado) de "Charging" (cargando): ambos llegan como Occupied.
+# Suiza, ich-tanke-strom.ch (BFE), API OCPI 2.3 desde el 2026-12-18 (antes OICP: Available/Occupied/Reserved/OutOfService, sin CHARGING).
+# Valores vistos en muestra real 2026-12-19 (11.924 EVSE): AVAILABLE, CHARGING, REMOVED, UNKNOWN, INOPERATIVE, OUTOFORDER, BLOCKED, PLANNED, RESERVED.
+# Los codigos OICP antiguos se conservan abajo solo por trazabilidad de los datos historicos (status_raw original).
 status:
+  AVAILABLE: AVAILABLE
+  CHARGING: CHARGING
+  BLOCKED: OCCUPIED        # bloqueado (p.ej. vehiculo aparcado sin cargar)
+  RESERVED: RESERVED
+  INOPERATIVE: OUT_OF_ORDER
+  OUTOFORDER: OUT_OF_ORDER
+  PLANNED: UNKNOWN         # aun no instalado
+  REMOVED: UNKNOWN         # retirado; no cuenta como cargador operativo
+  UNKNOWN: UNKNOWN
+  # --- OICP (feed retirado el 2026-12-18) ---
   Available: AVAILABLE
   Occupied: OCCUPIED
   Reserved: RESERVED

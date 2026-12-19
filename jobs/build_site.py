@@ -35,7 +35,7 @@ SOURCES = {  # nombre mostrado, pais, tiene_estado_en_vivo, distingue_CHARGING
     "fi_digitraffic": ("Finlandia", "FI", True, True),
     "lt_vialietuva": ("Lituania", "LT", True, True),
     "de_mobidata": ("Alemania (parcial)", "DE", True, True),
-    "ch_ichtanke": ("Suiza", "CH", True, False),
+    "ch_ichtanke": ("Suiza", "CH", True, True),  # OCPI desde 2026-12-19 (antes OICP: solo Occupied)
     "es_reve": ("España (REVE)", "ES", True, False),
     "es_nap": ("España (catálogo DGT)", "ES", False, False),
     "fr_irve": ("Francia", "FR", False, False),
