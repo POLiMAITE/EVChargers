@@ -7,6 +7,7 @@ hayan guardado sus datos).
 import argparse
 import hashlib
 import json
+import os
 import sys
 import traceback
 from datetime import datetime, timedelta, timezone
@@ -100,15 +101,22 @@ def run_layer(storage, conn, layer):
             rec["events_written"] = cdc.write_cycle(storage, conn.name, conn.country, data, rec["run_id"], ts,
                                                      confirm_missing=conn.confirm_missing)
         else:
-            hkey, h = f"state/{layer}_hash_{conn.name}.txt", _hash_rows(data, layer)
-            old = storage.get(hkey)
+            hkey, ckey, h = f"state/{layer}_hash_{conn.name}.txt", f"state/{layer}_count_{conn.name}.txt", _hash_rows(data, layer)
+            old, prev = storage.get(hkey), storage.get(ckey)
             if old is None or old.decode() != h:
+                # un catalogo truncado (pagina fallida, feed parcial) no debe sustituir al bueno: mismo criterio que el CDC (50 %)
+                forced = os.getenv("FORCE_STATIC") == "1" or os.getenv("FORCE_KEYFRAME") == "1"
+                if prev and not forced and n < cdc.PARTIAL_FEED_RATIO * int(prev):
+                    raise cdc.PartialFeedError(f"catalogo {layer} parcial: {n} frente a {int(prev)}; no se escribe (si el cambio es real: FORCE_KEYFRAME=1)")
+                storage.put(ckey, str(n).encode())
                 schema = S.STATIC if layer == "static" else S.TARIFFS
                 storage.put(f"{layer}/source={conn.name}/capture_date={ts:%Y-%m-%d}/{layer}.parquet",
                             S.to_parquet_bytes(data, schema))
                 storage.put(hkey, h.encode())
                 rec["events_written"] = n
             else:
+                if prev is None:
+                    storage.put(ckey, str(n).encode())  # siembra el recuento de referencia (capturas anteriores a la guarda)
                 rec["events_written"] = 0
         rec["ok"] = True
         if f.notes.get("warning"):  # exito parcial (p. ej. un feed de uk_ocpi caido): queda en ingestion_runs.error sin poner la ejecucion en rojo

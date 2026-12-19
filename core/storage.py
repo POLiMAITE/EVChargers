@@ -161,14 +161,33 @@ class HFStorage(Storage):
         self._require_writable()
         if not self.pending:
             return
-        import io
         from huggingface_hub import CommitOperationAdd, CommitOperationDelete
-        ops = [CommitOperationAdd(k, v) if v is not None else CommitOperationDelete(k)
-               for k, v in self.pending.items()]
+        # altas antes que borrados (compact/cdc fusionan: si un lote falla a medias, nunca falta el fichero fusionado)
+        keys = sorted(self.pending, key=lambda k: self.pending[k] is None)
+        ops = [(k, CommitOperationAdd(k, self.pending[k]) if self.pending[k] is not None else CommitOperationDelete(k)) for k in keys]
         for i in range(0, len(ops), self.MAX_OPS):
-            self.api.create_commit(self.repo, ops[i:i + self.MAX_OPS], repo_type="dataset",
-                                   commit_message=f"{message} ({i // self.MAX_OPS + 1})")
-        self.pending.clear()
+            chunk = ops[i:i + self.MAX_OPS]
+            self._commit([op for _, op in chunk], f"{message} ({i // self.MAX_OPS + 1})")
+            for k, _ in chunk:  # lo ya confirmado sale de `pending`: un reintento posterior no repite lotes hechos
+                self.pending.pop(k, None)
+
+    def _commit(self, ops, message, attempts: int = 5):
+        """create_commit con reintentos ante 429/5xx y errores de red (backoff exponencial con jitter). Perder un flush entero
+        perderia eventos, ingestion_runs y estado de cuota/enfriamiento (un 429 de REVE sin su cooldown). Un 4xx distinto de 429 no se reintenta."""
+        import random
+        import time
+        import httpx
+        for n in range(attempts):
+            try:
+                return self.api.create_commit(self.repo, ops, repo_type="dataset", commit_message=message)
+            except Exception as e:
+                code = getattr(getattr(e, "response", None), "status_code", None)
+                transient = code in (429, 500, 502, 503, 504) or isinstance(e, (httpx.TransportError, ConnectionError, TimeoutError))
+                if not transient or n == attempts - 1:
+                    raise
+                wait = min(90.0, 3 * 2 ** n) * (0.5 + random.random() / 2)
+                print(f"[hf] commit fallido ({code or type(e).__name__}); reintento {n + 1}/{attempts - 1} en {wait:.0f}s")
+                time.sleep(wait)
 
 
 def get_storage(read_only: bool = False) -> Storage:
