@@ -21,7 +21,7 @@ Tombstone: cuando un EVSE desaparece del feed se escribe un evento con `status=0
 ## `dynamic/source=S/country=C/year=Y/month=M/day=D/`
 - `keyframe.parquet`: estado completo en la primera captura del día UTC.
 - `events_HHMMSS.parquet` -> compactado a `events.parquet` al día siguiente: solo EVSE cuyo estado **cambió**.
-- Columnas: `evse_id, ts_utc, status, status_raw, run_id, src_ts_utc`. `src_ts_utc` (opcional, nulo en ficheros anteriores a 2026-12-05 y en casi todas las fuentes) es el instante del último cambio **declarado por la fuente** (solo `es_reve`: `last_operational_status_updated`); no decide si hay evento.
+- Columnas: `evse_id, ts_utc, status, status_raw, run_id, src_ts_utc`. `src_ts_utc` (opcional, nulo en ficheros anteriores a 2026-12-05 y en casi todas las fuentes) es el instante del último cambio **declarado por la fuente** (`es_reve`: `last_operational_status_updated`; `ch_ichtanke`, desde 2026-12-19: `last_updated` de `/status`); no decide si hay evento.
 - Reconstruir el estado en un instante T: último evento <= T por `evse_id` (`ASOF JOIN`/`arg_max`), con el keyframe como base.
 - **Un hueco de eventos solo significa "sin cambios" si `ingestion_runs` muestra una ejecución correcta en esa ventana.**
 
@@ -36,7 +36,7 @@ Noruega y Suecia (`no_nobil`, `se_nobil`, NOBIL API v3): solo conectores eléctr
 
 ## `tariffs/source=S/capture_date=D/tariffs.parquet` (OCPI: NL, IE, GB; Finlandia vía Digitraffic)
 `source, tariff_id, party_id, currency, price_energy_kwh, price_time_h, price_flat, has_time_windows, tax_included, elements_json`.
-`tax_included` (texto de la fuente, p. ej. `NO` en Finlandia): **los precios de Finlandia no incluyen IVA**; no comparar sin normalizar.
+`tax_included` (texto de la fuente, p. ej. `NO` en Finlandia): **los precios de Finlandia no incluyen IVA**; no comparar sin normalizar. **Suiza** (OCPI): precios sin IVA según la especificación, con `tax_included` vacío (la fuente no lo declara aparte) y el `vat` de cada componente (8,1 %) dentro de `elements_json`; incluye tarifas en otras monedas de CPO extranjeros.
 Los campos de precio son el primer componente de cada tipo; **las tarifas con franjas horarias o condiciones completas están en `elements_json`** (OCPI `elements`). Se enlazan con `static.tariff_ids`.
 Los precios son los publicados por el operador; no incluyen necesariamente impuestos ni tarifas de roaming.
 

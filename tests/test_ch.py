@@ -1,4 +1,5 @@
 """Suiza (ich-tanke-strom.ch): API OCPI 2.3 del BFE desde el 2026-12-18. Todo con HTTP simulado (sin red)."""
+import datetime as dt
 import json
 
 import pytest
@@ -58,8 +59,9 @@ def test_dinamico_cruza_status_con_catalogo_pagina_por_cursor_y_deduplica(monkey
              [st("L2", "u3", "BLOCKED", "2026-12-19T10:00:00.250Z")]]
     calls = _patch(monkeypatch, locs, pages)
     f = C.ChIchTankeStrom().fetch_dynamic()
-    assert f.data["CH*AAA*E1"] == (S.STATUS["OCCUPIED"], "BLOCKED")        # gana el last_updated mas reciente; status_raw se conserva
-    assert f.data["u2"] == (S.STATUS["CHARGING"], "CHARGING")                # sin evse_id se usa el uid (igual que la capa estatica)
+    assert f.data["CH*AAA*E1"][:2] == (S.STATUS["OCCUPIED"], "BLOCKED")    # gana el last_updated mas reciente; status_raw se conserva
+    assert f.data["CH*AAA*E1"][2] == dt.datetime(2026, 12, 19, 10, 0, 0, tzinfo=dt.timezone.utc)  # src_ts_utc declarado por la fuente (a segundos)
+    assert f.data["u2"][:2] == (S.STATUS["CHARGING"], "CHARGING")            # sin evse_id se usa el uid (igual que la capa estatica)
     assert "uX" not in f.data and f.notes["estados_sin_catalogo"] == 1       # nunca se inventa un id
     assert [c for c in calls if c[0] == "locations"][1][1]["offset"] == 1    # sigue desde lo realmente recibido
     status_calls = [c[1] for c in calls if c[0] == "status"]
@@ -117,3 +119,29 @@ def test_mapeo_ocpi_distingue_charging_y_codigo_nuevo_es_unknown():
     for raw, norm in esperado.items():
         assert c.normalize_status(raw) == S.STATUS[norm], raw
     assert c.normalize_status("ALGO_NUEVO") == S.STATUS["UNKNOWN"]
+
+
+def test_tarifas_se_paginan_y_se_normalizan(monkeypatch):
+    tar = [{"country_code": "CH", "party_id": "360", "id": "1459", "currency": "CHF", "last_updated": "2026-12-01T00:00:00Z",
+            "elements": [{"price_components": [{"type": "ENERGY", "price": 0.5, "step_size": 1, "vat": 8.1}, {"type": "TIME", "price": 4.44, "step_size": 60, "vat": 8.1}],
+                          "restrictions": {"start_time": "08:00", "end_time": "20:00"}}]},
+           {"country_code": "FR", "party_id": "073", "id": "T2", "currency": "EUR", "elements": [{"price_components": [{"type": "FLAT", "price": 2.0}]}]}]
+    pages = [[tar[0]], [tar[1]]]
+    calls = []
+
+    def fake_get(url, *, headers=None, params=None, timeout=120, retries=3):
+        calls.append(dict(params))
+        i = len(calls) - 1
+        hdr = {"X-Total-Count": "2"}
+        if i == 0:
+            hdr["Link"] = '<https://x/ocpi/tariffs?offset=1>; rel="next"'
+        return HttpResult(json.dumps({"data": pages[i], "status_code": 1000}).encode(), 200, 5, hdr)
+
+    monkeypatch.setattr(C.http, "get", fake_get)
+    assert "tariffs" in C.ChIchTankeStrom.layers
+    f = C.ChIchTankeStrom().fetch_tariffs()
+    assert [c["offset"] for c in calls] == [0, 1]
+    a, b = f.data
+    assert (a["tariff_id"], a["party_id"], a["currency"], a["price_energy_kwh"], a["price_time_h"], a["has_time_windows"]) == ("1459", "360", "CHF", 0.5, 4.44, True)
+    assert (b["currency"], b["price_flat"], b["price_energy_kwh"]) == ("EUR", 2.0, None)  # moneda extranjera se conserva; nada se inventa
+    assert a.get("tax_included") is None and '"vat":8.1' in a["elements_json"]               # el IVA queda en elements_json (precio OCPI sin IVA)

@@ -1,5 +1,10 @@
 # Changelog (más reciente arriba)
 
+## 2026-12-19 (Suiza: tarifas y marca temporal de origen)
+- **Capa `tariffs` en `ch_ichtanke`** (`/ocpi/tariffs`, 3.560 tarifas en 4 páginas, 26 operadores; la ejecuta ya `daily.yml`). Mayoría en CHF (3.515); hay tarifas de CPO extranjeros en AED/EUR/GBP/AUD/SEK/USD que se conservan en su moneda. Los `id` de tarifa son únicos en la fuente hoy y se enlazan con el estático por `tariff_ids`. **Precios OCPI sin IVA** (cada componente lleva `vat`, 8,1 % en CH, dentro de `elements_json`); la fuente no lo declara aparte, por eso `tax_included` queda vacío: normalizar el IVA a partir de `elements_json` antes de comparar con otros países.
+- **`src_ts_utc` por EVSE:** el `last_updated` de `/status` (instante del último cambio declarado por la fuente) se guarda como `src_ts_utc`, igual que en `es_reve`. No decide si hay evento (solo `status`/`status_raw`). Con ello se puede medir el retardo `ts_utc - src_ts_utc` y duraciones de avería/carga con la marca de la fuente.
+- **Refactor:** paginación común `_paged()` para `/locations` y `/tariffs`. Tests: `tests/test_ch.py` (9). Captura real local: 3.560 tarifas (3.453 con precio de energía) y 10.082 EVSE con `src_ts_utc`.
+
 ## 2026-12-19 (Reino Unido: presupuesto horario por capa)
 - **Problema:** `check_budget` contaba las ejecuciones por fuente, así que `dynamic` (2 barridos/h), `static` y `tariffs` de `uk_ocpi` competían por los mismos 4 huecos/h. El cron diario (04:50) coincidía con los barridos horarios y las **tarifas GBP se perdían** (`RateLimitExceeded: uk_ocpi: 4/4`, vistos el 18 y el 19/12; también algún barrido dinámico el 17/12 → ejecuciones en rojo y email).
 - **Cambio:** nuevo atributo `Connector.budget_per_layer` (por defecto `False`) y parámetro opcional `layer` en `core/http.check_budget` (clave `state/ratelimit_<fuente>_<capa>.json`). Solo `uk_ocpi` lo activa; REVE y Corea conservan su contador global por fuente (`state/ratelimit_<fuente>.json`), porque su límite protege una cuota oficial. El enfriamiento ante 429 (`cooldown_on_429`) sigue siendo por fuente. Tests nuevos en `tests/test_uk.py` (2).

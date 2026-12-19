@@ -4,7 +4,9 @@ Migracion (2026-12-18 ~06:19 UTC): el BFE vacio los ficheros OICP antiguos de da
 API OCPI nueva sin autenticacion: https://api.emobility-prod.prometheon.bfe.admin.ch/ocpi/ (limite 2000 peticiones/5 min por IP;
 un 403 sin cuerpo indica bloqueo temporal del WAF). Documentacion: github.com/SFOE/ichtankestrom_Documentation.
 
-- Catalogo: /locations (paginado con limit/offset; cabeceras X-Total-Count y Link).
+- Catalogo: /locations y tarifas: /tariffs (paginados con limit/offset; cabeceras X-Total-Count y Link). Los precios OCPI son SIN IVA
+  segun la especificacion (cada componente trae `vat`, 8,1 % en CH, dentro de `elements_json`); la fuente no lo declara aparte,
+  por eso `tax_included` queda vacio. Hay tarifas en otras monedas (AED, EUR, GBP...) de CPO extranjeros: se conservan tal cual.
 - Estado en vivo: /status?date_from=... (maximo 5000 por peticion, sin cabeceras de paginacion; ordenado por recepcion).
   El estado embebido en /locations es el «inicial» y esta desactualizado (medido el 2026-12-19: mediana de ~32 dias), por eso
   NO se usa. Los registros de /status no traen `evse_id`, solo location_id + evse_uid: se cruzan con /locations.
@@ -22,7 +24,7 @@ from core import http
 BASE = "https://api.emobility-prod.prometheon.bfe.admin.ch/ocpi/"
 HEADERS = {"Accept": "application/json"}
 LOC_PAGE = 1000          # maximo permitido por la API en /locations
-MAX_LOC_PAGES = 20       # tope de seguridad (~4,6k ubicaciones el 2026-12-19: 5 paginas)
+MAX_LOC_PAGES = 20       # tope de seguridad por recurso paginado (2026-12-19: 5 paginas de ubicaciones, 4 de tarifas)
 STATUS_PAGE = 5000       # maximo permitido en /status
 MAX_STATUS_PAGES = 12    # tope de seguridad (~12k EVSE: 3 paginas)
 STATUS_EPOCH = "2020-01-01T00:00:00Z"
@@ -55,15 +57,15 @@ def _agg(latency_ms: int, nbytes: int) -> http.HttpResult:
 class ChIchTankeStrom(OcpiConnector):
     name = "ch_ichtanke"
     country = "CH"
-    layers = ("dynamic", "static")
+    layers = ("dynamic", "static", "tariffs")
     mapping_file = Path(__file__).with_name("mapping.yaml")
 
-    def _locations_all(self):
-        """Todas las ubicaciones (con sus EVSE). Rechaza el barrido si faltan paginas (X-Total-Count)."""
+    def _paged(self, route):
+        """Todos los objetos de /locations o /tariffs. Rechaza el barrido si faltan paginas (X-Total-Count)."""
         items, offset, nbytes, lat, total = [], 0, 0, 0, None
         for _ in range(MAX_LOC_PAGES):
-            r = http.get(BASE + "locations", params={"limit": LOC_PAGE, "offset": offset}, headers=HEADERS, timeout=120)
-            page = _data(r, "locations")
+            r = http.get(BASE + route, params={"limit": LOC_PAGE, "offset": offset}, headers=HEADERS, timeout=120)
+            page = _data(r, route)
             items += page
             nbytes += len(r.content)
             lat += r.latency_ms
@@ -72,10 +74,13 @@ class ChIchTankeStrom(OcpiConnector):
                 break
             offset += len(page)  # una pagina puede traer menos de `limit` objetos: se sigue desde lo realmente recibido
         else:
-            raise ValueError(f"locations: mas de {MAX_LOC_PAGES} paginas")
+            raise ValueError(f"{route}: mas de {MAX_LOC_PAGES} paginas")
         if total and len(items) < total:
-            raise ValueError(f"locations: paginacion incompleta ({len(items)} de {total})")
+            raise ValueError(f"{route}: paginacion incompleta ({len(items)} de {total})")
         return items, _agg(lat, nbytes)
+
+    def _locations_all(self):
+        return self._paged("locations")
 
     def _status_all(self):
         """Estado actual de todos los EVSE: /status paginado por cursor `date_from` (solapado 1 h); gana el last_updated mas reciente."""
@@ -119,7 +124,8 @@ class ChIchTankeStrom(OcpiConnector):
             if eid in out and ts < newest[eid]:
                 continue  # evse_id duplicado en el catalogo: se conserva el estado mas reciente
             raw = s.get("status")
-            out[eid] = (self.normalize_status(raw), raw)
+            # 3.er elemento: instante del ultimo cambio que declara la fuente (src_ts_utc); no decide si hay evento (solo status/raw)
+            out[eid] = (self.normalize_status(raw), raw, ts.replace(microsecond=0) if s.get("last_updated") else None)
             newest[eid] = ts
         catalogo = len(set(idmap.values()))
         if not out:
@@ -129,8 +135,8 @@ class ChIchTankeStrom(OcpiConnector):
         notes = dict(locations=len(locs), evse_catalogo=catalogo, evse_con_estado=len(out), estados_sin_catalogo=sin_id)
         return Fetched(out, 200, r_loc.latency_ms + r_st.latency_ms, r_loc.nbytes + r_st.nbytes, notes)
 
-    def _load(self, kind):  # OcpiConnector.fetch_static pide aqui el catalogo
-        return self._locations_all()
+    def _load(self, kind):  # OcpiConnector.fetch_static / fetch_tariffs piden aqui su recurso
+        return self._paged("tariffs" if kind == "tariffs" else "locations")
 
     def fetch_static(self) -> Fetched:
         f = super().fetch_static()
