@@ -29,6 +29,8 @@ def find_problems(summary: dict) -> list[dict]:
         if m is None or m > max(MAX_STALE_MIN, 4 * cad):
             out.append(dict(id=e["id"], name=e["name"], minutes=m, error=e.get("last_error"),
                             runs=f"{e.get('runs_ok_24h')}/{e.get('runs_24h')}"))
+    for src, err in (summary.get("build_errors") or {}).items():  # fuente omitida de la web por datos corruptos
+        out.append(dict(id=src, name=src, minutes=None, error="web: " + str(err), runs="—"))
     return out
 
 

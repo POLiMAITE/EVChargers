@@ -172,7 +172,7 @@ class EsReve(Connector):
                     lat=_num(co.get("latitude")), lon=_num(co.get("longitude")), operator=loc.get("cpo_name"),
                     address=loc.get("address"), postcode=loc.get("postal_code"), municipality=loc.get("city"),
                     region=loc.get("region"), max_power_kw=max(kws) if kws else None,
-                    current_type="DC" if dc else ("AC" if cons else None),
+                    current_type="DC" if dc else ("AC" if any((c.get("power_type") or "").startswith("AC") for c in cons) else None),
                     connector_types=";".join(sorted({c.get("standard") or "" for c in cons})),
                     access_24h=None, tariff_ids=None, capture_date=today))
         return Fetched(rows, status, lat, nbytes)

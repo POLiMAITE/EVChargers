@@ -36,7 +36,7 @@ def _statuses(content: bytes):
             for r in e:
                 if _l(r) == "refillPointStatus":
                     st = next((c.text for c in r if _l(c) == "status"), None)
-                    slots.append((r.get("id"), st))
+                    slots.append((r.get("id") or f"n{len(slots)}", st))  # sin id: indice posicional (antes todos colapsaban en "#None")
             out[e.get("id")] = slots
             e.clear()
     return out

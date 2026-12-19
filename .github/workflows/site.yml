@@ -43,9 +43,11 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
-      # Alerta: falla (y GitHub avisa por email) si alguna fuente en vivo lleva >3 h sin captura correcta.
-      # Va despues de subir la web para que se publique igualmente (la web ya muestra "Sin captura reciente").
+      # Aviso en el resumen del job (anotacion) si alguna fuente en vivo lleva >3 h sin captura correcta o se omitio de la web.
+      # continue-on-error (2026-12-19): el canal de alerta es el issue unico de jobs.alerts; si ademas este paso pusiera el job en rojo,
+      # llegaria un email por ejecucion (cada 30 min) durante toda la caida. Va despues de subir la web para que se publique igualmente.
       - id: check_stale
+        continue-on-error: true
         run: python -m jobs.check_stale site_out/data/summary.json
       # Si falla la generacion o subida de la web (no check_stale), abre alerta sin depender de summary.json ni HF.
       - name: Alerta si falla el build o la subida

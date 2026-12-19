@@ -15,6 +15,8 @@ def main(path: str) -> int:
         if m is None or m > max(MAX_STALE_MIN, 4 * e.get("cadence_min", 15)):
             bad.append(f"{e['name']}: " + ("sin ninguna captura correcta" if m is None else f"{m} min sin captura") +
                        (f" (ultimo error: {e['last_error']})" if e.get("last_error") else ""))
+    for src, err in (s.get("build_errors") or {}).items():  # fuente omitida de la web por datos corruptos: nunca en silencio
+        bad.append(f"{src}: omitida de la web por error de construccion ({err})")
     if bad:
         print("ALERTA: fuentes atrasadas:\n  " + "\n  ".join(bad))
         return 1

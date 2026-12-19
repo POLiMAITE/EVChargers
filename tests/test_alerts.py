@@ -77,3 +77,9 @@ def test_422_solo_se_tolera_en_creacion_de_etiqueta(monkeypatch):
     assert gh.call("POST", "/labels", allow_422=True, json={"name": "x"}) == {"message": "exists"}
     with pytest.raises(httpx.HTTPStatusError):
         gh.call("POST", "/issues", json={"title": "x"})
+
+
+def test_fuente_omitida_de_la_web_entra_en_el_issue():
+    from jobs.alerts import find_problems
+    p = find_problems({"sources": [], "build_errors": {"ie_tii": "ValueError: parquet corrupto"}})
+    assert p and p[0]["id"] == "ie_tii" and p[0]["error"].startswith("web: ")

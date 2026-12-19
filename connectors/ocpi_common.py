@@ -67,7 +67,7 @@ class OcpiConnector(Connector):
                     evse_id=e.get("evse_id") or e.get("uid"), lat=_num(co.get("latitude")), lon=_num(co.get("longitude")),
                     operator=op, address=loc.get("address"), postcode=loc.get("postal_code"),
                     municipality=loc.get("city"), region=loc.get("state") or None,
-                    max_power_kw=max(kws) if kws else None, current_type=("DC" if dc else ("AC" if cons else None)),
+                    max_power_kw=max(kws) if kws else None, current_type=("DC" if dc else ("AC" if any((c.get("power_type") or "").startswith("AC") for c in cons) else None)),
                     connector_types=";".join(c.get("standard") or "" for c in cons), access_24h=tz24,
                     tariff_ids=";".join(tids) or None, capture_date=today))
         return Fetched(rows, r.status, r.latency_ms, self._nb(r))

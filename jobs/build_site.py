@@ -81,7 +81,7 @@ def replay(tables, sample_ts):
     """Reproduce eventos en orden temporal. Devuelve (estado_final, [(ts, {status:count})] en sample_ts)."""
     if not tables:
         return {}, []
-    t = pa.concat_tables(tables).sort_by("ts_utc")
+    t = pa.concat_tables(tables, promote_options="permissive").sort_by("ts_utc")
     ids, ts, stat, raw = (t.column(c).to_pylist() for c in ("evse_id", "ts_utc", "status", "status_raw"))
     state, counts, series, i, n = {}, defaultdict(int), [], 0, len(ids)
     for s in sorted(sample_ts):
@@ -185,84 +185,92 @@ def build(storage, out: Path, now: datetime | None = None):
     days = [datetime(d.year, d.month, d.day, tzinfo=timezone.utc) for d in days]
     since = now - timedelta(hours=24)
     summary, series, points = {"sources": []}, {}, []
+    errors = {}
     all_runs = _load_runs(storage, days)
 
     reve_static = latest_static(storage, "es_reve")[0]
     for src, (label, cc, live, has_charging) in SOURCES.items():
-        if src == "es_nap" and reve_static:
-            continue  # el catalogo de REVE (mismo pais) lo sustituye: evita puntos duplicados en el mapa
-        if src in HIDE_IF_EMPTY and not any(r["source"] == src and r["ok"] for r in all_runs) and (live or latest_static(storage, src)[0] is None):
-            continue  # fuente preparada pero aun sin ninguna captura correcta: no aparece en la web
-        idx = len(summary["sources"])  # indice de la fuente en summary.sources (lo usa points.json)
-        entry = dict(id=src, name=label, country=cc, live=live, has_charging=has_charging, cadence_min=CADENCE_MIN.get(src, 15),
-                     operational_only=src in OPERATIONAL_ONLY)
-        state = {}
-        if live:
-            runs = [r for r in all_runs if r["source"] == src and r["layer"] == "dynamic"]
-            ok_runs = [r for r in runs if r["ok"]]
-            state, ser = {}, []
-            for d in days:  # cada dia parte de su keyframe: el estado se reinicia (los EVSE ausentes no sobreviven)
-                tabs = _day_tables(storage, src, d)
-                if not tabs:
-                    continue
-                nxt = d + timedelta(days=1)
-                samples = [r["ts_utc"] for r in ok_runs if d <= r["ts_utc"] < nxt and r["ts_utc"] >= since]
-                st_d, ser_d = replay(tabs, samples)
-                state, ser = st_d, ser + ser_d
-            counts = defaultdict(int)
-            for v in state.values():
-                counts[v[0]] += 1
-            tot = sum(counts.values())
-            last = ok_runs[-1] if ok_runs else None
-            last24 = [r for r in runs if r["ts_utc"] >= since]
-            entry.update(
-                evse_total=tot,
-                counts={S.STATUS_NAME[k].lower(): v for k, v in counts.items()},
-                pct_available=_pct(counts, ST["AVAILABLE"]), pct_charging=_pct(counts, ST["CHARGING"]),
-                pct_occupied=_pct(counts, ST["OCCUPIED"]) + _pct(counts, ST["RESERVED"]),
-                pct_out_of_order=_pct(counts, ST["OUT_OF_ORDER"]), pct_unknown=_pct(counts, ST["UNKNOWN"]),
-                pct_operational=_pct(counts, ST["OPERATIONAL"]),
-                last_capture_utc=last["ts_utc"].isoformat() if last else None,
-                last_latency_ms=last["latency_ms"] if last else None,
-                runs_24h=len(last24), runs_ok_24h=sum(1 for r in last24 if r["ok"]),
-                last_error=(sanitize_text(next((r["error"] for r in reversed(runs) if not r["ok"]), None)) or None
-                            if not last or runs[-1]["ts_utc"] > last["ts_utc"] else None),  # solo si sigue sin recuperarse
-                stale_minutes=round((now - last["ts_utc"]).total_seconds() / 60) if last else None)
-            series[src] = [dict(t=s.isoformat(),
-                                available=_pct(c, ST["AVAILABLE"]), charging=_pct(c, ST["CHARGING"]),
-                                occupied=_pct(c, ST["OCCUPIED"]) + _pct(c, ST["RESERVED"]),
-                                out_of_order=_pct(c, ST["OUT_OF_ORDER"])) for s, c in ser]
-        rows, sdate = latest_static(storage, src)
-        entry["static_date"] = sdate
-        if rows is None and not live:
-            entry["evse_total"] = 0
-        # agrupar EVSE en estaciones por posicion (~10 m)
-        grp = {}
-        for r in rows or []:
-            if not coord_ok(cc, r["lat"], r["lon"]):
-                continue  # coordenadas ausentes o fuera del pais (errores de la fuente; datos antiguos ya guardados)
-            key = (round(r["lat"], 4), round(r["lon"], 4))
-            g = grp.setdefault(key, [r["lat"], r["lon"], 0, 0, 0, 0, 0, 0, 0.0])  # tot,av,chg,occ,ooo,unk,kw
-            st = state.get(r["evse_id"])
-            if live and st is None:
-                continue  # EVSE retirado/no operativo
-            g[2] += 1
-            if st:
-                s = st[0]
-                if s == ST["AVAILABLE"]: g[3] += 1
-                elif s == ST["CHARGING"]: g[4] += 1
-                elif s in (ST["OCCUPIED"], ST["RESERVED"]): g[5] += 1
-                elif s == ST["OUT_OF_ORDER"]: g[6] += 1
-                else: g[7] += 1
-            g[8] = max(g[8], r["max_power_kw"] or 0)
-        for g in grp.values():
-            if g[2]:
-                points.append([round(g[0], 5), round(g[1], 5), idx, g[2], g[3], g[4], g[5], g[6], g[7],
-                               round(g[8], 1), 1 if live else 0])
-        if not live:
-            entry["evse_total"] = sum(g[2] for g in grp.values())
-        entry["stations"] = sum(1 for g in grp.values() if g[2])
-        summary["sources"].append(entry)
+        n_sources, n_points = len(summary["sources"]), len(points)
+        try:  # una fuente con datos corruptos no debe congelar la web de todos los paises
+            if src == "es_nap" and reve_static:
+                continue  # el catalogo de REVE (mismo pais) lo sustituye: evita puntos duplicados en el mapa
+            if src in HIDE_IF_EMPTY and not any(r["source"] == src and r["ok"] for r in all_runs) and (live or latest_static(storage, src)[0] is None):
+                continue  # fuente preparada pero aun sin ninguna captura correcta: no aparece en la web
+            idx = len(summary["sources"])  # indice de la fuente en summary.sources (lo usa points.json)
+            entry = dict(id=src, name=label, country=cc, live=live, has_charging=has_charging, cadence_min=CADENCE_MIN.get(src, 15),
+                         operational_only=src in OPERATIONAL_ONLY)
+            state = {}
+            if live:
+                runs = [r for r in all_runs if r["source"] == src and r["layer"] == "dynamic"]
+                ok_runs = [r for r in runs if r["ok"]]
+                state, ser = {}, []
+                for d in days:  # cada dia parte de su keyframe: el estado se reinicia (los EVSE ausentes no sobreviven)
+                    tabs = _day_tables(storage, src, d)
+                    if not tabs:
+                        continue
+                    nxt = d + timedelta(days=1)
+                    samples = [r["ts_utc"] for r in ok_runs if d <= r["ts_utc"] < nxt and r["ts_utc"] >= since]
+                    st_d, ser_d = replay(tabs, samples)
+                    state, ser = st_d, ser + ser_d
+                counts = defaultdict(int)
+                for v in state.values():
+                    counts[v[0]] += 1
+                tot = sum(counts.values())
+                last = ok_runs[-1] if ok_runs else None
+                last24 = [r for r in runs if r["ts_utc"] >= since]
+                entry.update(
+                    evse_total=tot,
+                    counts={S.STATUS_NAME[k].lower(): v for k, v in counts.items()},
+                    pct_available=_pct(counts, ST["AVAILABLE"]), pct_charging=_pct(counts, ST["CHARGING"]),
+                    pct_occupied=round(_pct(counts, ST["OCCUPIED"]) + _pct(counts, ST["RESERVED"]), 2),
+                    pct_out_of_order=_pct(counts, ST["OUT_OF_ORDER"]), pct_unknown=_pct(counts, ST["UNKNOWN"]),
+                    pct_operational=_pct(counts, ST["OPERATIONAL"]),
+                    last_capture_utc=last["ts_utc"].isoformat() if last else None,
+                    last_latency_ms=last["latency_ms"] if last else None,
+                    runs_24h=len(last24), runs_ok_24h=sum(1 for r in last24 if r["ok"]),
+                    last_error=(sanitize_text(next((r["error"] for r in reversed(runs) if not r["ok"]), None)) or None
+                                if not last or runs[-1]["ts_utc"] > last["ts_utc"] else None),  # solo si sigue sin recuperarse
+                    stale_minutes=round((now - last["ts_utc"]).total_seconds() / 60) if last else None)
+                series[src] = [dict(t=s.isoformat(),
+                                    available=_pct(c, ST["AVAILABLE"]), charging=_pct(c, ST["CHARGING"]),
+                                    occupied=round(_pct(c, ST["OCCUPIED"]) + _pct(c, ST["RESERVED"]), 2),
+                                    out_of_order=_pct(c, ST["OUT_OF_ORDER"])) for s, c in ser]
+            rows, sdate = latest_static(storage, src)
+            entry["static_date"] = sdate
+            if rows is None and not live:
+                entry["evse_total"] = 0
+            # agrupar EVSE en estaciones por posicion (~10 m)
+            grp = {}
+            for r in rows or []:
+                if not coord_ok(cc, r["lat"], r["lon"]):
+                    continue  # coordenadas ausentes o fuera del pais (errores de la fuente; datos antiguos ya guardados)
+                key = (round(r["lat"], 4), round(r["lon"], 4))
+                g = grp.setdefault(key, [r["lat"], r["lon"], 0, 0, 0, 0, 0, 0, 0.0])  # tot,av,chg,occ,ooo,unk,kw
+                st = state.get(r["evse_id"])
+                if live and st is None:
+                    continue  # EVSE retirado/no operativo
+                g[2] += 1
+                if st:
+                    s = st[0]
+                    if s == ST["AVAILABLE"]: g[3] += 1
+                    elif s == ST["CHARGING"]: g[4] += 1
+                    elif s in (ST["OCCUPIED"], ST["RESERVED"]): g[5] += 1
+                    elif s == ST["OUT_OF_ORDER"]: g[6] += 1
+                    else: g[7] += 1
+                g[8] = max(g[8], r["max_power_kw"] or 0)
+            for g in grp.values():
+                if g[2]:
+                    points.append([round(g[0], 5), round(g[1], 5), idx, g[2], g[3], g[4], g[5], g[6], g[7],
+                                   round(g[8], 1), 1 if live else 0])
+            if not live:
+                entry["evse_total"] = sum(g[2] for g in grp.values())
+            entry["stations"] = sum(1 for g in grp.values() if g[2])
+            summary["sources"].append(entry)
+        except Exception as e:
+            del summary["sources"][n_sources:], points[n_points:]
+            series.pop(src, None)
+            errors[src] = sanitize_text(f"{type(e).__name__}: {e}")[:300]
+            print(f"[build_site] fuente {src} omitida: {errors[src]}")
 
     # puntos aislados (>100 km de cualquier otro): errores de coordenadas en pleno mar que la caja del pais no atrapa
     lonely = isolated_mask([(p[0], p[1]) for p in points])
@@ -272,6 +280,8 @@ def build(storage, out: Path, now: datetime | None = None):
         if lone:
             summary["sources"][p[2]]["stations"] -= 1
     points = [p for p, lone in zip(points, lonely) if not lone]
+    if errors:
+        summary["build_errors"] = errors  # jobs.check_stale falla si hay alguno: la omision nunca es silenciosa
     summary["weekly"] = _weekly(storage)
     summary["quality"] = _quality(storage, now)
     summary["generated_utc"] = now.isoformat()

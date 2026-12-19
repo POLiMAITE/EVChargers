@@ -26,27 +26,34 @@ class FiDigitraffic(Connector):
     def fetch_dynamic(self) -> Fetched:
         r = http.get(BASE + "locations/statuses/all", headers=HDR)
         out = {}
+        skipped = 0
         for s in json.loads(r.content)["statuses"]:
+            if not isinstance(s, dict) or not s.get("evseId"):
+                skipped += 1  # un registro malformado no debe abortar toda la captura
+                continue
             out[s["evseId"]] = (self.normalize_status(s.get("status")), s.get("status"))
-        return Fetched(out, r.status, r.latency_ms, len(r.content))
+        return Fetched(out, r.status, r.latency_ms, len(r.content), {"registros_saltados": skipped} if skipped else {})
 
     def fetch_static(self) -> Fetched:
         r = http.get(BASE + "locations/all", headers=HDR, timeout=300)
         rows, today = [], utc_today()
         for f in json.loads(r.content)["features"]:
-            p, (lon, lat) = f["properties"], f["geometry"]["coordinates"][:2]
+            try:
+                p, (lon, lat) = f["properties"], f["geometry"]["coordinates"][:2]
+            except (KeyError, TypeError, ValueError):  # geometria o propiedades ausentes/malformadas: se salta la ubicacion
+                continue
             op = ((p.get("operator") or {}).get("details") or {}).get("name") or (p.get("operator") or {}).get("partyId")
             a = p.get("address") or {}
             tz24 = (p.get("openingTimes") or {}).get("twentyFourSeven")
             for e in p.get("evses") or []:
                 cons = e.get("connectors") or []
-                kws = [c["maxElectricPower"] / 1000 for c in cons if c.get("maxElectricPower")]
+                kws = [w / 1000 for w in (_num(c.get("maxElectricPower")) for c in cons) if w]  # tolera cadenas/nulos
                 dc = any((c.get("powerType") or "").startswith("DC") for c in cons)
                 tids = sorted({t for c in cons for t in (c.get("tariffIds") or [])})
                 rows.append(dict(
-                    source=self.name, country="FI", station_id=p.get("id"), evse_id=e["id"], lat=lat, lon=lon,
+                    source=self.name, country="FI", station_id=p.get("id"), evse_id=e.get("id"), lat=lat, lon=lon,
                     operator=op, address=a.get("street"), postcode=a.get("postalCode"), municipality=a.get("city"),
-                    region=None, max_power_kw=max(kws) if kws else None, current_type="DC" if dc else ("AC" if cons else None),
+                    region=None, max_power_kw=max(kws) if kws else None, current_type="DC" if dc else ("AC" if any((c.get("powerType") or "").startswith("AC") for c in cons) else None),
                     connector_types=";".join(c.get("standard") or "" for c in cons), access_24h=tz24,
                     tariff_ids=";".join(tids) or None, capture_date=today))
         return Fetched(rows, r.status, r.latency_ms, len(r.content))

@@ -1,5 +1,14 @@
 # Changelog (más reciente arriba)
 
+## 2026-12-19 (Auditoría 4/6: robustez ante datos malformados y ruido de alertas)
+- **Finlandia:** un registro malformado ya no aborta la captura (`KeyError` por `evseId`/`id`, geometría nula, potencia como cadena): se salta y se cuenta (`notes.registros_saltados`).
+- **`current_type`:** ya no se inventa «AC»; solo si algún conector declara `power_type`/`powerType` AC (OCPI común, REVE, Finlandia). Sin dato → NULL.
+- **Lituania:** un `refillPointStatus` sin `id` usa un índice posicional (`n0`, `n1`…) en vez de colapsar todos los slots de la estación en `#None`.
+- **`build_site`:** cada fuente se construye aislada; si una falla (parquet corrupto o con otro tipo) se omite, se registra en `summary.build_errors` y **la web de los demás países se sigue publicando**. `jobs.check_stale` falla (anotación) y `jobs.alerts` abre/actualiza el issue por esa fuente (`web: …`), así que la omisión nunca es silenciosa. La concatenación de eventos tolera columnas/tipos distintos (`promote_options="permissive"`). Porcentajes sumados redondeados (`3.0100000000000002` → `3.01`).
+- **Ruido de correo:** el paso `check_stale` de `site.yml` pasa a `continue-on-error` (anotación, ya no deja el job en rojo cada 30 min); el canal de alerta es el issue único de `jobs.alerts` (umbral `max(4 h, 4 ciclos)`).
+- **No cambiado a propósito:** el respaldo `evse_id or uid` de OCPI (cambiarlo rompería la continuidad de series ya guardadas; los `uid` de Suiza son UUID). Riesgo teórico de colisión entre operadores solo si un feed mezcla CPO sin `evse_id`.
+- Tests: `tests/test_robustez.py` (4) y uno en `tests/test_alerts.py`.
+
 ## 2026-12-19 (Auditoría 3/6: REVE)
 - **Estado nulo ≠ retirado:** un EVSE que llega con `operational_status` nulo (o texto) ya NO se descarta: se guarda como UNKNOWN con `status_raw` conservado (`"null"`, o el valor recibido; `"TRUE"`/`"false"` en texto se aceptan). Antes quedaba fuera del estado y el CDC lo daba por desaparecido (tombstone tras 2 barridos). Mapeo `"null": UNKNOWN` documentado.
 - **5xx y errores de red:** un 502/503/504 o un error de transporte/timeout se reintenta tras 10 s con un máximo de **2 reintentos por barrido** (`RETRY_5XX`); en 14 días hubo 7 fallos por 504 que perdían ~5 min de descarga. **El 429 sigue sin reintentarse** y no se cambia de clave (regla del proyecto).
