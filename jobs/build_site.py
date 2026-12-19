@@ -15,6 +15,7 @@ import shutil
 from concurrent.futures import ThreadPoolExecutor
 from bisect import bisect_right
 from collections import defaultdict
+from zoneinfo import ZoneInfo
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -50,6 +51,9 @@ OPERATIONAL_ONLY = {"es_reve"}  # solo informan operativo / fuera de servicio (s
 # Fuentes que empezaron a distinguir CHARGING en una fecha: antes de ella `charging`=0 solo porque la fuente no lo informaba (no es 0 % real).
 # El patron semanal de `charging` las ignora anteriores a esa fecha; no se mezclan regimenes distintos en la misma celda.
 CHARGING_SINCE = {"ch_ichtanke": "2026-12-19"}
+# Huso horario de cada fuente: el patron semanal se agrupa por dia de la semana y hora LOCAL (con horario de verano), no UTC
+SOURCE_TZ = {"nl_ndw": "Europe/Amsterdam", "ie_tii": "Europe/Dublin", "fi_digitraffic": "Europe/Helsinki", "lt_vialietuva": "Europe/Vilnius",
+             "de_mobidata": "Europe/Berlin", "ch_ichtanke": "Europe/Zurich", "es_reve": "Europe/Madrid", "uk_ocpi": "Europe/London", "kr_ev": "Asia/Seoul"}
 CADENCE_MIN = {"de_mobidata": 180, "es_reve": 30, "kr_ev": 120, "uk_ocpi": 30}  # cadencia nominal en minutos (por defecto 15)
 
 
@@ -129,7 +133,7 @@ def latest_static(storage, source):
 
 
 def _weekly(storage):
-    """Patron semanal por fuente: media de % (cargando; ocupado si la fuente no distingue; fuera de servicio si solo informa operativo) por dia de la semana (UTC) y hora."""
+    """Patron semanal por fuente: media de % (cargando; ocupado si la fuente no distingue; fuera de servicio si solo informa operativo) por dia de la semana y hora LOCAL del pais (SOURCE_TZ)."""
     keys = [k for k in storage.list("meta/daily_profile/") if k.endswith("profile.parquet")]
     acc = defaultdict(lambda: defaultdict(lambda: [0.0, 0]))  # src -> (wd,h) -> [suma %, n]
     days = defaultdict(set)
@@ -146,8 +150,9 @@ def _weekly(storage):
                 num = r["out_of_order"]
             else:
                 num = r["charging"] if SOURCES[src][3] else r["occupied"] + r["charging"]
-            wd = datetime.strptime(r["date"], "%Y-%m-%d").weekday()
-            a = acc[src][(wd, r["hour"])]
+            loc = datetime.strptime(r["date"], "%Y-%m-%d").replace(hour=r["hour"], tzinfo=timezone.utc).astimezone(ZoneInfo(SOURCE_TZ.get(src, "UTC")))
+            wd, hh = loc.weekday(), loc.hour
+            a = acc[src][(wd, hh)]
             a[0] += 100 * num / r["n"]
             a[1] += 1
             days[src].add(r["date"])
@@ -156,7 +161,7 @@ def _weekly(storage):
         grid = [[None] * 24 for _ in range(7)]
         for (wd, h), (sm, n) in cells.items():
             grid[wd][h] = round(sm / n, 2)
-        out[src] = dict(grid=grid, days=len(days[src]),
+        out[src] = dict(grid=grid, days=len(days[src]), tz=SOURCE_TZ.get(src, "UTC"),
                         metric="out_of_order" if src in OPERATIONAL_ONLY else ("charging" if SOURCES[src][3] else "occupied"))
     return out
 

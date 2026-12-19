@@ -21,10 +21,10 @@ def test_perfil_semanal_ignora_suiza_anterior_al_cambio_de_semantica(tmp_path):
     _prof(st, "ch_ichtanke", "2026-12-14", 10, 100, charging=0, occupied=30)   # feed OICP: charging=0 porque no se informaba
     _prof(st, "ch_ichtanke", "2026-12-21", 10, 100, charging=20)               # OCPI (lunes 21/12)
     w = B._weekly(st)["ch_ichtanke"]
-    assert w["days"] == 1 and w["metric"] == "charging"
-    assert w["grid"][0][10] == 20.0                                           # el lunes 14/12 (0 %) no se mezcla con el 21/12 (20 %)
+    assert w["days"] == 1 and w["metric"] == "charging" and w["tz"] == "Europe/Zurich"
+    assert w["grid"][0][11] == 20.0                                           # el lunes 14/12 (0 %) no se mezcla con el 21/12 (20 %)
     _prof(st, "nl_ndw", "2026-12-14", 10, 100, charging=10)                    # otras fuentes no se tocan
-    assert B._weekly(st)["nl_ndw"]["grid"][0][10] == 10.0
+    assert B._weekly(st)["nl_ndw"]["grid"][0][11] == 10.0
 
 
 def test_antiguedad_maxima_sigue_a_la_cadencia(tmp_path):
@@ -32,7 +32,7 @@ def test_antiguedad_maxima_sigue_a_la_cadencia(tmp_path):
     _prof(st, "de_mobidata", "2026-12-14", 9, 100, charging=10, age=200)       # captura cada 3 h: 200 min es normal (tope 270)
     _prof(st, "nl_ndw", "2026-12-14", 9, 100, charging=10, age=200)            # 15 min: 200 min > 120, se descarta
     w = B._weekly(st)
-    assert w["de_mobidata"]["grid"][0][9] == 10.0 and "nl_ndw" not in w
+    assert w["de_mobidata"]["grid"][0][10] == 10.0 and "nl_ndw" not in w
 
 
 def test_hora_00_hereda_el_estado_final_de_ayer(tmp_path):
@@ -58,3 +58,13 @@ def test_cobertura_se_mide_contra_el_dia_completo(tmp_path):
     assert q["2026-12-18"]["expected"] == 18 * 4 + 1                                   # primer dia: desde su primera ejecucion (06:00)
     assert q["2026-12-19"]["ok"] == 4 and q["2026-12-19"]["expected"] == 96            # dia completo, no "4 de 4"
     assert q["2026-12-20"]["ok"] == 0 and q["2026-12-20"]["total"] == 0 and q["2026-12-20"]["expected"] == 48  # sin ejecuciones: 0 de N, ya no se omite
+
+
+def test_patron_semanal_en_hora_local_con_horario_de_verano_y_cambio_de_dia(tmp_path):
+    st = LocalStorage(str(tmp_path))
+    _prof(st, "nl_ndw", "2026-07-06", 22, 100, charging=40)      # lunes 22:00 UTC en verano (UTC+2) = martes 00:00 local
+    _prof(st, "ie_tii", "2026-12-14", 9, 100, charging=10)       # Dublin en invierno = UTC
+    _prof(st, "fi_digitraffic", "2026-12-14", 9, 100, charging=10)  # Helsinki en invierno = UTC+2
+    w = B._weekly(st)
+    assert w["nl_ndw"]["grid"][1][0] == 40.0 and w["nl_ndw"]["tz"] == "Europe/Amsterdam"
+    assert w["ie_tii"]["grid"][0][9] == 10.0 and w["fi_digitraffic"]["grid"][0][11] == 10.0

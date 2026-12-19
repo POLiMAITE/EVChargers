@@ -338,7 +338,7 @@ def test_perfil_horario_guarda_la_edad_y_el_patron_semanal_descarta_las_antiguas
                  out_of_order=0, unknown=0, operational=0, age_min=400 if h == 5 else 10) for h in (5, 6)]
     st.put("meta/daily_profile/source=nl_ndw/date=2026-12-01/profile.parquet", S.to_parquet_bytes(rows, P.PROFILE))
     g = B._weekly(st)["nl_ndw"]["grid"][1]  # 2026-12-01 es martes
-    assert g[5] is None and g[6] == 10.0  # la hora 5 hereda una captura de hace 400 min: no se promedia
+    assert g[6] is None and g[7] == 10.0  # (hora local = UTC+1) la hora 5 UTC hereda una captura de hace 400 min: no se promedia
 
 
 def test_compactacion_con_src_ts_mezclado(tmp_path):
