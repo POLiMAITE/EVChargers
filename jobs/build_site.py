@@ -47,6 +47,9 @@ SOURCES = {  # nombre mostrado, pais, tiene_estado_en_vivo, distingue_CHARGING
 HIDE_IF_EMPTY = {"kr_ev", "uk_ocpi", "no_nobil", "se_nobil"}
 ST = S.STATUS
 OPERATIONAL_ONLY = {"es_reve"}  # solo informan operativo / fuera de servicio (sin libre/ocupado/cargando)
+# Fuentes que empezaron a distinguir CHARGING en una fecha: antes de ella `charging`=0 solo porque la fuente no lo informaba (no es 0 % real).
+# El patron semanal de `charging` las ignora anteriores a esa fecha; no se mezclan regimenes distintos en la misma celda.
+CHARGING_SINCE = {"ch_ichtanke": "2026-12-19"}
 CADENCE_MIN = {"de_mobidata": 180, "es_reve": 30, "kr_ev": 120, "uk_ocpi": 30}  # cadencia nominal en minutos (por defecto 15)
 
 
@@ -135,8 +138,10 @@ def _weekly(storage):
             src = r["source"]
             if src not in SOURCES or not r["n"]:
                 continue
-            if (r.get("age_min") or 0) > MAX_AGE_MIN:
-                continue  # la hora hereda un estado de una captura demasiado antigua (p. ej. una fuente que fallo varias horas): no se promedia
+            if (r.get("age_min") or 0) > max(MAX_AGE_MIN, 1.5 * CADENCE_MIN.get(src, 15)):
+                continue  # la hora hereda un estado de una captura demasiado antigua (p. ej. una fuente que fallo varias horas): no se promedia. El tope sigue a la cadencia (Alemania, 3 h, usa 270 min: igual que la ventana de profiles.py)
+            if SOURCES[src][3] and src not in OPERATIONAL_ONLY and r["date"] < CHARGING_SINCE.get(src, "0000-00-00"):
+                continue  # antes de CHARGING_SINCE la fuente no informaba "cargando"
             if src in OPERATIONAL_ONLY:  # solo informa operativo/averiado: el patron util es el % fuera de servicio
                 num = r["out_of_order"]
             else:
@@ -166,14 +171,21 @@ def _quality(storage, now, ndays=7):
             continue
         cad = CADENCE_MIN.get(src, 15)
         rows = []
+        src_runs = [r for r in runs if r["source"] == src and r["layer"] == "dynamic"]
+        if not src_runs:
+            out[src] = rows
+            continue
+        first = src_runs[0]["ts_utc"]  # runs viene ordenado; antes de la primera ejecucion de la fuente no hay base de comparacion
         for d in reversed(ds):
             tag = f"{d:%Y-%m-%d}"
-            rs = [r for r in runs if r["source"] == src and r["layer"] == "dynamic" and r["ts_utc"].strftime("%Y-%m-%d") == tag]
-            if not rs:
-                continue  # dia sin ninguna ejecucion registrada (anterior al despliegue o fallo total): no hay base de comparacion
-            start = max(d, min(r["ts_utc"] for r in rs))  # el primer dia, la cuenta empieza en la primera ejecucion
+            if d + timedelta(days=1) <= first:
+                continue
+            rs = [r for r in src_runs if r["ts_utc"].strftime("%Y-%m-%d") == tag]
+            # la cuenta esperada es la del dia completo (un corte de 00:00 a 18:00 ya no da "100 %"); solo el primer dia de la fuente empieza en su primera ejecucion.
+            # Un dia sin ninguna ejecucion cuenta como 0 de N esperadas (antes se omitia y ocultaba la caida).
+            start = max(d, first)
             end = min(now, d + timedelta(days=1))
-            exp = max(1, int((end - start).total_seconds() // 60 // cad) + 1)
+            exp = max(1, int((end - start).total_seconds() // 60 // cad) + (0 if start == d else 1))  # desde 00:00 del dia: N = 1440/cad; desde una primera ejecucion: se cuenta tambien esa
             rows.append(dict(date=tag, ok=sum(1 for r in rs if r["ok"]), total=len(rs), expected=exp))
         out[src] = rows
     return out

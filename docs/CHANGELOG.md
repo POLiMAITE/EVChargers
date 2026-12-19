@@ -1,5 +1,13 @@
 # Changelog (más reciente arriba)
 
+## 2026-12-19 (Auditoría 5/6: validez de las medidas publicadas)
+- **Patrón semanal de Suiza:** `CHARGING_SINCE` excluye los días anteriores al 2026-12-19 (feed OICP, `charging`=0 por falta de dato) para no mezclar regímenes en la misma celda; con ello la celda de Suiza se rellena solo con datos OCPI.
+- **Antigüedad máxima por cadencia:** la web descartaba las horas con `age_min` > 120 aunque `profiles.py` admite `max(90, 1,5 × cadencia)`; con Alemania cada 3 h se perdía ~1/3 de las celdas. Ahora el tope es `max(120, 1,5 × cadencia)` (Alemania: 270).
+- **Hora 00 UTC:** `profile_day` hereda el estado final del día anterior (si existe) en lugar de dejar siempre vacía esa hora.
+- **Cobertura:** se mide contra el día completo (antes empezaba en la primera ejecución del día y un corte de 18 h daba «100 %»); los días sin ejecuciones cuentan 0 de N en vez de omitirse. El primer día de cada fuente sigue empezando en su primera ejecución.
+- **Documentación:** nueva sección «Definiciones de las medidas publicadas» en `DATA_DICTIONARY.md` (hora UTC, media simple sin ponderar, denominador, ventanas, rupturas, cobertura).
+- Tests: `tests/test_science.py` (4).
+
 ## 2026-12-19 (Auditoría 4/6: robustez ante datos malformados y ruido de alertas)
 - **Finlandia:** un registro malformado ya no aborta la captura (`KeyError` por `evseId`/`id`, geometría nula, potencia como cadena): se salta y se cuenta (`notes.registros_saltados`).
 - **`current_type`:** ya no se inventa «AC»; solo si algún conector declara `power_type`/`powerType` AC (OCPI común, REVE, Finlandia). Sin dato → NULL.

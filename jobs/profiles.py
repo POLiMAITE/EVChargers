@@ -23,7 +23,7 @@ PROFILE = pa.schema([("source", pa.string()), ("date", pa.string()), ("hour", pa
 
 def profile_day(storage, src, day: datetime):
     """Una hora solo entra en el perfil si hubo una captura correcta en los `window` minutos anteriores: un corte de captura
-    no debe aparecer como estado plano 'medido'. La hora 00 UTC queda vacia (el keyframe del dia es posterior)."""
+    no debe aparecer como estado plano 'medido'. La hora 00 UTC hereda el estado final del dia anterior si existe."""
     tabs = _day_tables(storage, src, day)
     if not tabs:
         return 0
@@ -35,6 +35,12 @@ def profile_day(storage, src, day: datetime):
     rows = []
     for ts, c in series:
         n = sum(c.values())
+        if n <= 0 and ts.hour == 0:
+            # el keyframe del dia es posterior a 00:00:00: la hora 00 hereda el estado final de ayer (la regla de antiguedad de abajo sigue aplicando)
+            ptabs = _day_tables(storage, src, day - timedelta(days=1))
+            if ptabs:
+                c = replay(ptabs, [ts])[1][0][1]
+                n = sum(c.values())
         if n <= 0:
             continue  # hora anterior al primer keyframe
         prior = [t for t in ok_ts if ts - window <= t <= ts]
