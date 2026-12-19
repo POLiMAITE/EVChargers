@@ -1,5 +1,11 @@
 # Changelog (más reciente arriba)
 
+## 2026-12-19 (Auditoría 3/6: REVE)
+- **Estado nulo ≠ retirado:** un EVSE que llega con `operational_status` nulo (o texto) ya NO se descarta: se guarda como UNKNOWN con `status_raw` conservado (`"null"`, o el valor recibido; `"TRUE"`/`"false"` en texto se aceptan). Antes quedaba fuera del estado y el CDC lo daba por desaparecido (tombstone tras 2 barridos). Mapeo `"null": UNKNOWN` documentado.
+- **5xx y errores de red:** un 502/503/504 o un error de transporte/timeout se reintenta tras 10 s con un máximo de **2 reintentos por barrido** (`RETRY_5XX`); en 14 días hubo 7 fallos por 504 que perdían ~5 min de descarga. **El 429 sigue sin reintentarse** y no se cambia de clave (regla del proyecto).
+- **403 = bloqueo:** se trata como el 429 (`RateLimited`: aborta y enfría hasta la hora siguiente, sin clave de reserva) en lugar de repetirse cada 30 min contra el bloqueo. Comentario de `reve.yml` corregido (`401/403` → solo `401` para la clave de reserva).
+- Tests: 5 nuevos en `tests/test_reve.py`; ajustados 2 existentes (estado nulo y 403).
+
 ## 2026-12-19 (Auditoría 2/6: guarda de catálogos parciales y `flush` con reintentos)
 - **Catálogos estáticos/tarifas:** `run_layer` guarda el recuento de la última captura (`state/<capa>_count_<fuente>.txt`) y **rechaza** (`PartialFeedError`) un catálogo nuevo con menos del 50 % de filas (mismo criterio que el CDC); `FORCE_KEYFRAME=1`/`FORCE_STATIC=1` lo permiten si el cambio es real. Antes solo se rechazaba el 0 %: un feed parcial sustituía al catálogo bueno y el mapa perdía estaciones. El recuento se siembra solo en la primera ejecución posterior.
 - **`HFStorage.flush`:** `create_commit` se reintenta (hasta 5 intentos, backoff exponencial con jitter) ante 429/5xx y errores de red; un 4xx distinto de 429 no se reintenta. Antes un fallo transitorio perdía eventos, `ingestion_runs` y el estado de cuota/enfriamiento (p. ej. un 429 de REVE sin su cooldown). Además las altas se envían antes que los borrados y lo ya confirmado sale de `pending` (un reintento no repite lotes hechos).

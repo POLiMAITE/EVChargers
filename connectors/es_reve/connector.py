@@ -25,6 +25,10 @@ PAUSE_S = float(os.getenv("REVE_PAUSE_S", "0.7"))  # 2026-12-06: de 1,5 a 0,7 s 
 MAX_PAGES = int(os.getenv("REVE_MAX_PAGES", "700"))  # tope de seguridad (el feed real: ~450 / ~140 paginas)
 
 
+RETRY_5XX = 2      # reintentos TOTALES por barrido ante 502/503/504 o error de red/timeout (el 429 NUNCA se reintenta); cada uno gasta 1 de las 5 consultas/h
+RETRY_WAIT_S = 10.0
+
+
 class RateLimited(Exception):
     status = 429
 
@@ -81,7 +85,7 @@ class EsReve(Connector):
         """Itera los elementos de todas las paginas. Devuelve (lista, bytes, latencia_total_ms, ultimo_status)."""
         items, nbytes, lat, status = [], 0, 0, 200
         self.total_count = None
-        keys, ki = _keys(), 0
+        keys, ki, transient = _keys(), 0, RETRY_5XX
         c = httpx.Client(headers={"User-Agent": UA, "x-api-key": keys[0]}, timeout=120, follow_redirects=True)
         try:
             page, total_pages = 1, None
@@ -95,7 +99,19 @@ class EsReve(Connector):
                         c.close()
                         c = httpx.Client(headers={"User-Agent": UA, "x-api-key": keys[ki]}, timeout=120, follow_redirects=True)
                         continue  # repite la MISMA pagina con la nueva clave
+                    if e.status == 403:  # posible bloqueo (WAF): se trata como el 429 (aborta y enfria hasta la hora siguiente), no se repite cada 30 min
+                        raise RateLimited("REVE devolvio 403 (posible bloqueo): se aborta el ciclo y se espera a la hora siguiente") from None
+                    if e.status in (502, 503, 504) and transient > 0:  # 504 vistos en produccion: un barrido de ~5 min no debe perderse por un fallo puntual
+                        transient -= 1
+                        time.sleep(RETRY_WAIT_S)
+                        continue
                     raise
+                except httpx.TransportError:
+                    if transient <= 0:
+                        raise
+                    transient -= 1
+                    time.sleep(RETRY_WAIT_S)
+                    continue
                 batch = json.loads(r.content)
                 if not isinstance(batch, list):
                     raise ValueError(f"respuesta inesperada en {path}: {type(batch).__name__}")
@@ -129,9 +145,15 @@ class EsReve(Connector):
         out = {}
         for e in items:
             eid, op = e.get("evse_id"), e.get("operational_status")
-            if eid and isinstance(op, bool):
+            if not eid:
+                continue
+            if isinstance(op, bool):
                 raw = "true" if op else "false"
-                out[eid] = (self.normalize_status(raw), raw, _ts(e.get("last_operational_status_updated")))
+            elif isinstance(op, str) and op.strip().lower() in ("true", "false"):
+                raw = op.strip().lower()
+            else:  # sin dato: UNKNOWN con el original conservado. NO se descarta: un EVSE sin estado no es un EVSE retirado (evita tombstones falsos)
+                raw = "null" if op is None else str(op)
+            out[eid] = (self.normalize_status(raw), raw, _ts(e.get("last_operational_status_updated")))
         self._check_complete(len({e.get("evse_id") for e in items if e.get("evse_id")}))  # EVSE recibidos (aunque su estado sea nulo)
         return Fetched(out, status, lat, nbytes)
 

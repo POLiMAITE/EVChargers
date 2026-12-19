@@ -44,7 +44,7 @@ def test_dynamic_mapea_booleano_y_pagina(monkeypatch):
     _patch(monkeypatch, cl)
     f = C.EsReve().fetch_dynamic()
     assert cl.calls == [1, 2]
-    assert {k: v[:2] for k, v in f.data.items()} == {"A": (6, "true"), "B": (3, "false")}  # OPERATIONAL=6, OUT_OF_ORDER=3; el None se descarta
+    assert {k: v[:2] for k, v in f.data.items()} == {"A": (6, "true"), "B": (3, "false"), "C": (0, "null")}  # OPERATIONAL=6, OUT_OF_ORDER=3
 
 
 def test_429_aborta_sin_reintentar(monkeypatch):
@@ -151,9 +151,9 @@ def test_403_no_cambia_de_clave(monkeypatch):
     cl = Forbidden([[]])
     monkeypatch.setenv("REVE_API_KEY_2", "k2")
     _patch(monkeypatch, cl)
-    with pytest.raises(C.HttpStatusError):
+    with pytest.raises(C.RateLimited):
         C.EsReve().fetch_dynamic()
-    assert cl.calls == [1]  # un 403 puede ser un bloqueo: no se prueba otra clave
+    assert cl.calls == [1]  # un 403 puede ser un bloqueo: no se prueba otra clave y se enfria (RateLimited, status 429)
 
 
 def test_static_incompleto_se_rechaza(monkeypatch):
@@ -163,3 +163,67 @@ def test_static_incompleto_se_rechaza(monkeypatch):
     _patch(monkeypatch, cl)
     with pytest.raises(ValueError, match="incompleto"):
         C.EsReve().fetch_static()
+
+
+# --- auditoria 2026-12-19: estado nulo, 5xx puntuales y 403 ---
+class SeqClient(FakeClient):
+    """Respuestas en secuencia por llamada: lista de codigos HTTP o excepciones; despues, paginas normales."""
+    def __init__(self, pages, seq):
+        super().__init__(pages)
+        self.seq = list(seq)
+
+    def get(self, url, params=None):
+        self.calls.append(params["page"])
+        if self.seq:
+            s = self.seq.pop(0)
+            if isinstance(s, Exception):
+                raise s
+            return FakeResp([], 1, s)
+        return FakeResp(self.pages[params["page"] - 1], len(self.pages), total=self.total)
+
+
+def test_estado_nulo_o_texto_no_se_descarta_ni_se_confunde_con_retirado(monkeypatch):
+    cl = FakeClient([[{"evse_id": "A", "operational_status": None}, {"evse_id": "B", "operational_status": "TRUE"},
+                      {"evse_id": "C", "operational_status": "raro"}]])
+    _patch(monkeypatch, cl)
+    f = C.EsReve().fetch_dynamic()
+    assert {k: v[:2] for k, v in f.data.items()} == {"A": (0, "null"), "B": (6, "true"), "C": (0, "raro")}  # UNKNOWN con el original conservado
+
+
+def test_5xx_puntual_se_reintenta_una_vez_y_el_barrido_continua(monkeypatch):
+    monkeypatch.setattr(C.time, "sleep", lambda s: None)
+    cl = SeqClient([[{"evse_id": "A", "operational_status": True}]], [504])
+    _patch(monkeypatch, cl)
+    f = C.EsReve().fetch_dynamic()
+    assert cl.calls == [1, 1] and list(f.data) == ["A"]          # misma pagina repetida; no se pierde el barrido
+
+
+def test_5xx_repetido_agota_el_presupuesto_de_reintentos(monkeypatch):
+    monkeypatch.setattr(C.time, "sleep", lambda s: None)
+    cl = SeqClient([[{"evse_id": "A", "operational_status": True}]], [503, 504, 504])
+    _patch(monkeypatch, cl)
+    with pytest.raises(C.HttpStatusError):
+        C.EsReve().fetch_dynamic()
+    assert cl.calls == [1, 1, 1]                                 # RETRY_5XX=2 reintentos como maximo
+
+
+def test_error_de_red_se_reintenta_y_403_se_trata_como_bloqueo_sin_cambiar_de_clave(monkeypatch):
+    monkeypatch.setattr(C.time, "sleep", lambda s: None)
+    cl = SeqClient([[{"evse_id": "A", "operational_status": True}]], [C.httpx.ReadTimeout("t")])
+    _patch(monkeypatch, cl)
+    assert list(C.EsReve().fetch_dynamic().data) == ["A"]
+    monkeypatch.setenv("REVE_API_KEY_2", "k2")
+    cl2 = SeqClient([[]], [403])
+    _patch(monkeypatch, cl2)
+    with pytest.raises(C.RateLimited):                           # status=429 -> run_layer activa el enfriamiento
+        C.EsReve().fetch_dynamic()
+    assert cl2.calls == [1]                                      # sin reintento ni clave de reserva
+
+
+def test_el_429_sigue_sin_reintentarse(monkeypatch):
+    monkeypatch.setattr(C.time, "sleep", lambda s: pytest.fail("no debe esperar/reintentar ante 429"))
+    cl = SeqClient([[]], [429])
+    _patch(monkeypatch, cl)
+    with pytest.raises(C.RateLimited):
+        C.EsReve().fetch_dynamic()
+    assert cl.calls == [1]

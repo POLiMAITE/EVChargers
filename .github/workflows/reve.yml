@@ -3,7 +3,7 @@ name: reve
 # Dinamico (operativo/fuera de servicio, ~448 paginas): 2 barridos/h = 2/5 del limite oficial por consulta (REVE no declara limite global).
 # El cron de GitHub se salta ejecuciones (REVE llega ~1 vez por hora): cada ejecucion programada hace DOS barridos separados ~30 min dentro del
 # mismo job (como dynamic.yml) y el cron es horario; la concurrencia encola la siguiente. Catalogo (~140 paginas) una vez al dia.
-# Se usa UNA clave a la vez. Las de reserva (_2, _3) solo entran si la anterior da 401/403; NUNCA ante un 429.
+# Se usa UNA clave a la vez. Las de reserva (_2, _3) solo entran si la anterior da 401; NUNCA ante un 429 (un 403 se trata como bloqueo: enfriamiento, sin cambiar de clave).
 on:
   schedule:
     - cron: "10 * * * *"
