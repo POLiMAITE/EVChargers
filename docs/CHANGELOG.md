@@ -1,5 +1,10 @@
 # Changelog (más reciente arriba)
 
+## 2026-12-19 (RELEVO: sesión interrumpida; qué queda)
+- **Hecho y subido (commits hasta `972f7e7`):** Suiza migrada a OCPI (+tarifas, `src_ts_utc`), UK aislado por feed, guarda de catálogos parciales, `flush` con reintentos, REVE (estado nulo, 5xx, 403), robustez (FI, `current_type`, LT, `build_site` por fuente, `check_stale` sin correo), validez de medidas (régimen de Suiza, cobertura, hora 00, antigüedad por cadencia), `compact` tolerante, sonda de Austria. Tests locales 179 en verde.
+- **Comprobar al volver (primero):** `gh run list --limit 10` (CI del último push, `uk`/`reve` sin fallos nuevos) y el resultado del workflow manual `probe-at` (si no llegó a ejecutarse: `gh workflow run probe-at.yml`).
+- **Siguiente, en orden:** (1) conector de **Austria** con la OpenAPI que imprime `probe-at` (clave `AT_ECONTROL_API_KEY` ya en GitHub); (2) vigilar `ingestion_runs.error` de `uk_ocpi` (feeds caídos ya no ponen nada en rojo); (3) enviar los correos A, B, C de `docs/EMAILS.md` (Lituania OCPI incompleta, EIPA Polonia, NAP Bélgica); (4) pendientes de la auditoría no hechos: hora local por país en el patrón semanal, `_weekly` incremental (crece con el histórico), keyframe 404 vs listado en CDC, backup 3-2-1 automático, disparador externo cron-job.org, squash del historial de HF; (5) PR de Dependabot #2/#4 (Node 20), decisión del propietario.
+
 ## 2026-12-19 (Auditoría 6/6: `compact`, países y sonda de Austria)
 - **`jobs/compact.py`:** si un fichero listado ya no existe al leerlo (otro proceso lo fusionó/borró), `_merge` pospone esa fusión en vez de abortar toda la compactación con `TypeError` (y no emite borrados de ficheros inexistentes). Test en `tests/test_guards.py`.
 - **Lituania OCPI 2.3.0 evaluada y descartada por ahora:** el endpoint es público y trae `evse_id` real (5.925 EVSE en 2.100 ubicaciones), pero está **incompleto** (3.344 ubicaciones según `X-Total-Count`; `limit=5000` devuelve 1.987 y la paginación solapa y se vacía en `offset`≈2100). Se mantiene el feed DATEX II. Petición de aclaración redactada en `docs/EMAILS.md` (A).
