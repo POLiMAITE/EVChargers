@@ -1,5 +1,10 @@
 # Changelog (más reciente arriba)
 
+## 2026-12-21 (Austria: API descubierta; diario de eventos de datos)
+- **Austria (E-Control):** la sonda `probe-at` confirma el acceso con la cabecera `Apikey` y un `Referer` (usa la URL de la web del proyecto, `AT_REFERER` lo cambia): `GET /charge/1.0/countries/AT/operators` devuelve 1.159 operadores — **incluye nombres y direcciones de personas físicas: no se almacena esa tabla** — y `GET /search?latitude&longitude` devuelve 100 estaciones con `stationStatus` agregado por estación (`stationId`, `operatorId`, `location`, `distance`…), sin paginación descubierta. Es una búsqueda por proximidad, no un volcado; las rutas `/countries/AT/stations` etc. no existen (401 de la pasarela) y la OpenAPI no se abre con la clave. **Falta:** la lista real de endpoints (documentación de la cuenta) para saber cómo paginar/barrer Austria con un coste razonable. La clave se pegó en un chat: **rotarla** (regla de `AGENTS.md`); no está en el repo (comprobado en todo el historial).
+- **REVE:** se propuso alternar las 3 claves para repartir peticiones; **no se implementa** (esquiva el límite de uso, lo prohíbe `AGENTS.md` y las condiciones de la clave personal; con límite global desconocido arriesga las 3 claves a la vez). Decisión pendiente: 1 barrido/h o esperar la respuesta de Red Eléctrica.
+- **`docs/DATA_EVENTS.md`:** diario de rupturas, huecos y cambios de método (cobertura 13–15/12, migración de Suiza, composición de UK, REVE, patrón semanal en hora local…) con su origen, limitaciones permanentes y checklist previo al *freeze* del estudio.
+
 ## 2026-12-19 (`tools.health` muestra los éxitos parciales)
 - Los feeds caídos de `uk_ocpi` ya no ponen la ejecución en rojo (ver «Auditoría 1/6»), así que `python -m tools.health` ahora cuenta y muestra los **avisos de éxito parcial** (`ingestion_runs.error` en ejecuciones `ok`) con el último texto, y espera ~48 capturas/24 h de `uk_ocpi`. Test: `tests/test_health.py`. Revisar esta salida a diario mientras no haya alerta automática por feed.
 
