@@ -1,5 +1,11 @@
 # Changelog (más reciente arriba)
 
+## 2026-12-21 (Alemania: catálogo completo del registro de la Bundesnetzagentur, `de_bnetza`)
+- **Nuevo conector `de_bnetza`** (solo estático): descubre el CSV más reciente en `bundesnetzagentur.de/ladeinfrastruktur` (si la página falla, prueba fechas hacia atrás con `HEAD`), lo descarga en **streaming** y lo parsea (UTF-8 con BOM, `;`, decimales con coma, bloque de metadatos previo; falla con error claro si cambia la cabecera). Captura real local: **214.485 puntos de carga** en 25 s (57.656 DC, 156.829 AC; 77.234 con EVSE-ID real; 2.176 duplicados y 2 coordenadas inválidas descartados por `clean_static`). Unidad, identificadores y limitaciones en `DATA_DICTIONARY.md`.
+- **`core.http.stream_to_file`** (nuevo, regla del proyecto para ficheros > 20 MB): descarga por trozos con tope de bytes, reintentos ante 429/5xx/red, errores sin query en la URL.
+- **Operación:** `slow=True`; lo ejecuta `static-slow.yml` (semanal) junto a `de_mobidata`. **No se muestra en la web** (se solapa con `de_mobidata`, que sí tiene estado en vivo): queda en el dataset para el estudio. La licencia se da por CC BY 4.0 según la BNetzA, pero la propia página de descarga no la declara: **confirmar y citar la fuente** antes de publicar agregados.
+- Tests: `tests/test_bnetza.py` (9).
+
 ## 2026-12-21 (Decisiones del propietario: REVE y Dependabot)
 - **REVE:** se mantiene 2 barridos/h y se **espera la respuesta de Red Eléctrica** (correo A de `docs/EMAILS.md`); no se alternan claves ni se baja la cadencia por ahora.
 - **Dependabot:** fusionados `PyYAML` 6.0.5 (#9), `moto` 5.2.7 (#7), `boto3` 1.45.0 (#10) y `huggingface-hub` (#11). Tras el *rebase* de Dependabot el PR #11 quedó en **2.8.0** (no 2.7.0): su CI (`test` + `e2e`) pasó, pero los tests usan una API falsa. **Pendiente de verificar:** el ciclo manual de `dynamic.yml` lanzado el 2026-12-21 (run 50784851585, en cola tras el programado) debe terminar en verde, con `flush` real contra Hugging Face; si falla, revertir con `git revert` del commit de #11 (fijar 2.5.0). Las acciones de GitHub (#2, #3, #4, #5) siguen sin fusionar.

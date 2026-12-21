@@ -28,6 +28,7 @@ docs/                  COUNTRIES.md (radar), UK_OPERATORS.md, KOREA_SETUP.md, EM
 | `fi_digitraffic` Finlandia | dinámico + estático + tarifas | sí |
 | `lt_vialietuva` Lituania | dinámico + estático | sí |
 | `de_mobidata` Alemania (parcial, MobiData BW) | dinámico (cada 3 h) + estático (semanal) | sí |
+| `de_bnetza` Alemania (registro de la Bundesnetzagentur) | solo estático (semanal) | n/a (catálogo, ~214k puntos) |
 | `es_reve` España (Mapa REVE, Red Eléctrica) | dinámico (2 barridos/h) + estático (diario) | no (solo operativo / fuera de servicio) |
 | `es_nap` España (DGT) | estático (catálogo; lo sustituye REVE en el mapa) | — |
 | `fr_irve` Francia | estático | — |

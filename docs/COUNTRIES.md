@@ -11,7 +11,7 @@
 | Francia | PARCIAL | 168k puntos | No | Texto libre | Abierto | Ver histórico en transport.data.gouv.fr |
 | Dinamarca | PARCIAL | Solo Spirii (abierto) | Sí, sin CHARGING | Sí (pricePerKWh) | Resto de operadores con token | |
 | Bélgica | PARCIAL | NAP fragmentado | Solo algunos CPO | Solo barómetro | DATEX II consolidado da 401 | |
-| Alemania | PARCIAL (integrado vía MobiData BW: ~50k ubicaciones con estado en vivo, cada 3 h) | Registro BNetzA (CSV, mensual) | Mobilithek requiere cuenta | — | | Dinámico: pendiente de registro |
+| Alemania | PARCIAL (integrado vía MobiData BW: ~50k ubicaciones con estado en vivo, cada 3 h) | **Registro BNetzA integrado (`de_bnetza`, solo catálogo, 2026-12-21; CSV ~60 MB, ~214k puntos)** | Mobilithek requiere cuenta | — | | Dinámico: pendiente de registro |
 | Estonia | PARCIAL | Solo Tesla (abierto) | idem | — | | |
 | Luxemburgo | PARCIAL/NO | GML/GeoJSON abiertos | No verificado | — | | |
 | Austria | NO (clave `AT_ECONTROL_API_KEY` ya en secretos de GitHub; falta conector: sonda `probe-at` para leer su OpenAPI, la documentación solo se abre con la clave) | API E-Control 401 sin clave | idem | — | Registro gratuito + API key | Candidato si te registras |

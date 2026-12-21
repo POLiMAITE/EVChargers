@@ -69,6 +69,7 @@ fuentes abiertas ──► connectors ──► jobs/run.py ──► core/cdc.p
 | Finlandia `fi_digitraffic` | idem | ~15 min | licencia **por confirmar** |
 | Lituania `lt_vialietuva` | dinámico, estático | ~15 min | estados por «ranura»: no casan con conectores en ~45 % de estaciones |
 | Suiza `ch_ichtanke` | dinámico, estático, tarifas (CHF, sin IVA) | ~15 min | OCPI 2.3 (BFE, desde 2026-12-19): `/locations` + `/status` por cursor; distingue CHARGING (el feed OICP antiguo, solo «Occupied», se retiró el 2026-12-18) |
+| Alemania `de_bnetza` (registro BNetzA) | solo estático | semanal (`static-slow.yml`) | CSV ~60 MB en streaming; una fila por punto de carga; no se muestra en la web (evita duplicar `de_mobidata`), se guarda para el estudio |
 | Alemania `de_mobidata` (parcial) | dinámico, estático | cada 3 h | solo fuentes con tiempo real (~37.000 ubicaciones); 429 si se va deprisa (pausa 8 s) |
 | **España `es_reve`** (Red Eléctrica) | dinámico (booleano operativo), estático | 2 barridos/h (~28/32 al día) | clave personal, **sin uso comercial**, 5 consultas/h por consulta + límite global **no declarado**; ~450 páginas por barrido (~12 min); dos 429 en 24 h; sin reintentos ante 429 (enfriamiento hasta la hora siguiente); umbral de completitud 99,5 %; claves `_2`/`_3` solo como respaldo ante 401 |
 | España `es_nap` (DGT) | estático | diario | el catálogo de REVE lo sustituye en el mapa |

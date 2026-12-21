@@ -45,6 +45,41 @@ def _get(url, headers, params, timeout):
     return HttpResult(r.content, r.status_code, int((time.perf_counter() - t0) * 1000), dict(r.headers))
 
 
+def stream_to_file(url, dest, *, headers=None, max_bytes: int = 200_000_000, attempts: int = 3) -> HttpResult:
+    """Descarga `url` a `dest` por trozos, sin cargar el cuerpo en RAM (ficheros > 20 MB, regla del proyecto). Corta si supera `max_bytes`.
+    Reintenta 429/5xx y errores de red con espera creciente; un 4xx no se reintenta. Los errores llevan la URL SIN query (como `get`).
+    Devuelve un HttpResult sin contenido; `.nbytes` = bytes escritos."""
+    clean = str(httpx.URL(url).copy_with(query=None))
+    last = None
+    for n in range(max(1, attempts)):
+        t0, total = time.perf_counter(), 0
+        try:
+            with httpx.Client(follow_redirects=True, timeout=httpx.Timeout(connect=15, read=60, write=30, pool=15)) as c:
+                with c.stream("GET", url, headers={"User-Agent": UA, **(headers or {})}) as r:
+                    if r.status_code >= 400:
+                        if r.status_code == 429 or r.status_code >= 500:
+                            last = HttpStatusError(r.status_code, clean)
+                            raise httpx.TransportError("transitorio")  # reintento
+                        raise HttpStatusError(r.status_code, clean)
+                    with open(dest, "wb") as f:
+                        for chunk in r.iter_bytes(1 << 20):
+                            total += len(chunk)
+                            if total > max_bytes:
+                                raise ValueError(f"descarga de {clean} supera el maximo permitido ({max_bytes} bytes)")
+                            f.write(chunk)
+                    res = HttpResult(b"", r.status_code, int((time.perf_counter() - t0) * 1000), dict(r.headers))
+                    res.nbytes = total
+                    return res
+        except httpx.TransportError as e:
+            last = last if isinstance(last, HttpStatusError) else e
+            if n == attempts - 1:
+                break
+            time.sleep(min(60, 5 * 3 ** n))
+    if isinstance(last, HttpStatusError):
+        raise last
+    raise httpx.TransportError(f"descarga fallida de {clean}: {type(last).__name__}") from None
+
+
 def get(url, *, headers=None, params=None, timeout=120, retries=3) -> HttpResult:
     """retries = intentos totales. Una fuente con su propio bucle de reintentos (p. ej. Alemania ante 429) pasa retries=1
     para no multiplicar las peticiones contra una API con limite de uso estricto."""
