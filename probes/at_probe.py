@@ -1,7 +1,7 @@
 """Sonda de E-Control Austria (Ladestellenverzeichnis). Se ejecuta SOLO en Actions (workflow `probe-at`), donde vive AT_ECONTROL_API_KEY.
 
 Convencion confirmada por el propietario (documentacion de la cuenta): cabecera `Apikey: <clave>` y cabecera `Referer` obligatoria (la web registrada).
-Hace como maximo 6 peticiones, con pausa: GET /countries/AT/operators y la especificacion OpenAPI. Escribe SOLO la forma de las respuestas (codigo, tipo,
+Hace como maximo 11 peticiones, con pausa: GET /countries/AT/operators y la especificacion OpenAPI. Escribe SOLO la forma de las respuestas (codigo, tipo,
 tamano, claves, nombres de rutas/parametros); nunca la clave ni cabeceras de peticion. Uso: AT_ECONTROL_API_KEY=... [AT_REFERER=...] python probes/at_probe.py
 """
 import json
@@ -50,6 +50,22 @@ def main() -> int:
         for h in ("x-total-count", "link", "x-ratelimit-limit", "x-ratelimit-remaining", "retry-after"):
             if h in r.headers:
                 print(f"[at_probe] cabecera {h}: {r.headers[h][:100]}")
+        # rutas candidatas de estaciones/estado (la OpenAPI no se abre con la clave): solo forma, codigo y tamano; max. 5 peticiones
+        for path in ("/countries/AT/stations", "/stations", "/countries/AT/refillPoints", "/countries/AT/stations/status", "/search"):
+            time.sleep(3)
+            try:
+                r = c.get(BASE + path, timeout=120)
+            except httpx.HTTPError as e:
+                print(f"[at_probe] {path}: ERROR {type(e).__name__}")
+                continue
+            print(f"[at_probe] {path}: HTTP {r.status_code} ({len(r.content)} bytes, {r.headers.get('content-type', '')[:40]})")
+            if r.status_code == 200:
+                try:
+                    print("[at_probe]   forma:", _shape(r.json())[:700])
+                except ValueError:
+                    print("[at_probe]   no JSON:", _mask(r.text[:120], key))
+            else:
+                print("[at_probe]   cuerpo:", _mask(r.text[:160], key).replace("\n", " "))
         for path in ("/v3/api-docs/public-api", "/v3/api-docs"):
             time.sleep(2)
             r = c.get(BASE + path)
