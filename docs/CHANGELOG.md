@@ -1,5 +1,10 @@
 # Changelog (más reciente arriba)
 
+## 2026-12-21 (Decisiones del propietario: REVE y Dependabot)
+- **REVE:** se mantiene 2 barridos/h y se **espera la respuesta de Red Eléctrica** (correo A de `docs/EMAILS.md`); no se alternan claves ni se baja la cadencia por ahora.
+- **Dependabot:** fusionados `PyYAML` 6.0.5 (#9), `moto` 5.2.7 (#7), `boto3` 1.45.0 (#10) y `huggingface-hub` (#11). Tras el *rebase* de Dependabot el PR #11 quedó en **2.8.0** (no 2.7.0): su CI (`test` + `e2e`) pasó, pero los tests usan una API falsa. **Pendiente de verificar:** el ciclo manual de `dynamic.yml` lanzado el 2026-12-21 (run 50784851585, en cola tras el programado) debe terminar en verde, con `flush` real contra Hugging Face; si falla, revertir con `git revert` del commit de #11 (fijar 2.5.0). Las acciones de GitHub (#2, #3, #4, #5) siguen sin fusionar.
+- **Países candidatos (investigados, sin implementar):** catálogo completo de Alemania (Bundesnetzagentur, CSV público de ~60 MB, nombre con fecha, solo estático; exige `stream_to_file`), Austria (API ya accesible, falta paginación), Polonia, Bélgica y Dinamarca (acceso/documentación por solicitud), Open Charge Map solo como contraste (licencias mixtas por registro).
+
 ## 2026-12-21 (Dependabot: comprobación de compatibilidad, sin fusionar)
 - Probadas en un entorno aislado contra el `main` actual las 4 subidas de Python: `PyYAML` 6.0.4→6.0.5 (#9), `moto` 5.2.6→5.2.7 (#7), `boto3` 1.44.18→1.45.0 (#10) y `huggingface-hub` 2.5.0→2.7.0 (#11): **192 tests en verde** (sus PR ya pasaban `test` y `e2e` contra el `main` de su fecha). El riesgo real es `huggingface-hub` (los tests usan una API falsa; solo producción ejercita `create_commit`/`list_repo_tree` reales): tras fusionarla, lanzar `dynamic.yml` a mano y vigilar. Las acciones (#2 `setup-python`, #4 `checkout`, #5 `configure-pages`, #3 `deploy-pages`) resuelven el aviso de Node 20; #2 y #4 ya ejecutan su propio CI en verde, #3 y #5 solo corren en `site.yml` (sin CI). **Nada fusionado: decisión del propietario** (`AGENTS.md`).
 
