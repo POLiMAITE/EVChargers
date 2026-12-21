@@ -1,5 +1,8 @@
 # Changelog (más reciente arriba)
 
+## 2026-12-21 (Dependabot: comprobación de compatibilidad, sin fusionar)
+- Probadas en un entorno aislado contra el `main` actual las 4 subidas de Python: `PyYAML` 6.0.4→6.0.5 (#9), `moto` 5.2.6→5.2.7 (#7), `boto3` 1.44.18→1.45.0 (#10) y `huggingface-hub` 2.5.0→2.7.0 (#11): **192 tests en verde** (sus PR ya pasaban `test` y `e2e` contra el `main` de su fecha). El riesgo real es `huggingface-hub` (los tests usan una API falsa; solo producción ejercita `create_commit`/`list_repo_tree` reales): tras fusionarla, lanzar `dynamic.yml` a mano y vigilar. Las acciones (#2 `setup-python`, #4 `checkout`, #5 `configure-pages`, #3 `deploy-pages`) resuelven el aviso de Node 20; #2 y #4 ya ejecutan su propio CI en verde, #3 y #5 solo corren en `site.yml` (sin CI). **Nada fusionado: decisión del propietario** (`AGENTS.md`).
+
 ## 2026-12-21 (Escalado del patrón semanal: perfiles diarios compactados por mes)
 - **Problema (auditoría):** `build_site` lista y descarga **todos** los `meta/daily_profile/.../profile.parquet` en cada build (cada 30 min): fuentes × días de lecturas, ~3.000 tras un año de captura.
 - **Cambio:** `jobs.compact.compact_profiles` (se ejecuta con `jobs.run compact` en `daily.yml`) fusiona los perfiles de cada **mes cerrado** (último día anterior a hace 7 días) en un fichero `.../source=S/month=YYYY-MM/profile.parquet`, deduplicando por `(source, date, hour)`; idempotente y tolerante a ficheros desaparecidos (pospone). Las lecturas pasan a fuentes × (meses + días del mes en curso). `_weekly` también deduplica al leer (un día compactado y luego reescrito por `jobs.profiles --days 3` no se cuenta dos veces). Los resultados publicados no cambian (test de equivalencia en `tests/test_science.py`).
