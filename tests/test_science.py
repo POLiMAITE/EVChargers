@@ -68,3 +68,34 @@ def test_patron_semanal_en_hora_local_con_horario_de_verano_y_cambio_de_dia(tmp_
     w = B._weekly(st)
     assert w["nl_ndw"]["grid"][1][0] == 40.0 and w["nl_ndw"]["tz"] == "Europe/Amsterdam"
     assert w["ie_tii"]["grid"][0][9] == 10.0 and w["fi_digitraffic"]["grid"][0][11] == 10.0
+
+
+# --- escalado: perfiles diarios compactados por mes (2026-12-21) ---
+def test_compactar_perfiles_por_mes_no_cambia_el_patron_semanal_y_es_idempotente(tmp_path):
+    from jobs.compact import compact_profiles
+    st = LocalStorage(str(tmp_path))
+    for d in ("2026-10-05", "2026-10-12", "2026-11-02", "2026-12-14", "2026-12-20"):    # oct y nov: meses cerrados; dic: en curso
+        _prof(st, "nl_ndw", d, 9, 100, charging=10 + int(d[-2:]) % 7)
+    _prof(st, "de_mobidata", "2026-10-05", 9, 100, charging=30, age=200)
+    antes = B._weekly(st)
+    now = datetime(2026, 12, 21, 12, 0, tzinfo=UTC)
+    assert compact_profiles(st, now) == 4                                             # oct nl (2 ficheros) + nov nl (1) + oct de (1); diciembre no
+    claves = sorted(k for k in st.list("meta/daily_profile/") if k.endswith("profile.parquet"))
+    assert "meta/daily_profile/source=nl_ndw/month=2026-10/profile.parquet" in claves and "meta/daily_profile/source=nl_ndw/month=2026-11/profile.parquet" in claves
+    assert "meta/daily_profile/source=nl_ndw/date=2026-12-14/profile.parquet" in claves     # diciembre sigue por dias
+    assert "meta/daily_profile/source=nl_ndw/date=2026-10-05/profile.parquet" not in claves
+    assert B._weekly(st) == antes                                                     # mismos resultados
+    assert compact_profiles(st, now) == 0                                             # idempotente
+
+
+def test_dia_compactado_y_reescrito_no_se_cuenta_dos_veces(tmp_path):
+    from jobs.compact import compact_profiles
+    st = LocalStorage(str(tmp_path))
+    _prof(st, "nl_ndw", "2026-10-05", 9, 100, charging=10)
+    now = datetime(2026, 12, 21, tzinfo=UTC)
+    compact_profiles(st, now)
+    _prof(st, "nl_ndw", "2026-10-05", 9, 100, charging=10)                            # jobs.profiles lo reescribe despues
+    assert B._weekly(st)["nl_ndw"]["days"] == 1 and B._weekly(st)["nl_ndw"]["grid"][0][11] == 10.0   # lunes 05/10 09 UTC = 11 h local (CEST)
+    compact_profiles(st, now)
+    m = S.read_parquet_bytes(st.get("meta/daily_profile/source=nl_ndw/month=2026-10/profile.parquet"))
+    assert len(m) == 1                                                                # deduplicado en el fichero mensual

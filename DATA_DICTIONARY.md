@@ -44,7 +44,8 @@ Los precios son los publicados por el operador; no incluyen necesariamente impue
 `run_id, ts_utc, source, layer, ok, latency_ms, http_status, records, pct_null, pct_unknown, events_written, bytes_downloaded, n_dups, n_invalid, error`.
 `ts_utc` = instante tras la descarga. `pct_unknown` excluye los puntos retirados/planificados. Los ficheros anteriores al 2026-12-04 no tienen `n_dups/n_invalid` (usar `union_by_name`).
 
-## `meta/daily_profile/source=S/date=D/profile.parquet`
+## `meta/daily_profile/source=S/date=D/profile.parquet` (y `.../source=S/month=YYYY-MM/profile.parquet`, desde 2026-12-21)
+*Los meses cerrados (último día > 7 días atrás) se fusionan en un fichero mensual por fuente (`jobs.compact`, dentro de `daily.yml`); las filas llevan su `date`, así que el contenido es el mismo y los lectores deben usar la columna `date`, no la ruta. Se deduplica por `(source, date, hour)`.*
 Perfil horario de un día UTC completo (derivado de los eventos; lo genera `jobs.profiles`): `source, date, hour, n, charging, available, occupied, out_of_order, unknown, operational`
 (recuentos de EVSE en esa hora en punto; `operational` solo en `es_reve`, ausente en ficheros anteriores a 2026-12-05). Alimenta el patrón semanal de la web. **Una hora solo aparece si hubo una captura correcta en los 90 min anteriores (1,5 × cadencia si es mayor)**; las horas anteriores al primer keyframe del día (incluida la 00 UTC) tampoco aparecen.
 

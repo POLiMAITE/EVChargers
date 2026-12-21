@@ -137,11 +137,15 @@ def _weekly(storage):
     keys = [k for k in storage.list("meta/daily_profile/") if k.endswith("profile.parquet")]
     acc = defaultdict(lambda: defaultdict(lambda: [0.0, 0]))  # src -> (wd,h) -> [suma %, n]
     days = defaultdict(set)
+    seen = set()  # un dia puede estar en el fichero mensual y reescrito como fichero diario: se cuenta una vez
     for t in _read_many(storage, keys):
         for r in t.to_pylist():
             src = r["source"]
             if src not in SOURCES or not r["n"]:
                 continue
+            if (src, r["date"], r["hour"]) in seen:
+                continue
+            seen.add((src, r["date"], r["hour"]))
             if (r.get("age_min") or 0) > max(MAX_AGE_MIN, 1.5 * CADENCE_MIN.get(src, 15)):
                 continue  # la hora hereda un estado de una captura demasiado antigua (p. ej. una fuente que fallo varias horas): no se promedia. El tope sigue a la cadencia (Alemania, 3 h, usa 270 min: igual que la ventana de profiles.py)
             if SOURCES[src][3] and src not in OPERATIONAL_ONLY and r["date"] < CHARGING_SINCE.get(src, "0000-00-00"):
