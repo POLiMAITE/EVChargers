@@ -1,9 +1,10 @@
 """Sonda de E-Control Austria (Ladestellenverzeichnis). Se ejecuta SOLO en Actions (workflow `probe-at`), donde vive AT_ECONTROL_API_KEY.
 
-Prueba, con pausa y como maximo ~14 peticiones, combinaciones de (ruta de documentacion OpenAPI) x (convencion de cabecera de clave) y escribe SOLO
-la forma de la respuesta: codigo, tipo, tamano y, si es un JSON corto de error, su texto (con la clave enmascarada). Si una combinacion da 200 con
-OpenAPI imprime rutas, metodos y nombres de parametros. Nunca imprime la clave ni cabeceras de peticion. Uso: AT_ECONTROL_API_KEY=... python probes/at_probe.py
+Convencion confirmada por el propietario (documentacion de la cuenta): cabecera `Apikey: <clave>` y cabecera `Referer` obligatoria (la web registrada).
+Hace como maximo 6 peticiones, con pausa: GET /countries/AT/operators y la especificacion OpenAPI. Escribe SOLO la forma de las respuestas (codigo, tipo,
+tamano, claves, nombres de rutas/parametros); nunca la clave ni cabeceras de peticion. Uso: AT_ECONTROL_API_KEY=... [AT_REFERER=...] python probes/at_probe.py
 """
+import json
 import os
 import sys
 import time
@@ -11,21 +12,20 @@ import time
 import httpx
 
 BASE = "https://api.e-control.at/charge/1.0"
-DOC_PATHS = ["/v3/api-docs/public-api", "/v3/api-docs", "/v2/api-docs"]
 UA = "ev-charging-research-probe/0.1 (academic study)"
+DEFAULT_REFERER = "https://polimaite.github.io/EVChargers/"
 
 
 def _mask(text: str, key: str) -> str:
     return text.replace(key, "***")
 
 
-def _show_openapi(d, key):
-    print("[at_probe] info:", d.get("info", {}).get("title"), d.get("info", {}).get("version"), "| security:", list((d.get("components") or {}).get("securitySchemes", {}).keys()))
-    print("[at_probe] securitySchemes:", _mask(str((d.get("components") or {}).get("securitySchemes")), key)[:400])
-    for p, ops in sorted(d.get("paths", {}).items()):
-        for m, o in ops.items():
-            print(f"[at_probe] {m.upper():6} {p}  ({','.join(x.get('name', '?') for x in o.get('parameters', []))})")
-    print("[at_probe] esquemas:", ", ".join(sorted((d.get('components') or {}).get('schemas', {}))[:60]))
+def _shape(d, depth=0):
+    if isinstance(d, dict):
+        return "{" + ", ".join(f"{k}: {_shape(v, depth + 1) if depth < 2 else '…'}" for k, v in list(d.items())[:14]) + "}"
+    if isinstance(d, list):
+        return f"[{len(d)} x {_shape(d[0], depth + 1) if d else '∅'}]"
+    return type(d).__name__
 
 
 def main() -> int:
@@ -33,30 +33,39 @@ def main() -> int:
     if not key:
         print("[at_probe] falta AT_ECONTROL_API_KEY")
         return 1
-    conv = [("Authorization: Bearer", {"Authorization": f"Bearer {key}"}, None), ("Authorization: <clave>", {"Authorization": key}, None),
-            ("Authorization: ApiKey", {"Authorization": f"ApiKey {key}"}, None), ("x-api-key", {"x-api-key": key}, None),
-            ("X-Auth-Token", {"X-Auth-Token": key}, None), ("query api_key", {}, {"api_key": key}), ("query key", {}, {"key": key})]
-    n = 0
-    with httpx.Client(timeout=60, follow_redirects=True, headers={"User-Agent": UA, "Accept": "application/json"}) as c:
-        for path in DOC_PATHS:
-            for name, headers, params in conv:
-                if n >= 14:
-                    print("[at_probe] tope de peticiones alcanzado")
-                    return 3
-                n += 1
-                r = c.get(BASE + path, headers=headers, params=params)
-                body = r.text if len(r.content) < 400 and "json" in r.headers.get("content-type", "") else ""
-                print(f"[at_probe] {path} + '{name}': HTTP {r.status_code} ({len(r.content)} bytes, {r.headers.get('content-type', '')[:30]}) {_mask(body, key)[:200]}")
-                if r.status_code == 200:
-                    try:
-                        _show_openapi(r.json(), key)
-                        return 0
-                    except ValueError:
-                        print("[at_probe] 200 pero no es JSON:", _mask(r.text[:200], key))
-                        return 2
-                time.sleep(2)
-    print("[at_probe] ninguna combinacion funciono")
-    return 3
+    referer = os.getenv("AT_REFERER", "").strip() or DEFAULT_REFERER
+    print(f"[at_probe] Referer usado: {referer}")
+    with httpx.Client(timeout=60, follow_redirects=True, headers={"User-Agent": UA, "Accept": "application/json", "Apikey": key, "Referer": referer}) as c:
+        r = c.get(BASE + "/countries/AT/operators")
+        print(f"[at_probe] /countries/AT/operators: HTTP {r.status_code} ({len(r.content)} bytes, {r.headers.get('content-type', '')[:40]})")
+        if r.status_code != 200:
+            print("[at_probe] cuerpo:", _mask(r.text[:200], key))
+            return 3
+        try:
+            d = r.json()
+        except ValueError:
+            print("[at_probe] no es JSON:", _mask(r.text[:200], key))
+            return 2
+        print("[at_probe] forma:", _shape(d))
+        for h in ("x-total-count", "link", "x-ratelimit-limit", "x-ratelimit-remaining", "retry-after"):
+            if h in r.headers:
+                print(f"[at_probe] cabecera {h}: {r.headers[h][:100]}")
+        for path in ("/v3/api-docs/public-api", "/v3/api-docs"):
+            time.sleep(2)
+            r = c.get(BASE + path)
+            print(f"[at_probe] {path}: HTTP {r.status_code} ({len(r.content)} bytes)")
+            if r.status_code == 200:
+                try:
+                    o = r.json()
+                except ValueError:
+                    continue
+                print("[at_probe] info:", o.get("info", {}).get("title"), o.get("info", {}).get("version"))
+                for p, ops in sorted(o.get("paths", {}).items()):
+                    for m, op in ops.items():
+                        print(f"[at_probe] {m.upper():6} {p}  ({','.join(x.get('name', '?') for x in op.get('parameters', []))})")
+                print("[at_probe] esquemas:", ", ".join(sorted((o.get("components") or {}).get("schemas", {}))[:60]))
+                break
+    return 0
 
 
 if __name__ == "__main__":
