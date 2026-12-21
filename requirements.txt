@@ -4,7 +4,7 @@ pyarrow==26.0.1
 duckdb==2.0.1
 pydantic==2.14.4
 python-dotenv==1.2.4
-PyYAML==6.0.4
+PyYAML==6.0.5
 tenacity==9.2.1
 tzdata==2026.6
 huggingface_hub==2.5.0
