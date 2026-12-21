@@ -1,7 +1,7 @@
 """Sonda de E-Control Austria (Ladestellenverzeichnis). Se ejecuta SOLO en Actions (workflow `probe-at`), donde vive AT_ECONTROL_API_KEY.
 
 Convencion confirmada por el propietario (documentacion de la cuenta): cabecera `Apikey: <clave>` y cabecera `Referer` obligatoria (la web registrada).
-Hace como maximo 14 peticiones, con pausa: GET /countries/AT/operators y la especificacion OpenAPI. Escribe SOLO la forma de las respuestas (codigo, tipo,
+Hace como maximo 17 peticiones, con pausa: GET /countries/AT/operators y la especificacion OpenAPI. Escribe SOLO la forma de las respuestas (codigo, tipo,
 tamano, claves, nombres de rutas/parametros); nunca la clave ni cabeceras de peticion. Uso: AT_ECONTROL_API_KEY=... [AT_REFERER=...] python probes/at_probe.py
 """
 import os
@@ -72,21 +72,27 @@ def main() -> int:
             if not m or m.group(1) not in defaults:
                 break
             params[m.group(1)] = defaults[m.group(1)]
-        for path in ("/v3/api-docs/public-api", "/v3/api-docs"):
+        # documentacion: interfaz Swagger y su configuracion (la pasarela exige Apikey + Referer tambien aqui)
+        for path in ("/swagger-ui.html", "/v3/api-docs/swagger-config", "/swagger-ui/swagger-initializer.js", "/v3/api-docs/public-api", "/v3/api-docs"):
             time.sleep(2)
             r = c.get(BASE + path)
-            print(f"[at_probe] {path}: HTTP {r.status_code} ({len(r.content)} bytes)")
-            if r.status_code == 200:
+            print(f"[at_probe] {path}: HTTP {r.status_code} ({len(r.content)} bytes, {r.headers.get('content-type', '')[:40]})")
+            if r.status_code != 200:
+                continue
+            txt = _mask(r.text, key)
+            if "openapi" in txt[:200].lower() or '"paths"' in txt[:5000]:
                 try:
                     o = r.json()
+                    print("[at_probe] info:", o.get("info", {}).get("title"), o.get("info", {}).get("version"))
+                    for p_, ops in sorted(o.get("paths", {}).items()):
+                        for m, op in ops.items():
+                            print(f"[at_probe] {m.upper():6} {p_}  ({','.join(x.get('name', '?') for x in op.get('parameters', []))})")
+                    print("[at_probe] esquemas:", ", ".join(sorted((o.get("components") or {}).get("schemas", {}))[:60]))
+                    break
                 except ValueError:
-                    continue
-                print("[at_probe] info:", o.get("info", {}).get("title"), o.get("info", {}).get("version"))
-                for p, ops in sorted(o.get("paths", {}).items()):
-                    for m, op in ops.items():
-                        print(f"[at_probe] {m.upper():6} {p}  ({','.join(x.get('name', '?') for x in op.get('parameters', []))})")
-                print("[at_probe] esquemas:", ", ".join(sorted((o.get("components") or {}).get("schemas", {}))[:60]))
-                break
+                    pass
+            for m in re.findall(r"""(?:url|urls?)["']?\s*[:=]\s*["'\[{][^;\n]{0,160}""", txt)[:6]:
+                print("[at_probe]   referencia:", m[:200])
     return 0
 
 
