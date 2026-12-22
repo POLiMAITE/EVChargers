@@ -63,6 +63,8 @@ REVE: API externa v1 (`https://www.mapareve.es/api/external/v1`, cabecera `x-api
 - ✅ Luxemburgo (`lu_chargy`, 2026-12-22): red Chargy, ~1.900 conectores, catálogo y estado en vivo (CC0, sin clave).
 - ✅ Austria (`at_econtrol`, 2026-12-22): ~43.000 puntos, catálogo y estado cada 30 min (workflow `at`).
 - ✅ Polonia (`pl_eipa`, 2026-12-22): ~15.000 puntos en el dataset privado (workflow `pl`). **No se publica en la web hasta aclarar la licencia con UDT.**
+- ✅ Portugal (`pt_mobie`, 2026-12-22): ~20.000 puntos de MOBI.E, catálogo y estado cada 30 min (workflow `pt`). **No se publica hasta confirmar la licencia (nap@imt-ip.pt).**
+- ✅ Dinamarca, solo Spirii (`dk_spirii`, 2026-12-22): catálogo y estado cada 30 min (workflow `dk`). No representa todo el país. **No se publica hasta confirmar la licencia.**
 - ⏳ Ubitricity (`uk_ubitricity`, 2026-12-22): conector listo, **sin capturas**: el feed devuelve 0 ubicaciones y 0 tarifas; programación en pausa en `ubitricity.yml`.
 - Pendiente: guardar los precios de Austria y Polonia; vigilar el espacio en Hugging Face y los 429 de EIPA la primera semana; comprobar de vez en cuando si Ubitricity vuelve a dar datos (`gh workflow run ubitricity.yml -f dry_run=true`) y entonces reactivar la programación.
 - ℹ️ Copia de seguridad: `python -m jobs.backup` ya verifica integridad y lectura (ver `docs/BACKUP.md`); falta el destino offsite cifrado y la tarea programada (propietario).

@@ -9,7 +9,7 @@
 | Suiza | FUNCIONA (integrado; migrado el 2026-12-19 a OCPI 2.3, `api.emobility-prod.prometheon.bfe.admin.ch/ocpi/`) | 11,9k EVSE (10,1k con estado en vivo; antes 19,7k con el feed OICP) | Sí, CHARGING (desde 2026-12-19; antes solo Occupied) | Sí (`/ocpi/tariffs`, integradas desde 2026-12-19: 3,5k tarifas, CHF, precios sin IVA) | Abierto, sin clave (2000 peticiones/5 min por IP) | Cita de la fuente; uso comercial requiere permiso del BFE |
 | España | PARCIAL (integrado vía REVE) | 44,8k EVSE (REVE `/locations`) + 36k puntos (NAP) | REVE: solo operativo/fuera de servicio (booleano, sin CHARGING) | REVE: `/connectors/tariffs` (sin integrar) | REVE con clave personal; límites 5 consultas/h por ruta + global | Sin uso comercial; citar a Red Eléctrica de España. Ver GUIDE |
 | Francia | PARCIAL | 168k puntos | No | Texto libre | Abierto | Ver histórico en transport.data.gouv.fr |
-| Dinamarca | PARCIAL | Solo Spirii (abierto) | Sí, sin CHARGING | Sí (pricePerKWh) | Resto de operadores con token | |
+| Dinamarca | PARCIAL (integrado solo Spirii, `dk_spirii`, 2026-12-22; no publicado) | Solo Spirii (abierto) | Sí, sin CHARGING | Sí (no guardados) | Resto de operadores con token de Eco-Movement | `api.spirii.com/v2/afir/`; tope 1000 ubicaciones por petición; licencia no declarada |
 | Bélgica | PARCIAL | NAP fragmentado | Solo algunos CPO | Solo barómetro | DATEX II consolidado da 401 | |
 | Alemania | PARCIAL (integrado vía MobiData BW: ~50k ubicaciones con estado en vivo, cada 3 h) | **Registro BNetzA integrado (`de_bnetza`, solo catálogo, 2026-12-21; CSV ~60 MB, ~214k puntos)** | Mobilithek requiere cuenta | — | | Dinámico: pendiente de registro |
 | Estonia | PARCIAL | Solo Tesla (abierto) | idem | — | | |
@@ -18,7 +18,8 @@
 | Noruega / Suecia | PARCIAL (catálogo integrado vía NOBIL) | ~34,3k EVSE (NO) + ~66,9k EVSE (SE) | Stream WebSocket aparte en `data.enova.no` («NOBIL Real-time») | — | Clave NOBIL (catálogo, CC BY 4.0) + cuenta Enova para tiempo real | `no_nobil` y `se_nobil` diarios; NOBIL ya no cubre DK, FI, IS |
 | Polonia | OK (no publicado) | ~15.000 puntos | Sí | disponible/libre | EIPA con clave | licencia no declarada |
 | Eslovenia | NO | 401 Basic auth | 401 | — | Solicitud B2B | |
-| Italia, Portugal, Grecia, Chequia, Letonia, Hungría, Croacia | NO | Sin descarga pública hallada | — | — | | Reino Unido: NCR cerrado en nov-2024; solo feeds por operador |
+| Portugal | OK (integrado `pt_mobie`, 2026-12-22; no publicado) | ~20.000 puntos | Sí, CHARGING | Sí (no guardados) | Abierto, DATEX II (MOBI.E) | licencia sin confirmar |
+| Italia, Grecia, Chequia, Letonia, Hungría, Croacia | NO | Sin descarga pública hallada | — | — | | Reino Unido: NCR cerrado en nov-2024; solo feeds por operador |
 
 **Histórico público de estado: no existe en ningún país.** Todo el histórico hay que acumularlo o pedirlo a la fuente.
 

@@ -1,5 +1,10 @@
 # Changelog (más reciente arriba)
 
+## 2026-12-22 (Portugal y Dinamarca)
+- Nuevo conector `pt_mobie` (red MOBI.E, NAP de Portugal, DATEX II, sin clave): ~20.000 puntos, catálogo diario y estado cada 30 min (workflow `pt`). `evse_id` = `<estación>/<punto>` porque el id del punto se repite entre sitios.
+- Nuevo conector `dk_spirii` (feed AFIR de Spirii, sin clave): solo los puntos de Spirii, **no es todo Dinamarca**; se pide operador a operador (tope de 1000 ubicaciones por petición). Workflow `dk`.
+- Ninguno se publica en la web hasta confirmar la licencia. Sus precios no se guardan todavía.
+
 ## 2026-12-22 (Austria, Polonia y Ubitricity)
 - `at_econtrol`: DATEX II nacional (catálogo ~230 MB, estado ~90 MB), workflow `at.yml` cada 30 min. Prueba real: 42.878 puntos, 944 cambios en 10 min, ~2-3 MB/día almacenados. No se guardan los datos de contacto de operadores.
 - `pl_eipa`: exportación de lector de EIPA, workflow `pl.yml`. Prueba real: 15.287 puntos de catálogo y 15.459 con estado. Sin licencia declarada: se recoge pero no se publica en la web.

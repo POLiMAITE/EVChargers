@@ -35,6 +35,8 @@ docs/                  COUNTRIES.md (radar), UK_OPERATORS.md, KOREA_SETUP.md, EM
 | `lu_chargy` Luxemburgo | estático + dinámico (solo red Chargy) | — |
 | `at_econtrol` Austria | estático + dinámico (cada 30 min, workflow `at`) | `AT_ECONTROL_API_KEY` |
 | `pl_eipa` Polonia | estático + dinámico (cada 30 min, workflow `pl`); no se muestra en la web | `PL_EIPA_TOKEN` |
+| `pt_mobie` Portugal | estático + dinámico (cada 30 min, workflow `pt`); no se muestra en la web | — |
+| `dk_spirii` Dinamarca (solo Spirii) | estático + dinámico (cada 30 min, workflow `dk`); no se muestra en la web | — |
 | `uk_ubitricity` Reino Unido | estático + dinámico + tarifas (workflow `ubitricity`, en pausa: feed vacío) | `UK_UBITRICITY_TOKEN` |
 | `uk_ocpi` Reino Unido (parcial) | dinámico + estático, feeds OCPI de operadores (hoy char.gy; el resto, por solicitud: [`docs/UK_OPERATORS.md`](docs/UK_OPERATORS.md)) | sí |
 | `kr_ev` Corea del Sur | **preparada, sin activar** (falta la clave gratuita de data.go.kr: [`docs/KOREA_SETUP.md`](docs/KOREA_SETUP.md)) | sí |

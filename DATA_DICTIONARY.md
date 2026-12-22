@@ -18,6 +18,10 @@ Los ficheros viven bajo la raíz del bucket (o `DATA_DIR`).
 
 **Polonia (`pl_eipa`):** `evse_id` = `PL-EIPA-<id del punto>`; `status_raw` = `availability|status` (1|1 libre, 1|0 ocupado, 0|x fuera de servicio; vacío = sin estado). El instante de la fuente puede tener meses.
 
+**Portugal (`pt_mobie`):** `evse_id` = `<id de estación>/<id del punto>` (el id del punto solo no es único); `status_raw` = estado DATEX II, con la misma correspondencia que Austria; sin instante de la fuente por punto.
+
+**Dinamarca (`dk_spirii`):** solo Spirii; `evse_id` = `idG` del punto (p. ej. `cp-DK.SPI.…`); `status_raw` = estado DATEX II; `src_ts_utc` = `lastUpdated`. El feed puede incluir ubicaciones fuera de Dinamarca: sus coordenadas quedan vacías. Muchos puntos declaran potencia 0: `max_power_kw` queda vacío.
+
 **Luxemburgo (`lu_chargy`):** solo la red Chargy; cada conector es un EVSE (`LU-CHARGY-<id>`), `status_raw` = estado OCPP publicado; `OFFLINE` = `UNKNOWN`.
 
 **Francia (`fr_irve`):** `status_raw` = `etat_pdc|occupation_pdc`. Si el `horodatage` declarado tiene más de 7 días (o no se puede leer), `status` = `UNKNOWN` aunque `status_raw` diga `libre`. Si hay varias filas por punto, vale la más reciente. `src_ts_utc` = `horodatage` solo cuando trae huso horario.
