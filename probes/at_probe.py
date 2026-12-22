@@ -39,6 +39,29 @@ def analyse(body: bytes):
     return tags, ids, refs, status, when
 
 
+# Solo se imprimen valores de estas etiquetas (tecnicas); el resto puede llevar datos de operadores y no se muestra.
+SAFE = {"latitude", "longitude", "connectorType", "maxPowerAtSocket", "usageType", "type", "numberOfRefillPoints", "status", "currentType",
+        "chargingMode", "openingStatus", "applicableCurrency", "rateLineType", "isAvailable", "vehicleType", "countryCode", "postcode"}
+
+
+def skeleton(body: bytes):
+    """Rutas de etiquetas distintas -> [veces, nombres de atributos, hasta 3 valores de muestra (solo etiquetas tecnicas e ids de puntos)]."""
+    stack, paths = [], {}
+    for ev, e in ET.iterparse(io.BytesIO(body), events=("start", "end")):
+        if ev == "start":
+            stack.append(_local(e.tag))
+            continue
+        p = paths.setdefault("/".join(stack), [0, set(), []])
+        p[0] += 1
+        p[1].update(f"{_local(k)}" + (f"={v}" if _local(k) in ("lang", "type") else "") for k, v in e.attrib.items())
+        sample = e.text.strip() if stack[-1] in SAFE and e.text and e.text.strip() else e.get("id") if stack[-1] in ("refillPoint", "reference") else None
+        if sample and len(p[2]) < 3 and sample not in p[2]:
+            p[2].append(sample[:60])
+        stack.pop()
+        e.clear()
+    return paths
+
+
 def main() -> int:
     key = os.getenv("AT_ECONTROL_API_KEY", "").strip()
     if not key:
@@ -63,6 +86,8 @@ def main() -> int:
             else:
                 print(f"[at_probe]   refillPointStatus: {len(refs)} | estados: {status.most_common(12)}")
                 print(f"[at_probe]   ids de estado que casan con el catalogo: {sum(1 for x in refs if x in table_ids)} de {len(refs)}")
+            for k, (n, attrs, vals) in sorted(skeleton(r.content).items()):
+                print(f"[at_probe]   {k} x{n}" + (f" @{sorted(attrs)[:6]}" if attrs else "") + (f" {vals}" if vals else ""))
             time.sleep(3)
     return 0
 
