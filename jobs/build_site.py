@@ -38,6 +38,7 @@ SOURCES = {  # nombre mostrado, pais, tiene_estado_en_vivo, distingue_CHARGING
     "de_mobidata": ("Alemania (parcial)", "DE", True, True),
     "ch_ichtanke": ("Suiza", "CH", True, True),  # OCPI desde 2026-12-19 (antes OICP: solo Occupied)
     "lu_chargy": ("Luxemburgo (Chargy)", "LU", True, True),
+    "at_econtrol": ("Austria", "AT", True, True),
     "es_reve": ("España (REVE)", "ES", True, False),
     "es_nap": ("España (catálogo DGT)", "ES", False, False),
     "fr_irve": ("Francia", "FR", True, False),  # estado en vivo solo en parte del catalogo (PARTIAL_LIVE)
@@ -55,8 +56,8 @@ OPERATIONAL_ONLY = {"es_reve"}  # solo informan operativo / fuera de servicio (s
 CHARGING_SINCE = {"ch_ichtanke": "2026-12-19"}
 # Huso horario de cada fuente: el patron semanal se agrupa por dia de la semana y hora LOCAL (con horario de verano), no UTC
 SOURCE_TZ = {"nl_ndw": "Europe/Amsterdam", "ie_tii": "Europe/Dublin", "fi_digitraffic": "Europe/Helsinki", "lt_vialietuva": "Europe/Vilnius",
-             "de_mobidata": "Europe/Berlin", "ch_ichtanke": "Europe/Zurich", "es_reve": "Europe/Madrid", "lu_chargy": "Europe/Luxembourg", "fr_irve": "Europe/Paris", "uk_ocpi": "Europe/London", "kr_ev": "Asia/Seoul"}
-CADENCE_MIN = {"de_mobidata": 180, "es_reve": 30, "kr_ev": 120, "uk_ocpi": 30}  # cadencia nominal en minutos (por defecto 15)
+             "de_mobidata": "Europe/Berlin", "ch_ichtanke": "Europe/Zurich", "es_reve": "Europe/Madrid", "at_econtrol": "Europe/Vienna", "lu_chargy": "Europe/Luxembourg", "fr_irve": "Europe/Paris", "uk_ocpi": "Europe/London", "kr_ev": "Asia/Seoul"}
+CADENCE_MIN = {"at_econtrol": 30, "de_mobidata": 180, "es_reve": 30, "kr_ev": 120, "uk_ocpi": 30}  # cadencia nominal en minutos (por defecto 15)
 
 
 def _read(storage, key):

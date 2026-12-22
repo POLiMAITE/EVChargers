@@ -18,7 +18,7 @@ load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 from jobs.build_site import _read_many  # noqa: E402
 from core.storage import get_storage  # noqa: E402
 
-ESPERADAS = {"uk_ocpi": 48, "nl_ndw": 96, "ie_tii": 96, "fi_digitraffic": 96, "lt_vialietuva": 96, "ch_ichtanke": 96, "de_mobidata": 8, "es_reve": 48}
+ESPERADAS = {"uk_ocpi": 48, "nl_ndw": 96, "ie_tii": 96, "fi_digitraffic": 96, "lt_vialietuva": 96, "ch_ichtanke": 96, "de_mobidata": 8, "es_reve": 48, "at_econtrol": 48, "lu_chargy": 96, "fr_irve": 96}
 
 
 def main(horas: int = 24):

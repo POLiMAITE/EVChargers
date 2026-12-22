@@ -167,7 +167,7 @@ def test_tabla_de_fuentes_alfabetica_en_cada_idioma_y_con_los_dos_idiomas():
     es = sorted(r["n"][0] for r in rows)
     assert es[0] == "Alemania" and es[-1] == "Suiza"
     en = sorted(r["n"][1] for r in rows)
-    assert en[0] == "Base map" and en[-1] == "United Kingdom (partial)"
+    assert en[0] == "Austria" and en[-1] == "United Kingdom (partial)"
 
 
 def test_selector_de_idioma_guarda_la_eleccion_y_cambia_el_atributo_lang():

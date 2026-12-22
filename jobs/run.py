@@ -17,6 +17,7 @@ from dotenv import load_dotenv
 from connectors.ch_ichtanke.connector import ChIchTankeStrom
 from connectors.de_bnetza.connector import DeBnetza
 from connectors.de_mobidata.connector import DeMobidata
+from connectors.at_econtrol.connector import AtEControl
 from connectors.es_nap.connector import EsNap
 from connectors.es_reve.connector import EsReve
 from connectors.fi_digitraffic.connector import FiDigitraffic
@@ -34,7 +35,7 @@ from core.redact import sanitize_text
 from core.runlog import log_run, new_run_id
 from core.storage import get_storage
 
-REGISTRY = {c.name: c for c in (ChIchTankeStrom(), NlNdw(), IeTii(), FiDigitraffic(), LtViaLietuva(), DeMobidata(), EsNap(), EsReve(), FrIrve(), NoNobil(), SeNobil(), KrEv(), UkOcpi(), DeBnetza(), LuChargy())}
+REGISTRY = {c.name: c for c in (ChIchTankeStrom(), NlNdw(), IeTii(), FiDigitraffic(), LtViaLietuva(), DeMobidata(), EsNap(), EsReve(), FrIrve(), NoNobil(), SeNobil(), KrEv(), UkOcpi(), DeBnetza(), LuChargy(), AtEControl())}
 NON_OPERATIONAL = {"REMOVED", "PLANNED", "EvseNotFound"}
 
 

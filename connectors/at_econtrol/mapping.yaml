@@ -1,0 +1,12 @@
+# Estados DATEX II de E-Control. `blocked` = punto bloqueado (no se puede usar porque esta ocupado el sitio).
+status:
+  available: AVAILABLE
+  charging: CHARGING
+  occupied: OCCUPIED
+  blocked: OCCUPIED
+  reserved: RESERVED
+  outOfOrder: OUT_OF_ORDER
+  inoperative: OUT_OF_ORDER
+  unknown: UNKNOWN
+  planned: UNKNOWN
+  removed: UNKNOWN
