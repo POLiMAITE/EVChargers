@@ -6,9 +6,11 @@ BBOX = {"NL": (50.7, 53.7, 3.2, 7.3), "IE": (51.2, 55.5, -10.8, -5.3), "FI": (59
         "LT": (53.8, 56.5, 20.8, 26.9), "LU": (49.4, 50.2, 5.7, 6.55), "AT": (46.3, 49.05, 9.45, 17.2), "PL": (49.0, 54.9, 14.1, 24.2), "DE": (46.3, 55.2, 5.5, 17.2),  # DE incluye algun operador austriaco
         "CH": (45.7, 47.9, 5.9, 10.6), "KR": (33.0, 38.7, 124.5, 131.95),
         "GB": (49.8, 60.95, -8.7, 1.85),  # GB incluye Irlanda del Norte; no las Islas del Canal
+        "DK": (54.4, 57.85, 7.9, 15.3),
         "NO": (57.8, 71.3, 4.4, 31.3), "SE": (55.2, 69.2, 10.8, 24.3)}
 # paises con mas de una caja: territorios de ultramar fuera de Europa (Polinesia, Reunion, Caledonia...) quedan fuera del mapa
 BOXES = {"FR": [(41.2, 51.3, -5.3, 9.7)],  # Francia metropolitana y Corcega
+         "PT": [(36.8, 42.2, -9.6, -6.1), (32.3, 33.2, -17.35, -16.2), (36.8, 39.8, -31.35, -24.9)],  # continente, Madeira, Azores
          "ES": [(35.8, 43.9, -9.5, 4.5),  # peninsula y Baleares
                 (27.5, 29.6, -18.4, -13.2),  # Canarias
                 (35.2, 35.95, -5.5, -2.8)]}  # Ceuta y Melilla

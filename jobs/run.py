@@ -15,6 +15,7 @@ from datetime import datetime, timedelta, timezone
 from dotenv import load_dotenv
 
 from connectors.ch_ichtanke.connector import ChIchTankeStrom
+from connectors.dk_spirii.connector import DkSpirii
 from connectors.de_bnetza.connector import DeBnetza
 from connectors.de_mobidata.connector import DeMobidata
 from connectors.at_econtrol.connector import AtEControl
@@ -29,6 +30,7 @@ from connectors.lu_chargy.connector import LuChargy
 from connectors.nl_ndw.connector import NlNdw
 from connectors.nobil.connector import NoNobil, SeNobil
 from connectors.pl_eipa.connector import PlEipa
+from connectors.pt_mobie.connector import PtMobie
 from connectors.uk_ocpi.connector import UkOcpi
 from connectors.uk_ubitricity.connector import UkUbitricity
 from core import cdc, http, schemas as S
@@ -37,7 +39,7 @@ from core.redact import sanitize_text
 from core.runlog import log_run, new_run_id
 from core.storage import get_storage
 
-REGISTRY = {c.name: c for c in (ChIchTankeStrom(), NlNdw(), IeTii(), FiDigitraffic(), LtViaLietuva(), DeMobidata(), EsNap(), EsReve(), FrIrve(), NoNobil(), SeNobil(), KrEv(), UkOcpi(), DeBnetza(), LuChargy(), AtEControl(), PlEipa(), UkUbitricity())}
+REGISTRY = {c.name: c for c in (ChIchTankeStrom(), NlNdw(), IeTii(), FiDigitraffic(), LtViaLietuva(), DeMobidata(), EsNap(), EsReve(), FrIrve(), NoNobil(), SeNobil(), KrEv(), UkOcpi(), DeBnetza(), LuChargy(), AtEControl(), PlEipa(), UkUbitricity(), PtMobie(), DkSpirii())}
 NON_OPERATIONAL = {"REMOVED", "PLANNED", "EvseNotFound"}
 
 

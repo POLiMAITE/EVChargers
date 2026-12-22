@@ -1,0 +1,12 @@
+# Estados DATEX II del NAP de Portugal (MOBI.E). `blocked` = punto bloqueado.
+status:
+  available: AVAILABLE
+  charging: CHARGING
+  occupied: OCCUPIED
+  blocked: OCCUPIED
+  reserved: RESERVED
+  outOfOrder: OUT_OF_ORDER
+  inoperative: OUT_OF_ORDER
+  unknown: UNKNOWN
+  planned: UNKNOWN
+  removed: UNKNOWN
