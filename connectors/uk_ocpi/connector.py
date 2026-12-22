@@ -101,13 +101,13 @@ class UkOcpi(OcpiConnector):
                 time.sleep(wait)
                 n429 += 1
 
-    def _fetch_feed(self, feed, url=None, *, filter_publish=True):
+    def _fetch_feed(self, feed, url=None, *, filter_publish=True, extra=None):
         target = url or feed["url"]
         limit, offset, items, total, nbytes, ms, ids = int(feed.get("limit", 100)), 0, [], None, 0, 0, set()
         paginate = feed.get("paginate", True)  # False: el feed devuelve todo de una vez e ignora offset/limit (GRIDSERVE)
         pause = float(feed.get("pause_s", PAUSE_S)) if PAUSE_S > 0 else 0.0
         for _ in range(MAX_PAGES):
-            r = self._get_page(feed, target, {"offset": offset, "limit": limit} if paginate else None)
+            r = self._get_page(feed, target, {**(extra or {}), "offset": offset, "limit": limit} if paginate else extra)
             doc = json.loads(r.content)
             batch = doc.get("data", []) if isinstance(doc, dict) else doc
             nbytes += len(r.content); ms += r.latency_ms
@@ -132,9 +132,12 @@ class UkOcpi(OcpiConnector):
                 raise ValueError(f"feed {feed['id']}: barrido incompleto: {got} frente a X-Total-Count={total}")
         return items, nbytes, ms
 
-    def _load(self, kind):
+    def _feeds(self):
+        return [f for f in load_feeds() if f.get("enabled")]
+
+    def _load(self, kind, extra=None):
         url_key = "tariffs_url" if kind == "tariffs" else "url"
-        feeds = [f for f in load_feeds() if f.get("enabled") and f.get(url_key)]
+        feeds = [f for f in self._feeds() if f.get(url_key)]
         if not feeds:
             raise RuntimeError(f"no hay ningun feed activo con {url_key} en connectors/uk_ocpi/feeds.yaml")
         items, nbytes, ms, seen = [], 0, 0, set()
@@ -149,7 +152,7 @@ class UkOcpi(OcpiConnector):
             if i:
                 time.sleep(PAUSE_S)
             try:
-                got, nb, t = self._fetch_feed(feed, url=feed[url_key], filter_publish=(kind != "tariffs"))
+                got, nb, t = self._fetch_feed(feed, url=feed[url_key], filter_publish=(kind != "tariffs"), extra=extra)
             except Exception as e:  # un feed caido no tumba a los demas
                 if isinstance(e, RateLimited):
                     self._set_feed_cooldown(fid)
@@ -167,9 +170,8 @@ class UkOcpi(OcpiConnector):
         return items, _Res(nbytes, ms)
 
     # --- enfriamiento por feed ---
-    @staticmethod
-    def _cd_key(fid):
-        return f"state/cooldown_uk_ocpi_{fid}.json"
+    def _cd_key(self, fid):
+        return f"state/cooldown_{self.name}_{fid}.json"
 
     def _feed_cooldown(self, fid):
         raw = self.storage.get(self._cd_key(fid)) if self.storage is not None else None

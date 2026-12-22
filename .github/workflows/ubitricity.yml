@@ -1,0 +1,70 @@
+name: ubitricity
+# Reino Unido, Ubitricity: cambios cada 30 min (date_from) con un barrido completo diario; catalogo y tarifas una vez al dia.
+# Manual con `dry_run`: capturas reales sin escribir en el dataset (LOCAL_ONLY), para verificar.
+on:
+  schedule:
+    - cron: "3,33 * * * *"
+    - cron: "10 2 * * *"
+  workflow_dispatch:
+    inputs:
+      layer:
+        description: "Capa a capturar (manual)"
+        type: choice
+        options: [dynamic, static, tariffs]
+        default: dynamic
+      dry_run:
+        description: "No escribir en el dataset: barrido completo, delta y catalogo en el runner"
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: datalogger-ubitricity
+  cancel-in-progress: false
+jobs:
+  capture:
+    if: ${{ !inputs.dry_run }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements.txt
+      - run: python -m jobs.run dynamic --sources uk_ubitricity
+        if: ${{ (github.event_name == 'schedule' && github.event.schedule != '10 2 * * *') || inputs.layer == 'dynamic' }}
+        env:
+          HF_REPO: ${{ secrets.HF_REPO }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          UK_UBITRICITY_TOKEN: ${{ secrets.UK_UBITRICITY_TOKEN }}
+      - run: python -m jobs.run static --sources uk_ubitricity
+        if: ${{ !cancelled() && ((github.event_name == 'schedule' && github.event.schedule == '10 2 * * *') || inputs.layer == 'static') }}
+        env:
+          HF_REPO: ${{ secrets.HF_REPO }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          UK_UBITRICITY_TOKEN: ${{ secrets.UK_UBITRICITY_TOKEN }}
+      - run: python -m jobs.run tariffs --sources uk_ubitricity
+        if: ${{ !cancelled() && ((github.event_name == 'schedule' && github.event.schedule == '10 2 * * *') || inputs.layer == 'tariffs') }}
+        env:
+          HF_REPO: ${{ secrets.HF_REPO }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          UK_UBITRICITY_TOKEN: ${{ secrets.UK_UBITRICITY_TOKEN }}
+  dry-run:
+    if: ${{ inputs.dry_run }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements.txt
+      - run: |
+          python -m jobs.run dynamic --sources uk_ubitricity
+          sleep 420
+          python -m jobs.run dynamic --sources uk_ubitricity
+          python -m jobs.run static --sources uk_ubitricity
+          find "$DATA_DIR" -name '*.parquet' -printf '%s %P\n'
+        env:
+          LOCAL_ONLY: "1"
+          DATA_DIR: /tmp/ubdata
+          UK_UBITRICITY_TOKEN: ${{ secrets.UK_UBITRICITY_TOKEN }}

@@ -39,6 +39,7 @@ SOURCES = {  # nombre mostrado, pais, tiene_estado_en_vivo, distingue_CHARGING
     "ch_ichtanke": ("Suiza", "CH", True, True),  # OCPI desde 2026-12-19 (antes OICP: solo Occupied)
     "lu_chargy": ("Luxemburgo (Chargy)", "LU", True, True),
     "at_econtrol": ("Austria", "AT", True, True),
+    "uk_ubitricity": ("Reino Unido (Ubitricity)", "GB", True, True),
     "es_reve": ("España (REVE)", "ES", True, False),
     "es_nap": ("España (catálogo DGT)", "ES", False, False),
     "fr_irve": ("Francia", "FR", True, False),  # estado en vivo solo en parte del catalogo (PARTIAL_LIVE)
@@ -47,7 +48,7 @@ SOURCES = {  # nombre mostrado, pais, tiene_estado_en_vivo, distingue_CHARGING
     "uk_ocpi": ("Reino Unido (parcial)", "GB", True, True),  # agregador propio de feeds OCPI de operadores; oculto mientras no tenga datos
     "kr_ev": ("Corea del Sur", "KR", True, True),  # preparada, sin activar: se oculta mientras no tenga datos (HIDE_IF_EMPTY)
 }
-HIDE_IF_EMPTY = {"kr_ev", "uk_ocpi", "no_nobil", "se_nobil"}
+HIDE_IF_EMPTY = {"uk_ubitricity", "kr_ev", "uk_ocpi", "no_nobil", "se_nobil"}
 ST = S.STATUS
 PARTIAL_LIVE = {"fr_irve"}  # el catalogo es mas amplio que el estado en vivo: el resto de puntos sigue en el mapa como "sin datos en vivo"
 OPERATIONAL_ONLY = {"es_reve"}  # solo informan operativo / fuera de servicio (sin libre/ocupado/cargando)
@@ -56,8 +57,8 @@ OPERATIONAL_ONLY = {"es_reve"}  # solo informan operativo / fuera de servicio (s
 CHARGING_SINCE = {"ch_ichtanke": "2026-12-19"}
 # Huso horario de cada fuente: el patron semanal se agrupa por dia de la semana y hora LOCAL (con horario de verano), no UTC
 SOURCE_TZ = {"nl_ndw": "Europe/Amsterdam", "ie_tii": "Europe/Dublin", "fi_digitraffic": "Europe/Helsinki", "lt_vialietuva": "Europe/Vilnius",
-             "de_mobidata": "Europe/Berlin", "ch_ichtanke": "Europe/Zurich", "es_reve": "Europe/Madrid", "at_econtrol": "Europe/Vienna", "lu_chargy": "Europe/Luxembourg", "fr_irve": "Europe/Paris", "uk_ocpi": "Europe/London", "kr_ev": "Asia/Seoul"}
-CADENCE_MIN = {"at_econtrol": 30, "de_mobidata": 180, "es_reve": 30, "kr_ev": 120, "uk_ocpi": 30}  # cadencia nominal en minutos (por defecto 15)
+             "de_mobidata": "Europe/Berlin", "ch_ichtanke": "Europe/Zurich", "es_reve": "Europe/Madrid", "at_econtrol": "Europe/Vienna", "lu_chargy": "Europe/Luxembourg", "fr_irve": "Europe/Paris", "uk_ocpi": "Europe/London", "uk_ubitricity": "Europe/London", "kr_ev": "Asia/Seoul"}
+CADENCE_MIN = {"uk_ubitricity": 30, "at_econtrol": 30, "de_mobidata": 180, "es_reve": 30, "kr_ev": 120, "uk_ocpi": 30}  # cadencia nominal en minutos (por defecto 15)
 
 
 def _read(storage, key):

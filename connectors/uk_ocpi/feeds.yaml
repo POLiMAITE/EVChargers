@@ -54,7 +54,7 @@ feeds:
     limit: 100
     pause_s: 3.5
     retry_429: 4
-    note: "Verificado 2026-12-16 HTTP 200 (Eco-Movement PCPR API, auth bearer): 12.630 ubicaciones (127 pags) + 8 tarifas GBP; soporta date_from (~331 locs/30 min). Pausado hasta definir estrategia delta (date_from) o cadencia lenta para evitar 429 por minuto en uk_ocpi."
+    note: "Verificado 2026-12-16 HTTP 200 (Eco-Movement PCPR API, auth bearer): 12.630 ubicaciones (127 pags) + 8 tarifas GBP; soporta date_from (~331 locs/30 min). Sigue `enabled: false` aqui: lo captura la fuente aparte uk_ubitricity (delta con date_from)."
   - {id: geniepoint, name: GeniePoint, enabled: false, auth: token, env: UK_GENIEPOINT_TOKEN, request: "https://drivers.geniepoint.co.uk/open-data"}
   - {id: mfg, name: MFG EV Power, enabled: false, auth: token, env: UK_MFG_TOKEN, request: "https://www.motorfuelgroup.com/ev-power/"}
   - {id: ionity, name: IONITY, enabled: false, auth: token, env: UK_IONITY_TOKEN, request: "https://www.ionity.eu/open-data-request"}

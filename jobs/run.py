@@ -30,13 +30,14 @@ from connectors.nl_ndw.connector import NlNdw
 from connectors.nobil.connector import NoNobil, SeNobil
 from connectors.pl_eipa.connector import PlEipa
 from connectors.uk_ocpi.connector import UkOcpi
+from connectors.uk_ubitricity.connector import UkUbitricity
 from core import cdc, http, schemas as S
 from core.clean import clean_static
 from core.redact import sanitize_text
 from core.runlog import log_run, new_run_id
 from core.storage import get_storage
 
-REGISTRY = {c.name: c for c in (ChIchTankeStrom(), NlNdw(), IeTii(), FiDigitraffic(), LtViaLietuva(), DeMobidata(), EsNap(), EsReve(), FrIrve(), NoNobil(), SeNobil(), KrEv(), UkOcpi(), DeBnetza(), LuChargy(), AtEControl(), PlEipa())}
+REGISTRY = {c.name: c for c in (ChIchTankeStrom(), NlNdw(), IeTii(), FiDigitraffic(), LtViaLietuva(), DeMobidata(), EsNap(), EsReve(), FrIrve(), NoNobil(), SeNobil(), KrEv(), UkOcpi(), DeBnetza(), LuChargy(), AtEControl(), PlEipa(), UkUbitricity())}
 NON_OPERATIONAL = {"REMOVED", "PLANNED", "EvseNotFound"}
 
 
