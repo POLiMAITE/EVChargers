@@ -18,7 +18,8 @@ DATA = {
 
 def _fake(url, **k):
     assert k["retries"] == 1
-    return http.HttpResult(json.dumps({"data": DATA[url.split("/")[-2]]}).encode(), 200, 1)
+    name = url.split("/")[-2]
+    return http.HttpResult(json.dumps(DATA[name] if name == "dictionary" else {"data": DATA[name]}).encode(), 200, 1)
 
 
 def test_catalogo_y_estado_de_polonia(monkeypatch):

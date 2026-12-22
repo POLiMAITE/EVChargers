@@ -103,6 +103,8 @@ class PlEipa(Connector):
         except Exception as e:  # el texto original puede llevar la URL con la clave
             raise EipaError(resource, e) from None
         data = body.get("data") if isinstance(body, dict) else None
+        if data is None and resource == "dictionary" and isinstance(body, dict):
+            data = body  # dictionary.json trae las tablas en la raiz, sin "data"
         if not isinstance(data, (list, dict)):
             raise ValueError(f"EIPA {resource}: respuesta sin 'data'")
         return r, data
