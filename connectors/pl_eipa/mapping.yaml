@@ -1,0 +1,6 @@
+# "availability|status" de EIPA (documentado por UDT): availability 1 = disponible, 0 = no disponible; status 1 = libre, 0 = ocupado.
+status:
+  "1|1": AVAILABLE
+  "1|0": OCCUPIED
+  "0|1": OUT_OF_ORDER
+  "0|0": OUT_OF_ORDER

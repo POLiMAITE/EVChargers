@@ -299,7 +299,7 @@ def test_fichero_borrado_por_la_compactacion_no_rompe_el_ciclo(tmp_path):
 
 def test_solo_las_fuentes_con_cuota_estricta_activan_el_enfriamiento():
     from jobs.run import REGISTRY
-    assert {n for n, c in REGISTRY.items() if c.cooldown_on_429} == {"es_reve", "kr_ev"}  # uk_ocpi: enfriamiento POR FEED (propio del conector), no de toda la fuente
+    assert {n for n, c in REGISTRY.items() if c.cooldown_on_429} == {"es_reve", "kr_ev", "pl_eipa"}  # uk_ocpi: enfriamiento POR FEED (propio del conector), no de toda la fuente
 
 
 def test_tombstone_solo_si_falta_en_dos_barridos_seguidos(tmp_path):

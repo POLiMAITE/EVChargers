@@ -1,0 +1,63 @@
+name: pl
+# Polonia (EIPA/UDT): estado cada 30 min y catalogo una vez al dia; hay un limite de descargas por hora, sin reintentos.
+# Manual con `dry_run`: capturas reales sin escribir en el dataset (LOCAL_ONLY), para verificar.
+on:
+  schedule:
+    - cron: "12,42 * * * *"
+    - cron: "40 4 * * *"
+  workflow_dispatch:
+    inputs:
+      layer:
+        description: "Capa a capturar (manual)"
+        type: choice
+        options: [dynamic, static]
+        default: dynamic
+      dry_run:
+        description: "No escribir en el dataset: captura catalogo y estado en el runner y muestra tamanos"
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: datalogger-pl
+  cancel-in-progress: false
+jobs:
+  capture:
+    if: ${{ !inputs.dry_run }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements.txt
+      - run: python -m jobs.run dynamic --sources pl_eipa
+        if: ${{ (github.event_name == 'schedule' && github.event.schedule != '40 4 * * *') || inputs.layer == 'dynamic' }}
+        env:
+          HF_REPO: ${{ secrets.HF_REPO }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          PL_EIPA_TOKEN: ${{ secrets.PL_EIPA_TOKEN }}
+      - run: python -m jobs.run static --sources pl_eipa
+        if: ${{ !cancelled() && ((github.event_name == 'schedule' && github.event.schedule == '40 4 * * *') || inputs.layer == 'static') }}
+        env:
+          HF_REPO: ${{ secrets.HF_REPO }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          PL_EIPA_TOKEN: ${{ secrets.PL_EIPA_TOKEN }}
+  dry-run:
+    if: ${{ inputs.dry_run }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements.txt
+      - run: |
+          python -m jobs.run static --sources pl_eipa
+          python -m jobs.run dynamic --sources pl_eipa
+          python probes/p_static.py "$DATA_DIR"
+          find "$DATA_DIR" -name '*.parquet' -printf '%s %P\n'
+        env:
+          LOCAL_ONLY: "1"
+          DATA_DIR: /tmp/pldata
+          PL_EIPA_TOKEN: ${{ secrets.PL_EIPA_TOKEN }}
