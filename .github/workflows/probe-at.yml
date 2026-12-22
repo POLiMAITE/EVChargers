@@ -1,5 +1,5 @@
 name: probe-at
-# Sonda MANUAL de E-Control Austria: lee la especificacion OpenAPI de su API (solo rutas y parametros, nunca la clave) para poder escribir
+# Sonda MANUAL de E-Control Austria: comprueba las publicaciones DATEX II nacionales (solo recuentos, nunca la clave) para poder escribir
 # el conector. No escribe en el dataset ni tiene cron. Ver probes/at_probe.py.
 on:
   workflow_dispatch: {}

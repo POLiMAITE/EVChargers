@@ -17,7 +17,7 @@ def test_todos_los_workflows_son_yaml_valido_y_tienen_jobs():
 
 
 def test_acciones_fijadas_por_sha_y_secretos_conocidos():
-    known = {"HF_REPO", "HF_TOKEN", "REVE_API_KEY", "REVE_API_KEY_2", "REVE_API_KEY_3", "KR_API_KEY", "NOBIL_API_KEY", "UK_ECOMOVEMENT_TOKEN", "UK_GRIDSERVE_TOKEN", "UK_SHELL_TOKEN", "UK_UBITRICITY_TOKEN", "AT_ECONTROL_API_KEY", "GITHUB_TOKEN"}
+    known = {"HF_REPO", "HF_TOKEN", "REVE_API_KEY", "REVE_API_KEY_2", "REVE_API_KEY_3", "KR_API_KEY", "NOBIL_API_KEY", "UK_ECOMOVEMENT_TOKEN", "UK_GRIDSERVE_TOKEN", "UK_SHELL_TOKEN", "UK_UBITRICITY_TOKEN", "AT_ECONTROL_API_KEY", "PL_EIPA_TOKEN", "GITHUB_TOKEN"}
     for f in WF:
         txt = open(f, encoding="utf-8").read()
         for ref in re.findall(r"uses:\s*(\S+)", txt):

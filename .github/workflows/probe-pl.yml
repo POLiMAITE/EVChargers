@@ -1,0 +1,18 @@
+name: probe-pl
+# Sonda MANUAL de EIPA (Polonia): comprueba si PL_EIPA_TOKEN es una clave de exportacion y mide la forma de los datos. No escribe en el dataset ni tiene cron.
+on:
+  workflow_dispatch: {}
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements.txt
+      - run: python probes/pl_probe.py
+        env:
+          PL_EIPA_TOKEN: ${{ secrets.PL_EIPA_TOKEN }}
