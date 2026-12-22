@@ -38,7 +38,7 @@ Fuentes abiertas (NL, IE, CH, ES, FR)        GitHub Actions (cron)             H
 
 ## 4. Fuentes y estado
 Tabla completa y actual (cadencia real, límites, estado) en **`docs/HANDOFF.md` §5**; verificaciones en `docs/COUNTRIES.md`.
-Activas: Países Bajos, Irlanda, Finlandia, Lituania, Suiza (cada ~15 min), Alemania (parcial, cada 3 h), España/REVE (2 barridos/h, solo operativo/fuera de servicio), **Reino Unido (parcial, Eco-Movement / IONITY UK + GRIDSERVE + Shell Recharge desde 2026-12-16: 2 barridos/h + tarifas GBP; Ubitricity preparado)** y catálogos diarios de España (DGT), Francia y **Noruega / Suecia (NOBIL API v3, CC BY 4.0)**.
+Activas: Países Bajos, Irlanda, Finlandia, Lituania, Suiza (cada ~15 min), Alemania (parcial, cada 3 h), España/REVE (2 barridos/h, solo operativo/fuera de servicio), **Reino Unido (parcial, Eco-Movement / IONITY UK + GRIDSERVE + Shell Recharge desde 2026-12-16: 2 barridos/h + tarifas GBP; Ubitricity en pausa: su feed está vacío)** y catálogos diarios de España (DGT), Francia y **Noruega / Suecia (NOBIL API v3, CC BY 4.0)**.
 Preparada sin activar: **Corea del Sur** (falta la clave de data.go.kr).
 Pendientes de registro/suscripción: **Noruega/Suecia tiempo real** (stream WebSocket «NOBIL Real-time» en `data.enova.no`, independiente de la clave de catálogo de NOBIL), Austria, Alemania dinámico completo, Polonia, etc. **No existe histórico público de estado en ningún país**: hay que acumularlo desde ahora o pedirlo (`docs/EMAILS.md`).
 REVE: API externa v1 (`https://www.mapareve.es/api/external/v1`, cabecera `x-api-key`): clave personal e intransferible, sin uso comercial, 5 consultas/h por consulta y límite global no declarado. Detalle en `connectors/es_reve/connector.py`.
@@ -61,9 +61,12 @@ REVE: API externa v1 (`https://www.mapareve.es/api/external/v1`, cabecera `x-api
 - ✅ Reino Unido: desde 2026-12-19 `uk_ocpi` cuenta su presupuesto 4/h por (fuente, capa) (`budget_per_layer`); antes las tarifas diarias se perdían por chocar con los barridos dinámicos. Comprobar en los próximos días que `uk_ocpi/tariffs` vuelve a capturarse a diario.
 - ✅ Francia (`fr_irve`, 2026-12-22): catálogo consolidado nuevo y estado en vivo de ~125.000 puntos (parte del catálogo; >7 días sin actualizar = `UNKNOWN`).
 - ✅ Luxemburgo (`lu_chargy`, 2026-12-22): red Chargy, ~1.900 conectores, catálogo y estado en vivo (CC0, sin clave).
-- ⏳ En implementación (2026-12-22): Austria, Polonia y Ubitricity.
+- ✅ Austria (`at_econtrol`, 2026-12-22): ~43.000 puntos, catálogo y estado cada 30 min (workflow `at`).
+- ✅ Polonia (`pl_eipa`, 2026-12-22): ~15.000 puntos en el dataset privado (workflow `pl`). **No se publica en la web hasta aclarar la licencia con UDT.**
+- ⏳ Ubitricity (`uk_ubitricity`, 2026-12-22): conector listo, **sin capturas**: el feed devuelve 0 ubicaciones y 0 tarifas; programación en pausa en `ubitricity.yml`.
+- Pendiente: guardar los precios de Austria y Polonia; vigilar el espacio en Hugging Face y los 429 de EIPA la primera semana; comprobar de vez en cuando si Ubitricity vuelve a dar datos (`gh workflow run ubitricity.yml -f dry_run=true`) y entonces reactivar la programación.
 - ℹ️ Copia de seguridad: `python -m jobs.backup` ya verifica integridad y lectura (ver `docs/BACKUP.md`); falta el destino offsite cifrado y la tarea programada (propietario).
-- ⏳ Corea (`kr_ev`) preparada sin clave; `char.gy` desactivado en `uk_ocpi/feeds.yaml` (403 a IP de GitHub); **Ubitricity** preparado en `uk_ocpi/feeds.yaml` (`enabled: false`, `UK_UBITRICITY_TOKEN` configurado, pendiente de elegir estrategia delta `date_from` o cadencia lenta por el límite por minuto de `open-chargepoints.com`). Tiempo real de Noruega/Suecia requiere suscripción aparte en `data.enova.no` («NOBIL Real-time», WebSockets).
+- ⏳ Corea (`kr_ev`) preparada sin clave; `char.gy` desactivado en `uk_ocpi/feeds.yaml` (403 a IP de GitHub); **Ubitricity** con conector propio y en pausa (feed vacío el 22/12/2026). Tiempo real de Noruega/Suecia requiere suscripción aparte en `data.enova.no` («NOBIL Real-time», WebSockets).
 - ⏳ Pendientes del propietario: ver `docs/HANDOFF.md` §12 (clave de Corea, suscripción Enova Real-time, más operadores RU, disparador externo, licencias NL/FI, DOI, decisiones sobre CSV, licencia y PR de Dependabot).
 - ⚠️ Claves de Cloudflare pegadas en chats antiguos: deben revocarse (ya no se usan). También recordar rotar claves pegadas en chats si procede.
 

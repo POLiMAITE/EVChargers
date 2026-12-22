@@ -42,6 +42,7 @@ significa «sin cambios» si `ingestion_runs` muestra una captura correcta en es
 - **Suiza (OCPI):** ~1,8k EVSE de operadores sin estado en tiempo real (p. ej. EPO, AVI) están en el catálogo pero no en la capa dinámica. Precios sin IVA (OCPI).
 - **Reino Unido:** parcial (Eco-Movement, GRIDSERVE y Shell); char.gy desactivado (403) y Ubitricity pausado.
 - **España (DGT), Noruega, Suecia:** solo catálogo, sin estado.
+- **Austria (`at_econtrol`) y Polonia (`pl_eipa`):** las series empiezan el 22/12/2026. **Ubitricity (`uk_ubitricity`):** sin serie todavía (feed vacío el 22/12/2026); cuando arranque, un punto retirado desaparecerá en el barrido completo siguiente (hasta 24 h después). En Polonia, un estado antiguo se conserva tal como lo declara la fuente.
 - **Luxemburgo (`lu_chargy`):** la serie empieza el 22/12/2026. Solo la red Chargy (no es todo el país).
 - **Francia (`fr_irve`):** hasta el 22/12/2026 solo catálogo (base antigua de data.gouv.fr). Desde entonces, catálogo consolidado de transport.data.gouv.fr (ruptura de serie en el catálogo) y estado en vivo para parte de los puntos; `status` pasa a `UNKNOWN` si el dato declarado tiene más de 7 días. No distingue «cargando».
 - **Marca temporal:** `ts_utc` es el instante de la captura (tras la descarga), no del cambio; el error está acotado por ±½ cadencia. `src_ts_utc`, cuando existe, es el instante declarado por la fuente.

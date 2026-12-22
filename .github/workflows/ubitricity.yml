@@ -2,9 +2,11 @@ name: ubitricity
 # Reino Unido, Ubitricity: cambios cada 30 min (date_from) con un barrido completo diario; catalogo y tarifas una vez al dia.
 # Manual con `dry_run`: capturas reales sin escribir en el dataset (LOCAL_ONLY), para verificar.
 on:
-  schedule:
-    - cron: "3,33 * * * *"
-    - cron: "10 2 * * *"
+  # Programacion en pausa (2026-12-22): el feed devuelve 0 ubicaciones y 0 tarifas. Cuando vuelva a dar datos, probar con `dry_run`
+  # y descomentar:
+  # schedule:
+  #   - cron: "3,33 * * * *"
+  #   - cron: "10 2 * * *"
   workflow_dispatch:
     inputs:
       layer:

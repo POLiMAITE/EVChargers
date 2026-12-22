@@ -1,5 +1,10 @@
 # Changelog (más reciente arriba)
 
+## 2026-12-22 (Austria, Polonia y Ubitricity)
+- `at_econtrol`: DATEX II nacional (catálogo ~230 MB, estado ~90 MB), workflow `at.yml` cada 30 min. Prueba real: 42.878 puntos, 944 cambios en 10 min, ~2-3 MB/día almacenados. No se guardan los datos de contacto de operadores.
+- `pl_eipa`: exportación de lector de EIPA, workflow `pl.yml`. Prueba real: 15.287 puntos de catálogo y 15.459 con estado. Sin licencia declarada: se recoge pero no se publica en la web.
+- `uk_ubitricity`: fuente aparte con cambios por `date_from` y barrido completo diario (`ubitricity.yml`). **Sin capturas:** en la prueba el feed respondió 200 con 0 ubicaciones y 0 tarifas (el 16/12 daba 12.630 y 8), así que la programación queda en pausa. Un barrido completo vacío ya no anota la marca de sincronización.
+
 ## 2026-12-22 (Luxemburgo: red Chargy)
 - Fuente nueva `lu_chargy` (catálogo + estado): KML público de data.public.lu (CC0). La URL, que lleva una clave pública, se descubre en cada ejecución y no se guarda en el repositorio.
 - Captura local real: 1.917 conectores, 0 inválidos. Una segunda petición inmediata puede recibir un 429 (se reintenta con espera).

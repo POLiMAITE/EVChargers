@@ -50,6 +50,8 @@ class UkUbitricity(UkOcpi):
             extra = {"date_from": since.strftime("%Y-%m-%dT%H:%M:%SZ")}
         doc, r = self._load("dynamic", extra=extra)
         changes = self._statuses(doc)
+        if not delta and not changes:  # no se anota como hecho un barrido completo que no trae nada
+            raise ValueError("respuesta vacia")
         out = {**{k: tuple(v[:2]) for k, v in prev.items()}, **changes} if delta else changes
         if self.storage is not None:
             self.storage.put(SYNC_KEY, json.dumps({"since": now.isoformat(), "full": sync["full"] if delta else now.isoformat()}).encode())

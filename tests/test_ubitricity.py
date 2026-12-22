@@ -1,5 +1,7 @@
 from datetime import datetime, timedelta, timezone
 
+import pytest
+
 from connectors.uk_ubitricity.connector import UkUbitricity
 from core import cdc
 from core.schemas import STATUS
@@ -28,6 +30,15 @@ def test_completo_y_luego_solo_cambios(tmp_path, monkeypatch):
     cdc.write_cycle(st, c.name, c.country, second, "r2", t0 + timedelta(minutes=30))
     third = c.fetch_dynamic(t0 + timedelta(hours=25)).data   # toca barrido completo: B ya no existe
     assert seen[-1] is None and list(third) == ["A"]
+
+
+def test_completo_vacio_no_deja_marca(tmp_path, monkeypatch):
+    st, c = LocalStorage(str(tmp_path)), UkUbitricity()
+    monkeypatch.setattr(c, "_load", lambda kind, extra=None: ([], _R()))
+    c.storage = st
+    with pytest.raises(ValueError):
+        c.fetch_dynamic(datetime(2026, 12, 22, 10, 0, tzinfo=timezone.utc))
+    assert st.get("state/uk_ubitricity_sync.json") is None
 
 
 def test_usa_solo_su_feed():

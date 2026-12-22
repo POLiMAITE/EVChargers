@@ -33,6 +33,9 @@ docs/                  COUNTRIES.md (radar), UK_OPERATORS.md, KOREA_SETUP.md, EM
 | `es_nap` España (DGT) | estático (catálogo; lo sustituye REVE en el mapa) | — |
 | `fr_irve` Francia | estático + dinámico (parte de los puntos) | — |
 | `lu_chargy` Luxemburgo | estático + dinámico (solo red Chargy) | — |
+| `at_econtrol` Austria | estático + dinámico (cada 30 min, workflow `at`) | `AT_ECONTROL_API_KEY` |
+| `pl_eipa` Polonia | estático + dinámico (cada 30 min, workflow `pl`); no se muestra en la web | `PL_EIPA_TOKEN` |
+| `uk_ubitricity` Reino Unido | estático + dinámico + tarifas (workflow `ubitricity`, en pausa: feed vacío) | `UK_UBITRICITY_TOKEN` |
 | `uk_ocpi` Reino Unido (parcial) | dinámico + estático, feeds OCPI de operadores (hoy char.gy; el resto, por solicitud: [`docs/UK_OPERATORS.md`](docs/UK_OPERATORS.md)) | sí |
 | `kr_ev` Corea del Sur | **preparada, sin activar** (falta la clave gratuita de data.go.kr: [`docs/KOREA_SETUP.md`](docs/KOREA_SETUP.md)) | sí |
 

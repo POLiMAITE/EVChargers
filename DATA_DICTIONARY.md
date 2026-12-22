@@ -14,6 +14,10 @@ Los ficheros viven bajo la raíz del bucket (o `DATA_DIR`).
 | 5 | CHARGING | Cargando (solo fuentes OCPI/DATEX: NL, IE, FI, LT, DE, GB) |
 | 6 | OPERATIONAL | Operativo, SIN detalle de libre/ocupado/cargando (`es_reve`: la ruta masiva de REVE da un booleano; `fr_irve`: en servicio con ocupación «inconnu»). No equivale a AVAILABLE |
 
+**Austria (`at_econtrol`):** `evse_id` = id del `refillPoint` DATEX II; `status_raw` = estado DATEX (`blocked` = `OCCUPIED`; `inoperative`/`outOfOrder` = `OUT_OF_ORDER`; `planned`/`removed` = `UNKNOWN`).
+
+**Polonia (`pl_eipa`):** `evse_id` = `PL-EIPA-<id del punto>`; `status_raw` = `availability|status` (1|1 libre, 1|0 ocupado, 0|x fuera de servicio; vacío = sin estado). El instante de la fuente puede tener meses.
+
 **Luxemburgo (`lu_chargy`):** solo la red Chargy; cada conector es un EVSE (`LU-CHARGY-<id>`), `status_raw` = estado OCPP publicado; `OFFLINE` = `UNKNOWN`.
 
 **Francia (`fr_irve`):** `status_raw` = `etat_pdc|occupation_pdc`. Si el `horodatage` declarado tiene más de 7 días (o no se puede leer), `status` = `UNKNOWN` aunque `status_raw` diga `libre`. Si hay varias filas por punto, vale la más reciente. `src_ts_utc` = `horodatage` solo cuando trae huso horario.
