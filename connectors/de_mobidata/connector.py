@@ -23,6 +23,7 @@ PAUSE_S = 8.0  # medido: con pausas cortas la API devuelve 429 (ventana de uso m
 RETRY_429 = 8   # reintentos por pagina ante 429, con espera creciente (30 s, 60 s...)
 RETRY_TRANSIENT = 3  # reintentos por pagina ante 5xx o errores de red/timeout
 MAX_PAGES_PER_SOURCE = 200  # tope de seguridad (80k ubicaciones por fuente)
+DEADLINE_S = 100 * 60  # plazo total por barrido: GitHub mata el job a los 120 min SIN registrar nada (2026-12-22); fallar antes deja ok=False en ingestion_runs
 
 
 class DeMobidata(OcpiConnector):
@@ -61,9 +62,13 @@ class DeMobidata(OcpiConnector):
 
     def _load(self, kind):
         items, total_bytes, lat, last = [], 0, 0, None
+        start = time.monotonic()
         for uid in LIVE_SOURCES:
+            before = len(items)
             offset = 0
             for _ in range(MAX_PAGES_PER_SOURCE):
+                if time.monotonic() - start > DEADLINE_S:
+                    raise TimeoutError(f"barrido de Alemania por encima de {DEADLINE_S // 60} min (fuente {uid}, {len(items)} ubicaciones): se aborta sin escribir datos parciales")
                 r = self._page(uid, offset)
                 doc = json.loads(r.content)
                 items += doc.get("items") or []
@@ -75,6 +80,7 @@ class DeMobidata(OcpiConnector):
                     break
                 offset = nxt
                 time.sleep(PAUSE_S)
+            print(f"[de_mobidata] {uid}: {len(items) - before} ubicaciones ({time.monotonic() - start:.0f} s acumulados)", flush=True)
             time.sleep(PAUSE_S)
         last.content = b"x" * total_bytes  # el llamador solo usa len(content): bytes totales descargados
         last.latency_ms = lat

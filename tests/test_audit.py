@@ -426,3 +426,17 @@ def test_aislados_exime_laponia_y_melilla_y_es_rapido():
     t = time.time()
     m = isolated_mask(base + [(70.08, 27.89), (35.28, -2.94), (45.58, -4.86)])
     assert m[-3:] == [False, False, True] and not any(m[:-3]) and time.time() - t < 5
+
+
+def test_alemania_aborta_con_error_registrable_antes_del_timeout_de_actions(monkeypatch):
+    """2026-12-22: un barrido atascado hasta los 120 min se cancelaba sin dejar rastro en ingestion_runs."""
+    from connectors.de_mobidata import connector as D
+    clock = iter([0.0, 10.0, D.DEADLINE_S + 5.0, D.DEADLINE_S + 10.0])
+    monkeypatch.setattr(D.time, "monotonic", lambda: next(clock, D.DEADLINE_S + 10.0))
+    monkeypatch.setattr(D.time, "sleep", lambda s: None)
+
+    class R:
+        content, latency_ms = b'{"items": [{"id": 1}], "next_offset": 400}', 1
+    monkeypatch.setattr(D.DeMobidata, "_page", lambda self, uid, offset: R())
+    with pytest.raises(TimeoutError, match="sin escribir datos parciales"):
+        D.DeMobidata()._load("dynamic")

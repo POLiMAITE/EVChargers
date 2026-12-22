@@ -1,5 +1,9 @@
 # Changelog (más reciente arriba)
 
+## 2026-12-22 (Alemania: captura atascada hasta el timeout de 2 h)
+- **Incidente:** la ejecución `dynamic-slow` del 2026-12-22 13:26 superó el máximo de 120 min y GitHub la canceló **sin registrar nada** en `ingestion_runs` (normal: 40–50 min; ya había habido una de 116 min). Alemania quedó ~5 h sin captura.
+- **Cambio:** `connectors/de_mobidata` tiene un plazo interno de **100 min** por barrido: al superarlo lanza `TimeoutError` (queda `ok=False` en `ingestion_runs`, sin escribir datos parciales) y ahora imprime el progreso por fuente (ubicaciones y segundos) para saber dónde se atasca. Causa raíz [sin determinar]: con la traza nueva se verá si es el límite de uso (429) o una fuente concreta. Test en `tests/test_audit.py`.
+
 ## 2026-12-22 (Web: series indistinguibles y salto al cargar en móvil)
 - **Gráfica «Evolución»:** con 8 fuentes en vivo, color y trazo se asignaban con `índice % 7`, así que **Reino Unido repetía el estilo de Países Bajos** (dos líneas azules continuas). Ahora hay 10 combinaciones (colores `--c8`–`--c10` en claro y oscuro, contraste ≥ 3:1, y trazos nuevos).
 - **Carga en móvil:** al entrar sin `#` se añadía `#resumen` a la URL y el navegador saltaba a la sección, tapando el título (scroll 61 px). Ya no se añade el `#` en la carga inicial y los enlaces compartidos a una pestaña empiezan arriba.
