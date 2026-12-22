@@ -1,5 +1,10 @@
 # Changelog (más reciente arriba)
 
+## 2026-12-22 (Web: series indistinguibles y salto al cargar en móvil)
+- **Gráfica «Evolución»:** con 8 fuentes en vivo, color y trazo se asignaban con `índice % 7`, así que **Reino Unido repetía el estilo de Países Bajos** (dos líneas azules continuas). Ahora hay 10 combinaciones (colores `--c8`–`--c10` en claro y oscuro, contraste ≥ 3:1, y trazos nuevos).
+- **Carga en móvil:** al entrar sin `#` se añadía `#resumen` a la URL y el navegador saltaba a la sección, tapando el título (scroll 61 px). Ya no se añade el `#` en la carga inicial y los enlaces compartidos a una pestaña empiezan arriba.
+- Verificado en navegador con los datos publicados (7 líneas visibles, 7 estilos distintos; scroll 0); `axe` sobre la web publicada: 0 violaciones, sin errores JS en 3 idiomas × escritorio/móvil. Tests: 2 nuevos en `tests/test_site.py`.
+
 ## 2026-12-22 (Suiza: el catálogo de la API del BFE crece y el conector fallaba en algunos ciclos)
 - **Incidente (2026-12-21 ~15:46 → 2026-12-22 ~16:00 UTC):** 7 de 28 ejecuciones de `dynamic-15min` con fallo de `ch_ichtanke` (75 de 92 capturas correctas en 24 h; stale máximo ~1 h; sin pérdida de datos ya guardados). Dos causas: (1) el catálogo pasó de 11.924 a **18.487 EVSE** (4.632 → 10.229 ubicaciones) al conectarse más operadores al BFE y la cobertura de estado (67 %) bajó del umbral del 70 %, que dependía del tamaño del catálogo; (2) con más actualizaciones por hora el cursor `date_from` (con solape de 1 h) retrocedía y se agotaban las 12 páginas.
 - **Cambio:** solape del cursor de **1 h → 5 min** (el feed va ordenado por recepción y `last_updated ≤ recepción`, así que `max(last_updated)` no salta registros), tope de 20 páginas, y `MIN_COVERAGE` 0,7 → 0,3 como simple cordura (la protección frente a feeds parciales es la del CDC: 50 % del estado anterior). Verificado con la API real: 15.262 EVSE con estado (83 % del catálogo) en 18 s. Tests nuevos (cursor con >5000 actualizaciones/hora, cobertura baja por operadores sin tiempo real).

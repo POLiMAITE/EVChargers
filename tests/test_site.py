@@ -285,3 +285,23 @@ def test_estado_compartible_en_la_url_y_boton_de_enlace():
         assert t in app, t
     assert 'id="share"' in html and "new URLSearchParams(location.search).get(\"lang\")" in js and "window.syncUrl" in js
     assert "Number.isFinite" in app and "STATE_KEYS.includes" in app  # los valores de la URL se validan: nunca se fia de ellos
+
+
+def test_las_series_de_evolucion_tienen_estilos_distintos_para_todas_las_fuentes_en_vivo():
+    """2026-12-22: con `% 7` la 8.a fuente (Reino Unido) repetia color y trazo de la 1.a (Paises Bajos)."""
+    from jobs.build_site import SOURCES
+    js = (SITE / "app.js").read_text(encoding="utf-8")
+    dashes = re.search(r"EV_DASH=\[([^\]]*)\]", js).group(1).split(",")
+    n = len(dashes)
+    assert n >= sum(1 for v in SOURCES.values() if v[2])                      # cabe cada fuente en vivo
+    assert f'"--c"+(idx(id)%{n}+1)' in js and f"EV_DASH[idx(id)%{n}]" in js
+    for block in (CSS.split("--c1:")[1:]):                                    # claro y los dos bloques oscuros
+        assert all(f"--c{i}:" in ("--c1:" + block.split("}")[0]) for i in range(1, n + 1))
+
+
+def test_colores_de_series_nuevos_con_contraste_3_a_1():
+    for surface, block in (("#ffffff", 0), ("#111b2e", 1)):
+        line = CSS.split("--c1:")[block + 1].split("}")[0]
+        for name in ("c8", "c9", "c10"):
+            color = re.search(rf"--{name}:(#[0-9a-f]{{6}});", line).group(1)
+            assert _contrast(color, surface) >= 3, (name, color, surface)

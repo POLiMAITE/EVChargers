@@ -243,7 +243,7 @@ function lineChart(boxId,tipId,series,field,colors){
   box.append(svg);if(hadFocus)hit.focus();
   if(data.length>=2){const lg=el("div",{class:"legend"});data.forEach(s=>{const sp=el("span");sp.append(el("span",{class:"key",style:keyCss(s)}),s.name);lg.append(sp)});box.append(lg)}
 }
-const EV_METRICS=[["use",d=>d.charging+d.occupied],["free",d=>d.available],["ooo",d=>d.out_of_order]],EV_DASH=["","7 3","2 3","8 3 2 3","","7 3","2 3"];
+const EV_METRICS=[["use",d=>d.charging+d.occupied],["free",d=>d.available],["ooo",d=>d.out_of_order]],EV_DASH=["","7 3","2 3","8 3 2 3","","7 3","2 3","12 4","4 2","12 3 2 3"]; // 10 estilos color+trazo (antes 7: la 8.a fuente repetia el de la 1.a)
 let evMetric="use",evSel=null;
 const evOk=(s,m)=>s.live&&s.evse_total&&SER[s.id]&&(m==="ooo"||!s.operational_only);
 function charts(){const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
@@ -251,7 +251,7 @@ function charts(){const css=n=>getComputedStyle(document.documentElement).getPro
   const mb=document.getElementById("evMetric"),sb=document.getElementById("evSeries");mb.textContent="";sb.textContent="";
   const keep=k=>{const e=document.querySelector(`[data-k="${k}"]`);if(e)e.focus()};
   EV_METRICS.forEach(([m])=>{const b=el("button",{class:"chip",type:"button","aria-pressed":m===evMetric,"data-k":"m-"+m,text:tt("m."+m)});b.onclick=()=>{evMetric=m;charts();keep("m-"+m)};mb.append(b)});
-  const idx=id=>live.findIndex(s=>s.id===id),col=id=>css("--c"+(idx(id)%7+1)),dash=id=>EV_DASH[idx(id)%7];
+  const idx=id=>live.findIndex(s=>s.id===id),col=id=>css("--c"+(idx(id)%10+1)),dash=id=>EV_DASH[idx(id)%10];
   const keyBg=id=>dash(id)?`background:repeating-linear-gradient(90deg,${col(id)} 0 5px,transparent 5px 8px)`:`background:${col(id)}`;
   live.forEach(s=>{const ok=evOk(s,evMetric),on=ok&&evSel.has(s.id),a={class:"chip",type:"button","aria-pressed":on,"data-k":"s-"+s.id};
     if(!ok){a["aria-disabled"]="true";a.title=tt("ev.na")}
@@ -312,16 +312,17 @@ function locate(){const b=document.getElementById("locate"),m=document.getElemen
     b.disabled=true;navigator.geolocation.getCurrentPosition(pos=>{b.disabled=false;m.textContent="";if(map)map.flyTo({center:[pos.coords.longitude,pos.coords.latitude],zoom:11})},()=>{b.disabled=false;m.textContent=tt("geo.fail")},{timeout:10000,maximumAge:600000})}}
 document.addEventListener("click",e=>{if(e.target.closest&&e.target.closest("#toTable"))setTimeout(()=>document.getElementById("tableCard")?.focus(),0)});
 const TABS=["resumen","mapa","evolucion","calidad","datos"],TAB_ALIAS={patron:"evolucion",tablecard:"datos"};
-function showTab(id,focus){if(!TABS.includes(id))id="resumen";
+function showTab(id,focus,initial){if(!TABS.includes(id))id="resumen";
   TABS.forEach(t=>{const on=t===id,pn=document.getElementById(t),b=document.getElementById("tab-"+t);pn.hidden=!on;b.setAttribute("aria-selected",on);b.tabIndex=on?0:-1});
   if(id==="mapa"&&map)setTimeout(()=>map.resize(),0);
   if(id==="evolucion"&&SUM)charts();
-  if(location.hash!=="#"+id)history.replaceState(null,"",location.pathname+location.search+"#"+id);
+  if(!(initial&&!location.hash)&&location.hash!=="#"+id)history.replaceState(null,"",location.pathname+location.search+"#"+id); // sin hash al entrar no se anade: el navegador saltaba a la seccion y tapaba el titulo
   if(focus)document.getElementById("tab-"+id).focus()}
 function initTabs(){const fromHash=()=>{const h=location.hash.slice(1).toLowerCase();return TABS.includes(h)?h:(TAB_ALIAS[h]||"resumen")};
   TABS.forEach((t,i)=>{const b=document.getElementById("tab-"+t);b.onclick=()=>showTab(t);
     b.onkeydown=e=>{const k=e.key;let n=null;if(k==="ArrowRight")n=(i+1)%TABS.length;else if(k==="ArrowLeft")n=(i-1+TABS.length)%TABS.length;else if(k==="Home")n=0;else if(k==="End")n=TABS.length-1;if(n!==null){e.preventDefault();showTab(TABS[n],true)}}});
-  window.addEventListener("hashchange",()=>showTab(fromHash()));showTab(fromHash())}
+  window.addEventListener("hashchange",()=>showTab(fromHash()));showTab(fromHash(),false,true);
+  if(TABS.includes(location.hash.slice(1)))window.addEventListener("load",()=>setTimeout(()=>scrollTo(0,0),0),{once:true})} // enlace compartido a una pestana: empezar arriba
 initTabs();
 let rzT=null;window.addEventListener("resize",()=>{clearTimeout(rzT);rzT=setTimeout(()=>{if(SUM&&!document.getElementById("evolucion").hidden)charts()},200)});
 initFPanel();
