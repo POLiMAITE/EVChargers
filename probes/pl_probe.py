@@ -23,6 +23,18 @@ def _keys(rows):
     return ", ".join(sorted(out))
 
 
+def shape(x, path, out, depth=0):
+    """Rutas de claves -> tipos (nunca valores)."""
+    if isinstance(x, dict) and depth < 4:
+        for k, v in x.items():
+            shape(v, f"{path}.{k}" if path else k, out, depth + 1)
+    elif isinstance(x, list) and depth < 4:
+        for v in x[:3]:
+            shape(v, path + "[]", out, depth + 1)
+    else:
+        out.setdefault(path, set()).add(type(x).__name__)
+
+
 def main() -> int:
     key = os.getenv("PL_EIPA_TOKEN", "").strip()
     if not key:
@@ -30,7 +42,7 @@ def main() -> int:
         return 1
     ids = set()
     with httpx.Client(timeout=180, follow_redirects=True, headers={"User-Agent": UA, "Accept": "application/json"}) as c:
-        for resource in ("dynamic", "point"):
+        for resource in ("station", "pool", "operator"):
             try:
                 r = c.get(f"{BASE}{resource}/{key}")
             except httpx.HTTPError as e:
@@ -49,6 +61,14 @@ def main() -> int:
                 print("[pl_probe]   forma inesperada; claves:", ", ".join(sorted(d))[:200] if isinstance(d, dict) else type(d).__name__)
                 return 4
             print(f"[pl_probe]   generated={d.get('generated') if isinstance(d, dict) else None} | registros={len(rows)} | campos: {_keys(rows)}")
+            out: dict = {}
+            for row in rows[:500]:
+                shape(row, "", out)
+            for k, t in sorted(out.items()):
+                print(f"[pl_probe]   {k}: {sorted(t)}")
+            if resource != "point":
+                time.sleep(3)
+                continue
             if resource == "dynamic":
                 ids = {x.get("point_id") or x.get("id") for x in rows if isinstance(x, dict)}
                 st = [x.get("status") for x in rows if isinstance(x, dict) and isinstance(x.get("status"), dict)]
