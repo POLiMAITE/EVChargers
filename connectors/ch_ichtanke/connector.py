@@ -26,13 +26,15 @@ HEADERS = {"Accept": "application/json"}
 LOC_PAGE = 1000          # maximo permitido por la API en /locations
 MAX_LOC_PAGES = 20       # tope de seguridad por recurso paginado (2026-12-19: 5 paginas de ubicaciones, 4 de tarifas)
 STATUS_PAGE = 5000       # maximo permitido en /status
-MAX_STATUS_PAGES = 12    # tope de seguridad (~12k EVSE: 3 paginas)
+MAX_STATUS_PAGES = 20    # tope de seguridad (2026-12-22: ~12,5k EVSE con estado = 3-4 paginas; el catalogo sigue creciendo)
 STATUS_EPOCH = "2020-01-01T00:00:00Z"
-STATUS_OVERLAP = timedelta(hours=1)  # /status filtra por instante de RECEPCION; last_updated puede ir algo por detras
-# Fraccion minima de EVSE del catalogo con estado; por debajo el barrido se rechaza (parcial). Medido el 2026-12-19: ~85 % (10.099 de
-# 11.924); el resto son operadores sin estado en tiempo real (p. ej. EPO, AVI), que no entran en la capa dinamica (no se usa el estado
-# embebido de /locations, desactualizado). Perder una pagina de /status (5000) dejaria la cobertura en ~43 %.
-MIN_COVERAGE = 0.7
+# /status va ordenado por instante de RECEPCION y last_updated <= recepcion, asi que date_from = max(last_updated) de la pagina no se salta nada; el solape es solo
+# un margen. Con 1 h (version inicial) el cursor retrocedia cuando habia >5000 actualizaciones/h y se agotaban las paginas (2026-12-21/22: 'mas de 12 paginas')
+STATUS_OVERLAP = timedelta(minutes=5)
+# Fraccion minima de EVSE del catalogo con estado: solo una comprobacion de cordura. NO es la proteccion frente a feeds parciales (eso es PartialFeedError del CDC,
+# 50 % del estado anterior): el catalogo crece al conectarse operadores sin estado en tiempo real (11.924 -> 18.487 EVSE el 2026-12-21; cobertura 85 % -> 67 %)
+# y un umbral relativo al catalogo rechazaba capturas sanas.
+MIN_COVERAGE = 0.3
 
 
 def _ts(s: str) -> datetime:

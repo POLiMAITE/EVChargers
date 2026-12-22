@@ -66,7 +66,7 @@ def test_dinamico_cruza_status_con_catalogo_pagina_por_cursor_y_deduplica(monkey
     assert [c for c in calls if c[0] == "locations"][1][1]["offset"] == 1    # sigue desde lo realmente recibido
     status_calls = [c[1] for c in calls if c[0] == "status"]
     assert status_calls[0]["date_from"] == C.STATUS_EPOCH
-    assert status_calls[1]["date_from"] == "2026-12-19T08:30:00Z"            # max(last_updated) - 1 h de solape
+    assert status_calls[1]["date_from"] == "2026-12-19T09:25:00Z"            # max(last_updated) - 5 min de solape
 
 
 def test_cobertura_baja_se_rechaza_como_parcial(monkeypatch):
@@ -99,7 +99,7 @@ def test_cursor_que_no_avanza_aborta_en_vez_de_buclar(monkeypatch):
     calls = _patch(monkeypatch, locs, [[st("L1", "u1", "AVAILABLE", "2020-01-01T00:30:00Z")]] * 3, status_page=1)
     with pytest.raises(ValueError, match="no avanza"):
         C.ChIchTankeStrom().fetch_dynamic()
-    assert sum(1 for c in calls if c[0] == "status") == 1
+    assert sum(1 for c in calls if c[0] == "status") == 2   # la 1.a pagina avanza el cursor (00:30 - 5 min); la 2.a devuelve lo mismo y se detecta
 
 
 def test_estatico_pais_de_la_fuente_y_texto_limpio(monkeypatch):
@@ -145,3 +145,26 @@ def test_tarifas_se_paginan_y_se_normalizan(monkeypatch):
     assert (a["tariff_id"], a["party_id"], a["currency"], a["price_energy_kwh"], a["price_time_h"], a["has_time_windows"]) == ("1459", "360", "CHF", 0.5, 4.44, True)
     assert (b["currency"], b["price_flat"], b["price_energy_kwh"]) == ("EUR", 2.0, None)  # moneda extranjera se conserva; nada se inventa
     assert a.get("tax_included") is None and '"vat":8.1' in a["elements_json"]               # el IVA queda en elements_json (precio OCPI sin IVA)
+
+
+def test_cobertura_se_mide_con_umbral_bajo_porque_el_catalogo_crece_con_operadores_sin_tiempo_real(monkeypatch):
+    """2026-12-21: catalogo 18.487 EVSE y 12.4k con estado (67 %) se rechazaba con el umbral de 0,7."""
+    locs = [[loc("L1", [evse(f"u{i}", f"CH*AAA*E{i}") for i in range(10)])]]
+    pages = [[st("L1", f"u{i}", "AVAILABLE", "2026-12-19T09:00:00Z") for i in range(6)]]   # 60 % con estado
+    _patch(monkeypatch, locs, pages, status_page=100)
+    f = C.ChIchTankeStrom().fetch_dynamic()
+    assert len(f.data) == 6 and f.notes["evse_catalogo"] == 10
+
+
+def test_el_cursor_avanza_aunque_haya_mas_de_5000_actualizaciones_por_hora(monkeypatch):
+    """Con solape de 1 h el cursor retrocedia y se agotaban las paginas; con 5 min cada pagina avanza."""
+    monkeypatch.setattr(C, "STATUS_PAGE", 2)
+    locs = [[loc("L1", [evse(f"u{i}", f"CH*AAA*E{i}") for i in range(6)])]]
+    # 3 paginas de 2 registros dentro de la misma hora (09:00-09:50): con 1 h de solape el 2.o cursor seria < al 1.o
+    pages = [[st("L1", "u0", "AVAILABLE", "2026-12-19T09:00:00Z"), st("L1", "u1", "AVAILABLE", "2026-12-19T09:20:00Z")],
+             [st("L1", "u2", "AVAILABLE", "2026-12-19T09:30:00Z"), st("L1", "u3", "CHARGING", "2026-12-19T09:40:00Z")],
+             [st("L1", "u4", "AVAILABLE", "2026-12-19T09:50:00Z")]]
+    calls = _patch(monkeypatch, locs, pages, status_page=2)
+    f = C.ChIchTankeStrom().fetch_dynamic()
+    assert sorted(f.data) == [f"CH*AAA*E{i}" for i in range(5)]
+    assert [c[1]["date_from"] for c in calls if c[0] == "status"] == [C.STATUS_EPOCH, "2026-12-19T09:15:00Z", "2026-12-19T09:35:00Z"]
