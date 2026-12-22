@@ -31,7 +31,7 @@ docs/                  COUNTRIES.md (radar), UK_OPERATORS.md, KOREA_SETUP.md, EM
 | `de_bnetza` Alemania (registro de la Bundesnetzagentur) | solo estático (semanal) | n/a (catálogo, ~214k puntos) |
 | `es_reve` España (Mapa REVE, Red Eléctrica) | dinámico (2 barridos/h) + estático (diario) | no (solo operativo / fuera de servicio) |
 | `es_nap` España (DGT) | estático (catálogo; lo sustituye REVE en el mapa) | — |
-| `fr_irve` Francia | estático | — |
+| `fr_irve` Francia | estático + dinámico (parte de los puntos) | — |
 | `uk_ocpi` Reino Unido (parcial) | dinámico + estático, feeds OCPI de operadores (hoy char.gy; el resto, por solicitud: [`docs/UK_OPERATORS.md`](docs/UK_OPERATORS.md)) | sí |
 | `kr_ev` Corea del Sur | **preparada, sin activar** (falta la clave gratuita de data.go.kr: [`docs/KOREA_SETUP.md`](docs/KOREA_SETUP.md)) | sí |
 

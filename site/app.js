@@ -173,7 +173,7 @@ function paint(){if(!map||!map.getLayer("pt"))return;
   /* sin datos = anillo hueco (relleno casi transparente + borde grueso); en modo potencia no aplica */
   map.setPaintProperty("pt","circle-opacity",colorMode==="power"?1:["match",["get","st"],"nodata",.12,1])}
 function features(){const f=[];for(const p of PTS){if(activeCountry!=="ALL"&&String(p[2])!==activeCountry)continue;const st=stateOf(p);if(!activeStates.has(st))continue;
-  f.push({type:"Feature",geometry:{type:"Point",coordinates:[p[1],p[0]]},properties:{st,src:p[2],tot:p[3],av:p[4],chg:p[5],occ:p[6],ooo:p[7],unk:p[8],kw:p[9]}})}return{type:"FeatureCollection",features:f}}
+  f.push({type:"Feature",geometry:{type:"Point",coordinates:[p[1],p[0]]},properties:{st,src:p[2],tot:p[3],av:p[4],chg:p[5],occ:p[6],ooo:p[7],unk:p[8],kw:p[9],lv:p[10]}})}return{type:"FeatureCollection",features:f}}
 function initMap(){
   try{
     if(typeof maplibregl==="undefined")throw new Error("maplibre no disponible");
@@ -200,7 +200,7 @@ function initMap(){
       const line=(n,v)=>box.append(el("div",{text:`${n}: ${v}`}));
       line(tt("pp.points"),p.tot);
       if(s.live&&s.operational_only){line(tt("lbl.op"),p.unk);line(tt("lbl.ooo"),p.ooo);line(tt("pp.state"),tt("pp.stateop"));line(tt("pp.last"),ago(s.last_capture_utc)||"—")}
-      else if(s.live){line(tt("lbl.free"),p.av);line(s.has_charging?tt("lbl.chg"):tt("lbl.occ"),s.has_charging?p.chg:(+p.occ+ +p.chg));if(s.has_charging&&p.occ>0)line(tt("pp.blocked"),p.occ);line(tt("lbl.ooo"),p.ooo);if(p.unk>0)line(tt("lbl.unk"),p.unk);line(tt("pp.last"),ago(s.last_capture_utc)||"—")}
+      else if(s.live&&p.lv){line(tt("lbl.free"),p.av);line(s.has_charging?tt("lbl.chg"):tt("lbl.occ"),s.has_charging?p.chg:(+p.occ+ +p.chg));if(s.has_charging&&p.occ>0)line(tt("pp.blocked"),p.occ);line(tt("lbl.ooo"),p.ooo);if(p.unk>0)line(tt("lbl.unk"),p.unk);line(tt("pp.last"),ago(s.last_capture_utc)||"—")}
       else line(tt("pp.state"),tt("pp.nolive"));
       if(p.kw>0)line(tt("pp.power"),`${p.kw} kW (${tt(p.kw<=22?"pw.slow":p.kw<=50?"pw.semi":p.kw<=150?"pw.fast":"pw.ultra")})`);
       new maplibregl.Popup({closeButton:true}).setLngLat(e.features[0].geometry.coordinates).setDOMContent(box).addTo(map)});

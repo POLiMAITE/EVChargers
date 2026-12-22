@@ -41,7 +41,8 @@ significa «sin cambios» si `ingestion_runs` muestra una captura correcta en es
 - **Alemania:** subconjunto con tiempo real (14 fuentes de MobiData BW), captura cada 3 h.
 - **Suiza (OCPI):** ~1,8k EVSE de operadores sin estado en tiempo real (p. ej. EPO, AVI) están en el catálogo pero no en la capa dinámica. Precios sin IVA (OCPI).
 - **Reino Unido:** parcial (Eco-Movement, GRIDSERVE y Shell); char.gy desactivado (403) y Ubitricity pausado.
-- **Francia, España (DGT), Noruega, Suecia:** solo catálogo, sin estado.
+- **España (DGT), Noruega, Suecia:** solo catálogo, sin estado.
+- **Francia (`fr_irve`):** hasta el 22/12/2026 solo catálogo (base antigua de data.gouv.fr). Desde entonces, catálogo consolidado de transport.data.gouv.fr (ruptura de serie en el catálogo) y estado en vivo para parte de los puntos; `status` pasa a `UNKNOWN` si el dato declarado tiene más de 7 días. No distingue «cargando».
 - **Marca temporal:** `ts_utc` es el instante de la captura (tras la descarga), no del cambio; el error está acotado por ±½ cadencia. `src_ts_utc`, cuando existe, es el instante declarado por la fuente.
 
 ## 3. Antes de congelar la versión para el estudio (Freeze)

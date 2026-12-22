@@ -1,5 +1,10 @@
 # Changelog (más reciente arriba)
 
+## 2026-12-22 (Francia: catálogo nuevo y estado en vivo)
+- `fr_irve` pasa a las consolidaciones de `transport.data.gouv.fr` (la base antigua de data.gouv.fr deja de actualizarse el 2027-01-01): catálogo en streaming (182.294 puntos) y **estado en vivo** (125.667 puntos) cada ~15 min.
+- Estado: `status_raw` = `etat_pdc|occupation_pdc`; lo que lleva más de 7 días sin actualizarse es `UNKNOWN` (~19 %); no distingue «cargando».
+- Web: Francia cuenta como fuente en vivo; los puntos sin estado siguen en el mapa como «sin datos en vivo» (`PARTIAL_LIVE`). Tests en `tests/test_fr.py`.
+
 ## 2026-12-22 (Fuentes sin correo: Austria y Polonia ya accesibles; Francia en vivo y Luxemburgo; aviso de Francia)
 Sondas de **una petición por fichero** (nada en bucle, sin implementar todavía):
 - **Austria — corrige lo dicho antes (no hacía falta pedir documentación):** con la clave y el `Referer` propios, `…/charge/1.0/datex2/v3.5/energy-infrastructure-table-publication` (catálogo, 233 MB de XML) y `…-status-publication` (estado, 92 MB) devuelven todo el país: **42.878 puntos**, estados `available` 31.730, `charging` 4.872, `unknown` 2.799, `inoperative` 1.589, `outOfOrder` 1.502, `blocked` 372; **100 % de los ids de estado casan con el catálogo**; incluye precios. Rutas vistas en el proyecto público ev-map. Exige streaming y workflow propio. Atribución: «Datenquelle: E-Control».

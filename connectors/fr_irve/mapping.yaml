@@ -1,0 +1,16 @@
+# status_raw = "etat_pdc|occupation_pdc" (dinamico IRVE). Fuera de servicio manda sobre la ocupacion declarada.
+# En servicio sin ocupacion conocida = OPERATIONAL (no equivale a libre). Lo no listado es UNKNOWN.
+status:
+  "en_service|libre": AVAILABLE
+  "en_service|occupe": OCCUPIED
+  "en_service|reserve": RESERVED
+  "en_service|inconnu": OPERATIONAL
+  "en_service|": OPERATIONAL
+  "hors_service|libre": OUT_OF_ORDER
+  "hors_service|occupe": OUT_OF_ORDER
+  "hors_service|reserve": OUT_OF_ORDER
+  "hors_service|inconnu": OUT_OF_ORDER
+  "hors_service|": OUT_OF_ORDER
+  "inconnu|libre": AVAILABLE
+  "inconnu|occupe": OCCUPIED
+  "inconnu|reserve": RESERVED

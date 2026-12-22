@@ -39,7 +39,7 @@ SOURCES = {  # nombre mostrado, pais, tiene_estado_en_vivo, distingue_CHARGING
     "ch_ichtanke": ("Suiza", "CH", True, True),  # OCPI desde 2026-12-19 (antes OICP: solo Occupied)
     "es_reve": ("España (REVE)", "ES", True, False),
     "es_nap": ("España (catálogo DGT)", "ES", False, False),
-    "fr_irve": ("Francia", "FR", False, False),
+    "fr_irve": ("Francia", "FR", True, False),  # estado en vivo solo en parte del catalogo (PARTIAL_LIVE)
     "no_nobil": ("Noruega", "NO", False, False),
     "se_nobil": ("Suecia", "SE", False, False),
     "uk_ocpi": ("Reino Unido (parcial)", "GB", True, True),  # agregador propio de feeds OCPI de operadores; oculto mientras no tenga datos
@@ -47,13 +47,14 @@ SOURCES = {  # nombre mostrado, pais, tiene_estado_en_vivo, distingue_CHARGING
 }
 HIDE_IF_EMPTY = {"kr_ev", "uk_ocpi", "no_nobil", "se_nobil"}
 ST = S.STATUS
+PARTIAL_LIVE = {"fr_irve"}  # el catalogo es mas amplio que el estado en vivo: el resto de puntos sigue en el mapa como "sin datos en vivo"
 OPERATIONAL_ONLY = {"es_reve"}  # solo informan operativo / fuera de servicio (sin libre/ocupado/cargando)
 # Fuentes que empezaron a distinguir CHARGING en una fecha: antes de ella `charging`=0 solo porque la fuente no lo informaba (no es 0 % real).
 # El patron semanal de `charging` las ignora anteriores a esa fecha; no se mezclan regimenes distintos en la misma celda.
 CHARGING_SINCE = {"ch_ichtanke": "2026-12-19"}
 # Huso horario de cada fuente: el patron semanal se agrupa por dia de la semana y hora LOCAL (con horario de verano), no UTC
 SOURCE_TZ = {"nl_ndw": "Europe/Amsterdam", "ie_tii": "Europe/Dublin", "fi_digitraffic": "Europe/Helsinki", "lt_vialietuva": "Europe/Vilnius",
-             "de_mobidata": "Europe/Berlin", "ch_ichtanke": "Europe/Zurich", "es_reve": "Europe/Madrid", "uk_ocpi": "Europe/London", "kr_ev": "Asia/Seoul"}
+             "de_mobidata": "Europe/Berlin", "ch_ichtanke": "Europe/Zurich", "es_reve": "Europe/Madrid", "fr_irve": "Europe/Paris", "uk_ocpi": "Europe/London", "kr_ev": "Asia/Seoul"}
 CADENCE_MIN = {"de_mobidata": 180, "es_reve": 30, "kr_ev": 120, "uk_ocpi": 30}  # cadencia nominal en minutos (por defecto 15)
 
 
@@ -265,11 +266,12 @@ def build(storage, out: Path, now: datetime | None = None):
             for r in rows or []:
                 if not coord_ok(cc, r["lat"], r["lon"]):
                     continue  # coordenadas ausentes o fuera del pais (errores de la fuente; datos antiguos ya guardados)
-                key = (round(r["lat"], 4), round(r["lon"], 4))
-                g = grp.setdefault(key, [r["lat"], r["lon"], 0, 0, 0, 0, 0, 0, 0.0])  # tot,av,chg,occ,ooo,unk,kw
                 st = state.get(r["evse_id"])
-                if live and st is None:
+                has_live = live and st is not None
+                if live and st is None and not (src in PARTIAL_LIVE and state):
                     continue  # EVSE retirado/no operativo
+                key = (round(r["lat"], 4), round(r["lon"], 4), has_live)
+                g = grp.setdefault(key, [r["lat"], r["lon"], 0, 0, 0, 0, 0, 0, 0.0])  # tot,av,chg,occ,ooo,unk,kw
                 g[2] += 1
                 if st:
                     s = st[0]
@@ -279,13 +281,13 @@ def build(storage, out: Path, now: datetime | None = None):
                     elif s == ST["OUT_OF_ORDER"]: g[6] += 1
                     else: g[7] += 1
                 g[8] = max(g[8], r["max_power_kw"] or 0)
-            for g in grp.values():
+            for key, g in grp.items():
                 if g[2]:
                     points.append([round(g[0], 5), round(g[1], 5), idx, g[2], g[3], g[4], g[5], g[6], g[7],
-                                   round(g[8], 1), 1 if live else 0])
+                                   round(g[8], 1), 1 if key[2] else 0])
             if not live:
                 entry["evse_total"] = sum(g[2] for g in grp.values())
-            entry["stations"] = sum(1 for g in grp.values() if g[2])
+            entry["stations"] = len({k[:2] for k, g in grp.items() if g[2]})
             summary["sources"].append(entry)
         except Exception as e:
             del summary["sources"][n_sources:], points[n_points:]
