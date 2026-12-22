@@ -60,7 +60,8 @@ REVE: API externa v1 (`https://www.mapareve.es/api/external/v1`, cabecera `x-api
 - ⚠️ Suiza: el feed OICP antiguo se vació el 2026-12-18 (~29 h sin captura hasta la migración). Ruptura de serie y hueco documentados en `docs/CHANGELOG.md` (2026-12-19). Tras el despliegue hay que lanzar UNA vez `gh workflow run dynamic.yml -f force_keyframe=true -f sources=ch_ichtanke` y comprobar que `ch_ichtanke` vuelve a `ok` en `python -m tools.health`.
 - ✅ Reino Unido: desde 2026-12-19 `uk_ocpi` cuenta su presupuesto 4/h por (fuente, capa) (`budget_per_layer`); antes las tarifas diarias se perdían por chocar con los barridos dinámicos. Comprobar en los próximos días que `uk_ocpi/tariffs` vuelve a capturarse a diario.
 - ✅ Francia (`fr_irve`, 2026-12-22): catálogo consolidado nuevo y estado en vivo de ~125.000 puntos (parte del catálogo; >7 días sin actualizar = `UNKNOWN`).
-- ⏳ En implementación (2026-12-22): Luxemburgo, Austria, Polonia y Ubitricity.
+- ✅ Luxemburgo (`lu_chargy`, 2026-12-22): red Chargy, ~1.900 conectores, catálogo y estado en vivo (CC0, sin clave).
+- ⏳ En implementación (2026-12-22): Austria, Polonia y Ubitricity.
 - ℹ️ Copia de seguridad: `python -m jobs.backup` ya verifica integridad y lectura (ver `docs/BACKUP.md`); falta el destino offsite cifrado y la tarea programada (propietario).
 - ⏳ Corea (`kr_ev`) preparada sin clave; `char.gy` desactivado en `uk_ocpi/feeds.yaml` (403 a IP de GitHub); **Ubitricity** preparado en `uk_ocpi/feeds.yaml` (`enabled: false`, `UK_UBITRICITY_TOKEN` configurado, pendiente de elegir estrategia delta `date_from` o cadencia lenta por el límite por minuto de `open-chargepoints.com`). Tiempo real de Noruega/Suecia requiere suscripción aparte en `data.enova.no` («NOBIL Real-time», WebSockets).
 - ⏳ Pendientes del propietario: ver `docs/HANDOFF.md` §12 (clave de Corea, suscripción Enova Real-time, más operadores RU, disparador externo, licencias NL/FI, DOI, decisiones sobre CSV, licencia y PR de Dependabot).

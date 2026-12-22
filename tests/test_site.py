@@ -302,6 +302,6 @@ def test_las_series_de_evolucion_tienen_estilos_distintos_para_todas_las_fuentes
 def test_colores_de_series_nuevos_con_contraste_3_a_1():
     for surface, block in (("#ffffff", 0), ("#111b2e", 1)):
         line = CSS.split("--c1:")[block + 1].split("}")[0]
-        for name in ("c8", "c9", "c10"):
+        for name in ("c8", "c9", "c10", "c11", "c12", "c13"):
             color = re.search(rf"--{name}:(#[0-9a-f]{{6}});", line).group(1)
             assert _contrast(color, surface) >= 3, (name, color, surface)

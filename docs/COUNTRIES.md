@@ -13,7 +13,7 @@
 | Bélgica | PARCIAL | NAP fragmentado | Solo algunos CPO | Solo barómetro | DATEX II consolidado da 401 | |
 | Alemania | PARCIAL (integrado vía MobiData BW: ~50k ubicaciones con estado en vivo, cada 3 h) | **Registro BNetzA integrado (`de_bnetza`, solo catálogo, 2026-12-21; CSV ~60 MB, ~214k puntos)** | Mobilithek requiere cuenta | — | | Dinámico: pendiente de registro |
 | Estonia | PARCIAL | Solo Tesla (abierto) | idem | — | | |
-| Luxemburgo | PARCIAL/NO | GML/GeoJSON abiertos | No verificado | — | | |
+| Luxemburgo | OK (solo red Chargy) | ~1.900 conectores | Sí | Estado OCPP | CC0 | KML de data.public.lu, sin registro |
 | Austria | NO (clave `AT_ECONTROL_API_KEY` ya en secretos de GitHub; falta conector: sonda `probe-at` para leer su OpenAPI, la documentación solo se abre con la clave) | API E-Control 401 sin clave | idem | — | Registro gratuito + API key | Candidato si te registras |
 | Noruega / Suecia | PARCIAL (catálogo integrado vía NOBIL) | ~34,3k EVSE (NO) + ~66,9k EVSE (SE) | Stream WebSocket aparte en `data.enova.no` («NOBIL Real-time») | — | Clave NOBIL (catálogo, CC BY 4.0) + cuenta Enova para tiempo real | `no_nobil` y `se_nobil` diarios; NOBIL ya no cubre DK, FI, IS |
 | Polonia | NO (secreto `PL_EIPA_TOKEN` en GitHub; sin documentación pública de la API REST: pedirla a eipa@udt.gov.pl, `docs/EMAILS.md` B) | API UDT 401 | 401 | 401 | Cuenta de operador (JWT) | |

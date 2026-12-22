@@ -1,5 +1,10 @@
 # Changelog (más reciente arriba)
 
+## 2026-12-22 (Luxemburgo: red Chargy)
+- Fuente nueva `lu_chargy` (catálogo + estado): KML público de data.public.lu (CC0). La URL, que lleva una clave pública, se descubre en cada ejecución y no se guarda en el repositorio.
+- Captura local real: 1.917 conectores, 0 inválidos. Una segunda petición inmediata puede recibir un 429 (se reintenta con espera).
+- Web: fuente, atribución y ciudades; 13 estilos de serie (antes 10).
+
 ## 2026-12-22 (Francia: catálogo nuevo y estado en vivo)
 - `fr_irve` pasa a las consolidaciones de `transport.data.gouv.fr` (la base antigua de data.gouv.fr deja de actualizarse el 2027-01-01): catálogo en streaming (182.294 puntos) y **estado en vivo** (125.667 puntos) cada ~15 min.
 - Estado: `status_raw` = `etat_pdc|occupation_pdc`; lo que lleva más de 7 días sin actualizarse es `UNKNOWN` (~19 %); no distingue «cargando».
