@@ -359,3 +359,90 @@ def test_run_layer_deja_ok_con_aviso_cuando_hay_exito_parcial(monkeypatch, tmp_p
     assert run_layer(st, c, "dynamic") is True
     _patch_feeds(monkeypatch, pages, down={F2["url"]})
     assert run_layer(st, c, "dynamic") is True                    # exito parcial: no pone el workflow en rojo
+
+
+# --- caducidad del estado heredado y catalogo por operador (2026-12-29: Shell estuvo congelado seis dias sin aviso) ---
+def _tarifa(tid, party="CGY", price=0.5):
+    return {"party_id": party, "id": tid, "currency": "GBP", "elements": [{"price_components": [{"type": "ENERGY", "price": price}]}]}
+
+
+def test_el_estado_heredado_caduca_y_vuelve_al_recuperarse_el_operador(monkeypatch, tmp_path):
+    from datetime import datetime, timedelta, timezone
+    from core import cdc
+    from core.storage import LocalStorage
+    st = LocalStorage(str(tmp_path))
+    pages = {F1["url"]: [[loc(1, "AVAILABLE")]], F2["url"]: [[loc(2, "CHARGING", party="SHL")]]}
+    t0 = datetime(2026, 12, 23, 8, 0, tzinfo=timezone.utc)
+
+    def ciclo(h, down=None):
+        t = t0 + timedelta(hours=h)
+        _patch_feeds(monkeypatch, pages, down=down, code=500)  # 500: sin enfriamiento, para no depender del reloj real
+        f = _conn(st).fetch_dynamic(t)
+        cdc.write_cycle(st, "uk_ocpi", "GB", f.data, f"r{h}", t, confirm_missing=True)
+        return f
+    ciclo(0)
+    assert ciclo(2, {F2["url"]}).data["GB*CGY*E*00002"] == (5, "CHARGING")          # corte breve: se conserva
+    f = ciclo(4, {F2["url"]})
+    assert f.data["GB*CGY*E*00002"] == (0, cdc.STALE_RAW) and "1 sin dato" in f.notes["warning"]  # caducado: desconocido, no «cargando»
+    assert f.data["GB*CGY*E*00001"] == (1, "AVAILABLE")                             # el operador sano no se ve afectado
+    assert ciclo(30, {F2["url"]}).data["GB*CGY*E*00002"] == (0, cdc.STALE_RAW)      # sigue asi al cambiar de dia
+    f = ciclo(31)
+    assert f.data["GB*CGY*E*00002"] == (5, "CHARGING") and not f.notes              # al volver, dato real
+
+
+def test_sin_constancia_del_ultimo_exito_no_se_hereda(monkeypatch, tmp_path):
+    """Primera ejecucion tras instalar la caducidad, con un operador que ya estaba caido: no consta desde cuando, asi que es UNKNOWN."""
+    from core import cdc
+    from core.storage import LocalStorage
+    st = LocalStorage(str(tmp_path))
+    pages = {F1["url"]: [[loc(1)]], F2["url"]: [[loc(2, "CHARGING", party="SHL")]]}
+    _patch_feeds(monkeypatch, pages)
+    cdc.write_cycle(st, "uk_ocpi", "GB", _conn(st).fetch_dynamic().data, "r1")
+    st.delete(U.FEEDS_KEY)
+    _patch_feeds(monkeypatch, pages, down={F2["url"]})
+    assert _conn(st).fetch_dynamic().data["GB*CGY*E*00002"] == (0, cdc.STALE_RAW)
+
+
+def test_un_operador_caido_no_bloquea_catalogo_ni_tarifas_de_los_demas(monkeypatch, tmp_path):
+    from core import schemas as S
+    from core.storage import LocalStorage
+    from jobs.run import run_layer
+    st = LocalStorage(str(tmp_path))
+    f1, f2 = {**F1, "tariffs_url": "https://a.test/tariffs"}, {**F2, "tariffs_url": "https://b.test/tariffs"}
+    pages = {f1["url"]: [[loc(1)]], f2["url"]: [[loc(2, party="SHL")]], f1["tariffs_url"]: [[_tarifa("T1")]], f2["tariffs_url"]: [[_tarifa("T2", "SHL")]]}
+
+    def leer(layer, key):
+        k = max(x for x in st.list(f"{layer}/source=uk_ocpi/") if x.endswith(f"/{layer}.parquet"))
+        return {r[key]: r for r in S.read_parquet_bytes(st.get(k))}
+
+    def fila(down=None):
+        _patch_feeds(monkeypatch, pages, down=down, code=500)
+        monkeypatch.setattr(U, "load_feeds", lambda: [f1, f2])
+        c = U.UkOcpi()
+        return [run_layer(st, c, layer) for layer in ("dynamic", "static", "tariffs")]
+    assert fila() == [True] * 3
+    pages[f1["url"]] = [[loc(1), loc(3)]]                                    # el operador sano anade un punto y cambia un precio
+    pages[f1["tariffs_url"]] = [[_tarifa("T1", price=0.7)]]
+    assert fila({f2["url"], f2["tariffs_url"]}) == [True] * 3
+    assert sorted(leer("static", "evse_id")) == [f"GB*CGY*E*0000{i}" for i in (1, 2, 3)]
+    t = leer("tariffs", "tariff_id")
+    assert t["T1"]["price_energy_kwh"] == 0.7 and t["T2"]["price_energy_kwh"] == 0.5
+    pages[f1["tariffs_url"]] = [[_tarifa("T1", price=0.8)]]
+    assert fila({f2["url"], f2["tariffs_url"]})[2] is True and set(leer("tariffs", "tariff_id")) == {"T1", "T2"}  # y se mantiene al dia siguiente
+
+
+def test_cuenta_compartida_solo_conserva_los_operadores_indicados(monkeypatch):
+    """La cuenta de Shell devuelve tambien Ubitricity desde el 2026-12-23: filtrar no debe parecer un barrido incompleto."""
+    a, b = loc(1), loc(2)
+    a["operator"], b["operator"] = {"name": "Shell Recharge"}, {"name": "Ubitricity"}
+    fs = {**F1, "operators": ["Shell Recharge"]}
+    _patch(monkeypatch, [fs], {fs["url"]: [[a, b]]})
+    assert list(U.UkOcpi().fetch_dynamic().data) == ["GB*CGY*E*00001"]
+    _patch(monkeypatch, [{**fs, "operators": ["Otro nombre"]}], {fs["url"]: [[a, b]]})
+    with pytest.raises(ValueError, match="ninguna de las 2 ubicaciones"):  # no se dan por retirados todos sus puntos
+        U.UkOcpi().fetch_dynamic()
+
+
+def test_el_feed_de_shell_cabe_en_el_limite_por_minuto():
+    sh = next(f for f in __import__("yaml").safe_load(open(U.HERE / "feeds.yaml", encoding="utf-8"))["feeds"] if f["id"] == "shell")
+    assert sh["operators"] == ["Shell Recharge"] and sh["limit"] == 1000 and sh["pause_s"] >= 3.0  # 13 paginas a menos de 20 por minuto

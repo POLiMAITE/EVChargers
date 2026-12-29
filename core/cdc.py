@@ -14,6 +14,7 @@ from datetime import datetime, timedelta, timezone
 from . import schemas as S
 
 MISSING_RAW = "__MISSING__"
+STALE_RAW = "__STALE__"  # la fuente sigue activa pero su operador lleva demasiado sin responder: estado desconocido, no heredado
 PARTIAL_FEED_RATIO = 0.5  # un feed con menos de la mitad de los EVSE activos se rechaza (parcial/roto)
 
 

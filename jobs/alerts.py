@@ -22,13 +22,19 @@ MAX_STALE_MIN = 240
 
 def find_problems(summary: dict) -> list[dict]:
     out = []
-    for e in summary.get("sources", []):
+    for e in summary.get("sources", []) + summary.get("watched", []):  # watched: se capturan pero no se publican
         if not e.get("live"):
             continue
         m, cad = e.get("stale_minutes"), e.get("cadence_min", 15)
-        if m is None or m > max(MAX_STALE_MIN, 4 * cad):
+        limit = max(MAX_STALE_MIN, 4 * cad)
+        if m is None or m > limit:
             out.append(dict(id=e["id"], name=e["name"], minutes=m, error=e.get("last_error"),
                             runs=f"{e.get('runs_ok_24h')}/{e.get('runs_24h')}"))
+            continue  # con la fuente entera caida, sus operadores no anaden informacion
+        for f in e.get("feeds_down") or []:  # la fuente captura, pero uno de sus operadores no responde
+            if f["minutes"] is None or f["minutes"] > limit:
+                out.append(dict(id=f"{e['id']}:{f['id']}", name=f"{e['name']}: {f['name']}", minutes=f["minutes"], runs="—",
+                                error="el operador no responde; sus puntos figuran como desconocidos"))
     for src, err in (summary.get("build_errors") or {}).items():  # fuente omitida de la web por datos corruptos
         out.append(dict(id=src, name=src, minutes=None, error="web: " + str(err), runs="—"))
     return out
@@ -38,7 +44,7 @@ def render(problems: list[dict], generated: str | None) -> tuple[str, str]:
     """-> (titulo, cuerpo). El cuerpo lleva una marca con el conjunto de fuentes para saber si cambia."""
     key = hashlib.sha1(",".join(sorted(p["id"] for p in problems)).encode()).hexdigest()[:10]
     rows = "\n".join(
-        f"| {p['name']} | {'sin ninguna captura correcta' if p['minutes'] is None else str(round(p['minutes'] / 60, 1)) + ' h sin captura'} "
+        f"| {p['name']} | {'sin captura correcta reciente' if p['minutes'] is None else str(round(p['minutes'] / 60, 1)) + ' h sin captura'} "
         f"| {p['runs']} | {(sanitize_markdown_cell(p['error']) or '—')[:160]} |" for p in problems)
     body = (f"{MARK}{key} -->\nFuentes en vivo sin captura correcta reciente (umbral: max(4 h, 4 ciclos)).\n\n"
             f"| Fuente | Situación | Capturas OK 24 h | Último error |\n|---|---|---|---|\n{rows}\n\n"

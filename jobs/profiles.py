@@ -13,7 +13,7 @@ from dotenv import load_dotenv
 
 from core import schemas as S
 from core.storage import get_storage
-from jobs.build_site import CADENCE_MIN, SOURCES, ST, _day_tables, _load_runs, replay
+from jobs.build_site import CADENCE_MIN, SOURCES, ST, WATCH_ONLY, _day_tables, _load_runs, replay
 
 PROFILE = pa.schema([("source", pa.string()), ("date", pa.string()), ("hour", pa.int8()), ("n", pa.int32()),
                      ("charging", pa.int32()), ("available", pa.int32()), ("occupied", pa.int32()),
@@ -67,9 +67,7 @@ def main(argv=None) -> int:
     days = [datetime.strptime(a.day, "%Y-%m-%d").replace(tzinfo=timezone.utc)] if a.day else [today - timedelta(days=i) for i in range(1, a.days + 1)]
     storage, ok = get_storage(), True
     try:
-        for src, (_, _, live, _) in SOURCES.items():
-            if not live:
-                continue
+        for src in [s for s, v in SOURCES.items() if v[2]] + list(WATCH_ONLY):
             for d in days:
                 try:
                     print(f"[profiles] {src} {d:%Y-%m-%d}: {profile_day(storage, src, d)} horas")

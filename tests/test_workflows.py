@@ -1,8 +1,11 @@
 """Los workflows son produccion: un YAML invalido o un secreto mal referenciado deja la captura parada sin avisar."""
 import glob
 import re
+import shutil
+import subprocess
 from pathlib import Path
 
+import pytest
 import yaml
 
 WF = sorted(glob.glob(str(Path(__file__).resolve().parent.parent / ".github" / "workflows" / "*.yml")))
@@ -152,3 +155,37 @@ def test_check_actions_sha_detecta_subaccion_sin_sha_en_accion_compuesta():
     bien = "runs:\n  using: composite\n  steps:\n    - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f\n"
     assert len(check_composite_yaml("actions/upload-pages-artifact@old", mal)) == 1
     assert check_composite_yaml("actions/upload-pages-artifact@v5", bien) == []
+
+
+@pytest.mark.parametrize("wf,src", [("at", "at_econtrol"), ("pl", "pl_eipa"), ("pt", "pt_mobie"), ("dk", "dk_spirii")])
+def test_fuentes_de_media_hora_hacen_dos_capturas_por_ejecucion_programada(wf, src, tmp_path):
+    """Con dos crons por hora y una captura por ejecucion, Austria se quedo en el 58 % (2026-12-29). Ejecuta el bash real."""
+    bash = shutil.which("bash")
+    if not bash:
+        pytest.skip("bash no disponible")
+    d = yaml.safe_load(open(Path(WF[0]).parent / f"{wf}.yml", encoding="utf-8"))
+    crons = [s["cron"] for s in (d.get("on") or d.get(True))["schedule"]]
+    assert len(crons) == 2 and re.fullmatch(r"\d+ \* \* \* \*", crons[0])
+    paso = next(s for s in d["jobs"]["capture"]["steps"] if "seq" in s.get("run", ""))
+    assert f"schedule != '{crons[1]}'" in paso["if"] and paso["env"]["EVENT"] == "${{ github.event_name }}"
+    script = tmp_path / "step.sh"
+    script.write_text('python(){ echo "CAPTURA $*"; return ${FAIL:-0}; }\nsleep(){ echo "SLEEP $1"; }\n' + paso["run"], encoding="utf-8")
+
+    def go(event, fail="0"):
+        p = subprocess.run([bash, str(script)], capture_output=True, text=True, env={"EVENT": event, "FAIL": fail, "PATH": "/usr/bin:/bin"})
+        return p.returncode, p.stdout.count(f"CAPTURA -m jobs.run dynamic --sources {src}"), p.stdout.count("SLEEP 1500")
+    assert go("schedule") == (0, 2, 1) and go("workflow_dispatch") == (0, 1, 0) and go("schedule", "1") == (1, 2, 1)
+    assert d["jobs"]["capture"]["timeout-minutes"] >= 45
+
+
+def test_una_fuente_en_vivo_con_cron_no_se_oculta_al_quedarse_sin_datos():
+    """Si estuviera en HIDE_IF_EMPTY, tras ~2 dias caida desapareceria de la web y su alerta se cerraria sola (uk_ocpi, 2026-12-29)."""
+    from jobs.build_site import HIDE_IF_EMPTY, SOURCES
+    programadas = set()
+    for f in WF:
+        txt = open(f, encoding="utf-8").read()
+        on = yaml.safe_load(txt).get(True) or {}
+        if "schedule" in on:
+            programadas |= set(re.findall(r"dynamic --sources ([a-z_]+)", txt))
+    assert {"uk_ocpi", "at_econtrol", "es_reve"} <= programadas
+    assert not {s for s in HIDE_IF_EMPTY if SOURCES[s][2]} & programadas

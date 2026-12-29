@@ -1,7 +1,18 @@
 # Changelog (más reciente arriba)
 
+## 2026-12-29 (correcciones de datos y alertas de la auditoría)
+- **Datos afectados: Shell Recharge (`uk_ocpi`), del 2026-12-23 08:01 UTC hasta la primera captura con esta versión.** Sus 1.416 EVSE conservaron el último estado sin que nadie respondiera. **Hay que excluirlos del análisis en ese tramo** (ver `DATA_DICTIONARY.md`).
+- Shell, causa y arreglo: su cuenta devuelve desde el 23/12 también Ubitricity (12.900 ubicaciones, 129 páginas) y siempre acababa en 429. Ahora `limit: 1000` (13 páginas) y `operators: ["Shell Recharge"]`, para no romper la serie. Captura real en local: 4.882 EVSE, igual que antes de la caída.
+- El estado heredado de un operador caído **caduca a las 3 h**: pasa a `UNKNOWN` con `status_raw="__STALE__"`. La web indica el operador en la tarjeta y a las 4 h se abre la alerta.
+- Catálogo y tarifas británicos: si un operador falla, se conservan sus filas anteriores (con su `capture_date`) y se actualizan los demás.
+- Alertas: `uk_ocpi` ya no se oculta al quedarse sin datos, así que su alerta no se cierra sola. Polonia, Portugal y Dinamarca se vigilan sin publicarse (`summary.watched`) y tienen perfil horario.
+- Web: si ninguna fuente en vivo tiene datos no se publica y queda la versión anterior; un token de Hugging Face sin acceso es un error y no un almacén vacío; un catálogo de REVE corrupto ya no tumba las demás fuentes.
+- `jobs.context`: 3 intentos por petición (antes 12), tope de 12 min por bloque y clima antes que precios. Pide desde el primer día incompleto de los últimos 30 y fusiona con lo guardado.
+- `at`, `pl`, `pt` y `dk`: una ejecución por hora con 2 capturas separadas 25 min, como `uk`.
+- 23 pruebas unitarias nuevas (243 en total).
+
 ## 2026-12-29 (auditoría integral)
-- Nuevo informe `docs/AUDIT_2026-12-29.md`: datos, workflows, web, gráficos, seguridad y documentación. **Solo diagnóstico: no cambia ningún código.**
+- Nuevo informe `docs/AUDIT_2026-12-29.md`: datos, workflows, web, gráficos, seguridad y documentación. Solo diagnóstico; las correcciones van en la entrada de arriba.
 - Lo más importante: un operador británico caído conserva su último estado sin límite; la alerta de `uk_ocpi` se cierra sola tras unos 2 días de avería; un token de Hugging Face sin acceso publicaría una web vacía; el proceso diario se cuelga con los precios; Austria captura el 58 % de lo previsto.
 - Comprobado: 220 pruebas unitarias, 14 de navegador (en CI), `pip-audit` sin vulnerabilidades conocidas, sin claves en el historial y 0 fallos de axe en escritorio.
 

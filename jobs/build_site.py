@@ -12,8 +12,8 @@ import hashlib
 import io
 import json
 import shutil
+import sys
 from concurrent.futures import ThreadPoolExecutor
-from bisect import bisect_right
 from collections import defaultdict
 from zoneinfo import ZoneInfo
 from datetime import datetime, timedelta, timezone
@@ -23,6 +23,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 from dotenv import load_dotenv
 
+from connectors.uk_ocpi.connector import FEEDS_KEY, MAX_INHERIT
 from core import schemas as S
 from core.clean import coord_ok, isolated_mask
 from core.redact import sanitize_text
@@ -48,7 +49,12 @@ SOURCES = {  # nombre mostrado, pais, tiene_estado_en_vivo, distingue_CHARGING
     "uk_ocpi": ("Reino Unido (parcial)", "GB", True, True),  # agregador propio de feeds OCPI de operadores; oculto mientras no tenga datos
     "kr_ev": ("Corea del Sur", "KR", True, True),  # preparada, sin activar: se oculta mientras no tenga datos (HIDE_IF_EMPTY)
 }
-HIDE_IF_EMPTY = {"uk_ubitricity", "kr_ev", "uk_ocpi", "no_nobil", "se_nobil"}
+# Fuentes SIN captura programada (o solo catalogo): no aparecen mientras no tengan datos. Una fuente en vivo con cron NO puede estar aqui: al caer
+# mas de un dia desapareceria de la web y su alerta se cerraria como «recuperada» (lo comprueba tests/test_workflows.py).
+HIDE_IF_EMPTY = {"uk_ubitricity", "kr_ev", "no_nobil", "se_nobil"}
+# Se capturan pero no se publican (licencia sin confirmar): solo se vigila su salud (summary.watched) y se calcula su perfil horario.
+WATCH_ONLY = {"pl_eipa": "Polonia (no publicada)", "pt_mobie": "Portugal (no publicada)", "dk_spirii": "Dinamarca, Spirii (no publicada)"}
+FEED_STATE = {"uk_ocpi": FEEDS_KEY}  # fuentes formadas por varios operadores: hora del ultimo barrido correcto de cada uno
 ST = S.STATUS
 PARTIAL_LIVE = {"fr_irve"}  # el catalogo es mas amplio que el estado en vivo: el resto de puntos sigue en el mapa como "sin datos en vivo"
 OPERATIONAL_ONLY = {"es_reve"}  # solo informan operativo / fuera de servicio (sin libre/ocupado/cargando)
@@ -58,7 +64,7 @@ CHARGING_SINCE = {"ch_ichtanke": "2026-12-19"}
 # Huso horario de cada fuente: el patron semanal se agrupa por dia de la semana y hora LOCAL (con horario de verano), no UTC
 SOURCE_TZ = {"nl_ndw": "Europe/Amsterdam", "ie_tii": "Europe/Dublin", "fi_digitraffic": "Europe/Helsinki", "lt_vialietuva": "Europe/Vilnius",
              "de_mobidata": "Europe/Berlin", "ch_ichtanke": "Europe/Zurich", "es_reve": "Europe/Madrid", "at_econtrol": "Europe/Vienna", "lu_chargy": "Europe/Luxembourg", "fr_irve": "Europe/Paris", "uk_ocpi": "Europe/London", "uk_ubitricity": "Europe/London", "kr_ev": "Asia/Seoul"}
-CADENCE_MIN = {"uk_ubitricity": 30, "at_econtrol": 30, "de_mobidata": 180, "es_reve": 30, "kr_ev": 120, "uk_ocpi": 30}  # cadencia nominal en minutos (por defecto 15)
+CADENCE_MIN = {"uk_ubitricity": 30, "at_econtrol": 30, "de_mobidata": 180, "es_reve": 30, "kr_ev": 120, "uk_ocpi": 30, "pl_eipa": 30, "pt_mobie": 30, "dk_spirii": 30}  # cadencia nominal en minutos (por defecto 15)
 
 
 def _read(storage, key):
@@ -204,6 +210,29 @@ def _quality(storage, now, ndays=7):
     return out
 
 
+def _health(runs, now, since) -> dict:
+    """Salud de la capa dinamica a partir de sus ejecuciones (ordenadas en el tiempo)."""
+    ok = [r for r in runs if r["ok"]]
+    last, last24 = (ok[-1] if ok else None), [r for r in runs if r["ts_utc"] >= since]
+    return dict(last_capture_utc=last["ts_utc"].isoformat() if last else None,
+                last_latency_ms=last["latency_ms"] if last else None,
+                runs_24h=len(last24), runs_ok_24h=sum(1 for r in last24 if r["ok"]),
+                last_error=(sanitize_text(next((r["error"] for r in reversed(runs) if not r["ok"]), None)) or None
+                            if not last or runs[-1]["ts_utc"] > last["ts_utc"] else None),  # solo si sigue sin recuperarse
+                stale_minutes=round((now - last["ts_utc"]).total_seconds() / 60) if last else None)
+
+
+def _feeds_down(storage, src, now) -> list[dict]:
+    """Operadores de una fuente agregada que llevan mas de MAX_INHERIT sin responder: sus puntos figuran como desconocidos."""
+    raw = storage.get(FEED_STATE[src]) if src in FEED_STATE else None
+    out = []
+    for fid, f in (json.loads(raw) if raw else {}).items():
+        age = now - datetime.fromisoformat(f["ok"]) if f.get("ok") else None
+        if age is None or age > MAX_INHERIT:
+            out.append(dict(id=fid, name=f.get("name") or fid, minutes=round(age.total_seconds() / 60) if age is not None else None))
+    return out
+
+
 def build(storage, out: Path, now: datetime | None = None):
     now = now or datetime.now(timezone.utc)
     days = [(now - timedelta(days=1)).date(), now.date()]
@@ -213,7 +242,7 @@ def build(storage, out: Path, now: datetime | None = None):
     errors = {}
     all_runs = _load_runs(storage, days)
 
-    reve_static = latest_static(storage, "es_reve")[0]
+    reve_static = False  # hay catalogo de REVE utilizable (es_reve va antes que es_nap en SOURCES)
     for src, (label, cc, live, has_charging) in SOURCES.items():
         n_sources, n_points = len(summary["sources"]), len(points)
         try:  # una fuente con datos corruptos no debe congelar la web de todos los paises
@@ -241,8 +270,6 @@ def build(storage, out: Path, now: datetime | None = None):
                 for v in state.values():
                     counts[v[0]] += 1
                 tot = sum(counts.values())
-                last = ok_runs[-1] if ok_runs else None
-                last24 = [r for r in runs if r["ts_utc"] >= since]
                 entry.update(
                     evse_total=tot,
                     counts={S.STATUS_NAME[k].lower(): v for k, v in counts.items()},
@@ -250,17 +277,16 @@ def build(storage, out: Path, now: datetime | None = None):
                     pct_occupied=round(_pct(counts, ST["OCCUPIED"]) + _pct(counts, ST["RESERVED"]), 2),
                     pct_out_of_order=_pct(counts, ST["OUT_OF_ORDER"]), pct_unknown=_pct(counts, ST["UNKNOWN"]),
                     pct_operational=_pct(counts, ST["OPERATIONAL"]),
-                    last_capture_utc=last["ts_utc"].isoformat() if last else None,
-                    last_latency_ms=last["latency_ms"] if last else None,
-                    runs_24h=len(last24), runs_ok_24h=sum(1 for r in last24 if r["ok"]),
-                    last_error=(sanitize_text(next((r["error"] for r in reversed(runs) if not r["ok"]), None)) or None
-                                if not last or runs[-1]["ts_utc"] > last["ts_utc"] else None),  # solo si sigue sin recuperarse
-                    stale_minutes=round((now - last["ts_utc"]).total_seconds() / 60) if last else None)
+                    **_health(runs, now, since))
+                if src in FEED_STATE:
+                    entry["feeds_down"] = _feeds_down(storage, src, now)
                 series[src] = [dict(t=s.isoformat(),
                                     available=_pct(c, ST["AVAILABLE"]), charging=_pct(c, ST["CHARGING"]),
                                     occupied=round(_pct(c, ST["OCCUPIED"]) + _pct(c, ST["RESERVED"]), 2),
                                     out_of_order=_pct(c, ST["OUT_OF_ORDER"])) for s, c in ser]
             rows, sdate = latest_static(storage, src)
+            if src == "es_reve":
+                reve_static = bool(rows)
             entry["static_date"] = sdate
             if rows is None and not live:
                 entry["evse_total"] = 0
@@ -308,6 +334,9 @@ def build(storage, out: Path, now: datetime | None = None):
     points = [p for p, lone in zip(points, lonely) if not lone]
     if errors:
         summary["build_errors"] = errors  # jobs.check_stale falla si hay alguno: la omision nunca es silenciosa
+    summary["watched"] = [dict(id=src, name=name, live=True, cadence_min=CADENCE_MIN[src],
+                               **_health([r for r in all_runs if r["source"] == src and r["layer"] == "dynamic"], now, since))
+                          for src, name in WATCH_ONLY.items()]
     summary["weekly"] = _weekly(storage)
     summary["quality"] = _quality(storage, now)
     summary["generated_utc"] = now.isoformat()
@@ -338,7 +367,7 @@ def build(storage, out: Path, now: datetime | None = None):
     return summary
 
 
-def main():
+def main() -> int:
     load_dotenv()
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="site_out")
@@ -347,7 +376,12 @@ def main():
     for e in s["sources"]:
         print(f"[site] {e['id']}: evse={e.get('evse_total')} estaciones={e.get('stations')} "
               f"ultima={e.get('last_capture_utc')}")
+    if not any(e.get("live") and e.get("evse_total") for e in s["sources"]):
+        # almacen inaccesible o vacio: con codigo de error el workflow no sube nada, sigue publicada la web anterior y se abre la alerta
+        print("[site] ERROR: ninguna fuente en vivo tiene datos; no se publica")
+        return 1
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

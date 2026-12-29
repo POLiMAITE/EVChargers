@@ -6,8 +6,10 @@ Los feeds se descargan en serie con pausa (un WAF de char.gy devolvio 403 a esta
 tratan como cuota agotada: ESE feed queda en enfriamiento hasta la hora siguiente (state/cooldown_uk_ocpi_<feed>.json), sin
 afectar a los demas. Aislamiento por feed (2026-12-19): si un feed falla pero otro responde, en la capa dinamica los EVSE del feed caido
 conservan su ultimo estado conocido (no se emiten tombstones falsos; necesita state/uk_owner.json, que escribe cada barrido completo) y la
-ejecucion queda OK con un aviso en ingestion_runs.error. En estatico y tarifas no se escribe un catalogo parcial (se reintenta).
-Si fallan todos los feeds, falla la ejecucion.
+ejecucion queda OK con un aviso en ingestion_runs.error. Ese estado heredado CADUCA (2026-12-29): pasadas MAX_INHERIT desde la ultima captura
+correcta del operador (state/uk_feeds.json) sus EVSE pasan a UNKNOWN con status_raw `__STALE__`; antes se conservaban sin limite (Shell estuvo
+congelado del 23 al 29-12-2026). En estatico y tarifas, las filas del operador caido se toman de la captura anterior y conservan su
+`capture_date` original. Si fallan todos los feeds, falla la ejecucion.
 """
 import base64
 import json
@@ -22,13 +24,16 @@ from datetime import datetime, timedelta, timezone
 
 from connectors.base import Fetched
 from connectors.ocpi_common import OcpiConnector
-from core import cdc, http
+from core import cdc, http, schemas as S
 
 PAUSE_S = float(os.getenv("UK_PAUSE_S", "2.0"))  # 1 peticion cada 2 s: el WAF de char.gy bloqueo a esta IP con ~8 seguidas sin pausa
 MAX_PAGES = 500
 MIN_COMPLETE = 0.995
 HERE = Path(__file__).parent
 OWNER_KEY = "state/uk_owner.json"  # evse_id -> feed que lo publica (para heredar estado si ese feed cae)
+TARIFF_OWNER_KEY = "state/uk_tariffs_owner.json"  # "party_id|tariff_id" -> feed
+FEEDS_KEY = "state/uk_feeds.json"  # feed -> {"name", "ok": hora del ultimo barrido dinamico correcto}; lo lee jobs.build_site para avisar
+MAX_INHERIT = timedelta(hours=3)   # mismo umbral que jobs.check_stale: mas alla, un estado heredado seria inventar datos
 
 
 class RateLimited(Exception):
@@ -106,6 +111,7 @@ class UkOcpi(OcpiConnector):
         limit, offset, items, total, nbytes, ms, ids = int(feed.get("limit", 100)), 0, [], None, 0, 0, set()
         paginate = feed.get("paginate", True)  # False: el feed devuelve todo de una vez e ignora offset/limit (GRIDSERVE)
         pause = float(feed.get("pause_s", PAUSE_S)) if PAUSE_S > 0 else 0.0
+        ops = set(feed.get("operators") or []) if filter_publish else set()  # cuenta compartida por varios operadores: solo los indicados
         for _ in range(MAX_PAGES):
             r = self._get_page(feed, target, {**(extra or {}), "offset": offset, "limit": limit} if paginate else extra)
             doc = json.loads(r.content)
@@ -116,7 +122,8 @@ class UkOcpi(OcpiConnector):
                 total = int(hdr["x-total-count"])
             new_ids = {item.get("id") for item in batch} - ids
             ids |= new_ids  # la completitud cuenta lo recibido, publicado o no
-            items += [item for item in batch if (not filter_publish or item.get("publish", True))]
+            items += [item for item in batch if (not filter_publish or item.get("publish", True))
+                      and (not ops or (item.get("operator") or {}).get("name") in ops)]
             offset += len(batch)
             if not paginate:
                 break
@@ -130,6 +137,8 @@ class UkOcpi(OcpiConnector):
             got = len(ids)
             if got < MIN_COMPLETE * total:
                 raise ValueError(f"feed {feed['id']}: barrido incompleto: {got} frente a X-Total-Count={total}")
+        if ops and ids and not items:  # el operador cambio de nombre: mejor un fallo visible que dar por retirados todos sus puntos
+            raise ValueError(f"feed {feed['id']}: ninguna de las {len(ids)} ubicaciones es de {sorted(ops)}")
         return items, nbytes, ms
 
     def _feeds(self):
@@ -186,23 +195,59 @@ class UkOcpi(OcpiConnector):
         until = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0) + timedelta(hours=1, minutes=1)
         self.storage.put(self._cd_key(fid), json.dumps({"until": until.isoformat()}).encode())
 
+    # --- estado propio (JSON pequenos en state/) ---
+    def _get_json(self, key):
+        raw = self.storage.get(key) if self.storage is not None else None
+        return json.loads(raw) if raw else None
+
+    def _put_json(self, key, obj):
+        if self.storage is None:
+            return
+        data = json.dumps(obj, sort_keys=True, separators=(",", ":")).encode()
+        if self.storage.get(key) != data:
+            self.storage.put(key, data)
+
     # --- capas ---
-    def _incomplete(self, layer):
-        if self.failed:
-            raise RuntimeError(f"capa {layer} incompleta (feeds fallidos: {', '.join(self.failed)}): no se escribe un catalogo parcial; se reintenta")
+    def _reuse_previous(self, f, layer, owner, key):
+        """Anade a `f.data` las filas de los operadores caidos tal como estaban en la ultima captura guardada (con su capture_date original):
+        un operador que no responde no debe dejar sin catalogo ni tarifas a los demas. Sin mapa de propietarios no se puede saber que filas
+        faltan, asi que no se escribe un catalogo parcial."""
+        keys = [k for k in self.storage.list(f"{layer}/source={self.name}/") if k.endswith(f"/{layer}.parquet")] if self.storage is not None else []
+        raw = self.storage.get(max(keys)) if keys else None
+        if owner is None or raw is None:
+            raise RuntimeError(f"capa {layer} incompleta (feeds fallidos: {', '.join(self.failed)}) y sin captura anterior que conservar; se reintenta")
+        have = {key(r) for r in f.data}
+        old = [r for r in S.read_parquet_bytes(raw) if owner.get(key(r)) in self.failed and key(r) not in have]
+        f.data += old
+        f.notes["warning"] = f"feeds fallidos: {self._why()}; {len(old)} filas de la captura anterior"
+        return old
+
+    def _why(self):
+        return "; ".join(f"{k} ({v})" for k, v in self.failed.items())
 
     def fetch_static(self):
         f = super().fetch_static()
-        self._incomplete("estatica")
+        if self.failed:
+            self._reuse_previous(f, "static", self._get_json(OWNER_KEY), lambda r: r["evse_id"])
         return f
+
+    def _tariffs(self, doc):
+        self._tariff_feed = {f"{t.get('party_id')}|{t.get('id')}": t.get("_feed") for t in doc}
+        return doc
 
     def fetch_tariffs(self):
         f = super().fetch_tariffs()
-        self._incomplete("de tarifas")
+        owner, key = dict(self._tariff_feed), lambda r: f"{r['party_id']}|{r['tariff_id']}"
+        if self.failed:
+            before = self._get_json(TARIFF_OWNER_KEY)
+            owner.update({key(r): before[key(r)] for r in self._reuse_previous(f, "tariffs", before, key)})
+        self._put_json(TARIFF_OWNER_KEY, owner)
         return f
 
-    def fetch_dynamic(self) -> Fetched:
+    def fetch_dynamic(self, now: datetime | None = None) -> Fetched:
+        now = now or datetime.now(timezone.utc)
         doc, r = self._load("dynamic")
+        last_ok = self._mark_feeds(now)
         out, owner = {}, {}
         for loc in self._locations(doc):
             for e in loc.get("evses") or []:
@@ -211,31 +256,40 @@ class UkOcpi(OcpiConnector):
                     raw = e.get("status")
                     out[eid] = (self.normalize_status(raw), raw)
                     owner[eid] = loc.get("_feed")
-        notes, carried = {}, 0
+        notes = {}
         if self.failed:
-            carried = self._carry_forward(out, owner)
-            notes["warning"] = f"feeds fallidos: {'; '.join(f'{k} ({v})' for k, v in self.failed.items())}; {carried} EVSE con el ultimo estado conocido"
-        self._save_owner(owner)
+            kept, stale = self._carry_forward(out, owner, now, last_ok)
+            notes["warning"] = f"feeds fallidos: {self._why()}; {kept} EVSE con el ultimo estado conocido, {stale} sin dato (UNKNOWN)"
+        self._put_json(OWNER_KEY, owner)
         return Fetched(out, r.status, r.latency_ms, self._nb(r), notes)
 
-    def _carry_forward(self, out, owner) -> int:
-        """EVSE de los feeds caidos: se heredan de su ultimo estado conocido para no emitir tombstones falsos."""
+    def _mark_feeds(self, now) -> dict:
+        """Anota la hora del ultimo barrido correcto de cada operador activo y devuelve {feed: hora | None}."""
+        old, new = self._get_json(FEEDS_KEY) or {}, {}
+        for f in self._feeds():
+            ok = (old.get(f["id"]) or {}).get("ok") if f["id"] in self.failed else now.isoformat()
+            new[f["id"]] = {"name": f.get("name", f["id"]), "ok": ok}
+        self._put_json(FEEDS_KEY, new)
+        return {k: datetime.fromisoformat(v["ok"]) if v["ok"] else None for k, v in new.items()}
+
+    def _carry_forward(self, out, owner, now, last_ok) -> tuple[int, int]:
+        """EVSE de los operadores caidos -> (heredados, sin dato). Se conserva su ultimo estado durante MAX_INHERIT, para no emitir tombstones
+        falsos por un corte breve; despues (o si no consta cuando respondio por ultima vez) pasan a UNKNOWN / `__STALE__`."""
         st = self.storage
-        raw = st.get(OWNER_KEY) if st is not None else None
-        if not raw:
+        old_owner = self._get_json(OWNER_KEY)
+        if not old_owner:
             raise RuntimeError(f"feeds fallidos ({', '.join(self.failed)}) y no hay {OWNER_KEY}: no se puede heredar su estado; se reintenta")
-        old_owner, now = json.loads(raw), datetime.now(timezone.utc)
+        fresh = {k for k in self.failed if last_ok.get(k) and now - last_ok[k] <= MAX_INHERIT}
         prev = cdc.load_state(st, cdc.part_prefix(self.name, self.country, now)) or \
             cdc.load_state(st, cdc.part_prefix(self.name, self.country, now - timedelta(days=1)))
-        n = 0
+        kept = stale = 0
         for eid, v in prev.items():
-            if eid not in out and old_owner.get(eid) in self.failed:
-                out[eid] = tuple(v[:2]); owner[eid] = old_owner[eid]; n += 1
-        return n
-
-    def _save_owner(self, owner):
-        if self.storage is None:
-            return
-        data = json.dumps(owner, sort_keys=True, separators=(",", ":")).encode()
-        if self.storage.get(OWNER_KEY) != data:
-            self.storage.put(OWNER_KEY, data)
+            fid = old_owner.get(eid)
+            if eid in out or fid not in self.failed:
+                continue
+            owner[eid] = fid
+            if fid in fresh:
+                out[eid] = tuple(v[:2]); kept += 1
+            else:
+                out[eid] = (S.STATUS["UNKNOWN"], cdc.STALE_RAW); stale += 1
+        return kept, stale

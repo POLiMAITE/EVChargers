@@ -129,6 +129,8 @@ class HFStorage(Storage):
             try:
                 r = httpx.get(url, headers={"Authorization": f"Bearer {self.token}"}, follow_redirects=True, timeout=120)
                 if r.status_code == 404:
+                    if r.headers.get("x-error-code") == "RepoNotFound":  # sin acceso al repositorio: no es «el fichero no existe»
+                        raise PermissionError(f"Hugging Face: repositorio {self.repo} inexistente o sin acceso con este token")
                     return None
                 if r.status_code in (429, 500, 502, 503, 504):
                     raise httpx.HTTPStatusError("transitorio", request=r.request, response=r)
@@ -143,15 +145,15 @@ class HFStorage(Storage):
         return key in self.list(key) if key not in self.pending else self.pending[key] is not None
 
     def list(self, prefix):
-        from huggingface_hub.utils import EntryNotFoundError, RepositoryNotFoundError
+        from huggingface_hub.utils import EntryNotFoundError
         folder = prefix.rsplit("/", 1)[0] if "/" in prefix else ""
         found = set()
         try:
             for it in self.api.list_repo_tree(self.repo, repo_type="dataset", path_in_repo=folder or None, recursive=True):
                 if hasattr(it, "size") and it.path.startswith(prefix):
                     found.add(it.path)
-        except (EntryNotFoundError, RepositoryNotFoundError):
-            pass
+        except EntryNotFoundError:
+            pass  # la carpeta aun no existe. RepositoryNotFoundError (token sin acceso) se propaga: tratarlo como «vacio» publicaria una web sin datos
         for k, v in self.pending.items():
             if k.startswith(prefix):
                 (found.add if v is not None else found.discard)(k)

@@ -8,12 +8,12 @@ MAX_STALE_MIN = 180
 def main(path: str) -> int:
     s = json.load(open(path, encoding="utf-8"))
     bad = []
-    for e in s["sources"]:
+    for e in s["sources"] + s.get("watched", []):
         if not e.get("live"):
             continue
         m = e.get("stale_minutes")
         if m is None or m > max(MAX_STALE_MIN, 4 * e.get("cadence_min", 15)):
-            bad.append(f"{e['name']}: " + ("sin ninguna captura correcta" if m is None else f"{m} min sin captura") +
+            bad.append(f"{e['name']}: " + ("sin captura correcta reciente" if m is None else f"{m} min sin captura") +
                        (f" (ultimo error: {e['last_error']})" if e.get("last_error") else ""))
     for src, err in (s.get("build_errors") or {}).items():  # fuente omitida de la web por datos corruptos: nunca en silencio
         bad.append(f"{src}: omitida de la web por error de construccion ({err})")

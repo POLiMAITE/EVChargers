@@ -25,7 +25,7 @@ site/                    la web estática: index.html, metodologia.html, app.js,
 tools/                   utilidades de operación: health.py (salud de la captura), dev_site.py (web local con datos reales), live_axe.py
 probes/                  sondas para descubrir/verificar fuentes (kr_probe.py, uk_probe.py, ...); la salida va a probes/out/ (ignorada)
 tests/                   unitarios (pytest) y tests/e2e (navegador real, Playwright)
-docs/                    CHANGELOG, COUNTRIES, UK_OPERATORS, KOREA_SETUP, EXTERNAL_TRIGGER, EMAILS, AUDIT_2026-12-04, AUDIT_2026-12-29 (hallazgos abiertos), este HANDOFF
+docs/                    CHANGELOG, COUNTRIES, UK_OPERATORS, KOREA_SETUP, EXTERNAL_TRIGGER, EMAILS, AUDIT_2026-12-04, AUDIT_2026-12-29 (ver «Estado de los hallazgos»), este HANDOFF
 .github/workflows/       la "producción": ver §4
 ```
 
@@ -56,6 +56,7 @@ fuentes abiertas ──► connectors ──► jobs/run.py ──► core/cdc.p
 | `ci.yml` | push / PR | trabajo `test` (unitarios) y `e2e` (navegador). Si e2e falla, deja el resumen como anotación visible |
 | `keepalive.yml` | quincenal | commit vacío contra la desactivación del cron por inactividad |
 | `uk.yml` | `25 * * * *` y `50 4 * * *` | Reino Unido (Eco-Movement / IONITY UK + GRIDSERVE + Shell Recharge desde 2026-12-16): 2 capturas dinámicas/h + catálogo y tarifas diarios; `ubitricity` preparado (`enabled: false`) y `char.gy` desactivado (403 a IP de GitHub) |
+| `at.yml` / `pl.yml` / `pt.yml` / `dk.yml` | `7`, `12`, `12` y `22 * * * *`, más uno diario | Austria, Polonia, Portugal y Dinamarca: 2 capturas por ejecución (~25 min entre ellas) y catálogo diario |
 | `kr.yml` | **solo manual** | Corea del Sur preparada, sin clave todavía |
 - **El cron de GitHub es poco fiable** (llega ~1 vez por hora a los workflows con cron frecuente y salta ejecuciones). Por eso las capturas se hacen **varias veces dentro de un mismo job**.
   Grupos de concurrencia separados por fuente (`datalogger`, `-reve`, `-slow`, `-daily`, `-uk`, `-kr`, `pages`): GitHub conserva UNA ejecución pendiente por grupo.
@@ -79,7 +80,7 @@ fuentes abiertas ──► connectors ──► jobs/run.py ──► core/cdc.p
 | Polonia `pl_eipa` | estático + dinámico | 30 min (catálogo diario), `pl.yml` | ~15.000 puntos; límite de descargas por hora; sin licencia declarada: no se publica |
 | Portugal `pt_mobie` | estático + dinámico | 30 min (catálogo diario), `pt.yml` | ~20.000 puntos MOBI.E; licencia sin confirmar: no se publica |
 | Dinamarca `dk_spirii` | estático + dinámico | 30 min (catálogo diario), `dk.yml` | solo Spirii, 22 peticiones por barrido; licencia sin confirmar: no se publica |
-| Ubitricity `uk_ubitricity` | estático + dinámico + tarifas | `ubitricity.yml` (programación en pausa) | cambios con `date_from`; barrido completo diario; sin capturas: feed vacío el 22/12/2026 |
+| Ubitricity `uk_ubitricity` | estático + dinámico + tarifas | `ubitricity.yml` (programación en pausa) | cambios con `date_from`; barrido completo diario; sin capturas: su feed está vacío desde el 22/12/2026 y sus puntos llegan ahora por la cuenta de Shell (ver `docs/UK_OPERATORS.md`) |
 | Noruega `no_nobil` / Suecia `se_nobil` | estático | diario (`daily.yml`) | NOBIL API v3 (CC BY 4.0): ~34,3k EVSE (NO) y ~66,9k (SE), solo conectores eléctricos; tiempo real requiere suscripción WebSocket aparte en `data.enova.no` |
 | Reino Unido `uk_ocpi` | dinámico, estático, tarifas | 2 barridos/h (`uk.yml`) | Eco-Movement (IONITY UK, 94 ubicaciones / ~968 EVSE, `token_raw`, OGL v3.0) + GRIDSERVE (activado 2026-12-14: 207 ubicaciones publicadas, ~2.422 EVSE, 7 tarifas GBP, auth `header` `ec-subscription-key`, `paginate: false`, `OUT_OF_ORDER`) + Shell Recharge (activado 2026-12-16: 269 ubicaciones, 1.404 EVSE hasta 400 kW, 309 tarifas GBP, `auth: bearer`); total 4.794 EVSE y 319 tarifas GBP. `ubitricity` preparado (`enabled: false`, 12.630 ubicaciones, pendiente estrategia delta/lenta) y `char.gy` desactivado por 403; ver `docs/UK_OPERATORS.md` |
 | Corea del Sur `kr_ev` | dinámico, estático | **sin activar** | K-eco/data.go.kr, clave gratuita pendiente; ver `docs/KOREA_SETUP.md` |
@@ -146,7 +147,7 @@ web con 0 violaciones de accesibilidad. Detalle cronológico en `docs/CHANGELOG.
 7. Pedir nuevas claves de REVE si hacen falta; revocar las claves de Cloudflare pegadas en chats antiguos (ya no se usan).
 
 **Del equipo técnico (orden de prioridad sugerido):**
-0. Revisar a diario `python -m tools.health`: muestra los feeds caídos de `uk_ocpi` (éxito parcial) que ya no ponen nada en rojo.
+0. Un operador de `uk_ocpi` caído más de 4 h abre la alerta de datos (issue) y figura en la tarjeta de la web desde las 3 h; `python -m tools.health` da el detalle.
 1. Vigilar REVE: si los 429 pasan de ~3/día, bajar a 1 barrido/h; probar barrido con páginas en paralelo solo con visto bueno.
 2. ~~Aislar fallos por feed en `uk_ocpi`~~ (hecho 2026-12-19; vigilar `ingestion_runs.error` por feeds caídos).
 3. Perfil por estación (cómo suele estar cada punto a cada hora) acotado por tamaño; ficha por país.

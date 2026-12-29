@@ -113,6 +113,7 @@ function kpis(){const box=document.getElementById("kpis"),cat=document.getElemen
         c.append(el("div",{class:"lbl note",text:tt("sm.tip.reve")}));box.append(c);return}
       const fr=k.available||0,us=(k.charging||0)+(k.occupied||0)+(k.reserved||0),oo=k.out_of_order||0,un=k.unknown||0;
       donut(c,[["lbl.free",p(fr),COL.free,fr],["sm.use",p(us),COL.busy,us],["lbl.ooo",p(oo),COL.ooo,oo],["lbl.unk",p(un),COL.nodata,un]],p(us),tt("kpi.c.use"),tot);
+      if((s.feeds_down||[]).length)c.append(el("div",{class:"lbl note",text:tt("kpi.feeds",s.feeds_down.map(f=>f.name).join(", "))}));
     }else{cats.push(tt("kpi.catline",SN(s),fmt.format(s.evse_total),fmt.format(s.stations),s.static_date||"—"));return}
     box.append(c)});
   cat.hidden=!cats.length;cat.textContent=cats.length?tt("kpi.catlabel")+" "+cats.join(" · "):""}

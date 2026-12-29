@@ -72,10 +72,12 @@ REVE: API externa v1 (`https://www.mapareve.es/api/external/v1`, cabecera `x-api
 - ⏳ Pendientes del propietario: ver `docs/HANDOFF.md` §12 (clave de Corea, suscripción Enova Real-time, más operadores RU, disparador externo, licencias NL/FI, DOI, decisiones sobre CSV, licencia y PR de Dependabot).
 - ⚠️ Claves de Cloudflare pegadas en chats antiguos: deben revocarse (ya no se usan). También recordar rotar claves pegadas en chats si procede.
 
-- 🔎 Auditoría integral del 2026-12-29 en `docs/AUDIT_2026-12-29.md`: 7 hallazgos de prioridad alta, **todavía sin corregir**.
+- ✅ Auditoría integral del 2026-12-29 (`docs/AUDIT_2026-12-29.md`): corregidos los 7 hallazgos de prioridad alta, M1 y M3.
+- ⚠️ Shell Recharge (Reino Unido) quedó congelado desde el 2026-12-23 08:01 UTC: excluir ese tramo del análisis (`DATA_DICTIONARY.md`).
+- ℹ️ **Ubitricity vuelve a estar disponible**: llega por la cuenta de Shell (12.900 ubicaciones en total, 13 páginas con `limit=1000`). `uk_ubitricity` sigue en pausa: activarla es decisión del propietario.
 
 ## 7. Pendientes / backlog
-**Primero:** hallazgos A1–A7 de `docs/AUDIT_2026-12-29.md` (orden recomendado en su sección 8).
+**Primero:** hallazgos pendientes de `docs/AUDIT_2026-12-29.md`: cifras y gráficos de la web (M6–M11), seguridad (S1–S8) y el resto (orden en su sección 8).
 Lista priorizada y con dueño en **`docs/HANDOFF.md` §12**. Resumen: vigilar REVE (429; 8 de 10 fallos en ~48 h son 429 reales de la API, que no se reintentan); presupuesto por (fuente, capa) para REVE/Corea (UK ya lo tiene); normalizar el IVA de las tarifas de Suiza (precios OCPI sin IVA, `vat` en `elements_json`); aislar fallos por feed en el Reino Unido; perfil por estación y ficha por país;
 estimaciones (kW/consumo) siempre marcadas como **estimación, no medida**; más fuentes en vivo; análisis y artículo; migrar la captura a un *runner* propio solo si algún día se quiere el repositorio privado.
 

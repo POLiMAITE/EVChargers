@@ -6,6 +6,7 @@
 # paginate: false -> una sola peticion sin offset/limit (el feed devuelve todo de una vez; por defecto true). La respuesta puede ser
 #   {data: [...]} o una lista JSON directa en la raiz.
 # pause_s / retry_429 (opcionales por feed): pausa entre paginas (por defecto PAUSE_S=2 s) y reintentos ante 429 respetando Retry-After.
+# operators (opcional): la cuenta devuelve ubicaciones de varios operadores; solo se conservan las de estos nombres (`operator.name`).
 # Detalle y plantilla de solicitud: docs/UK_OPERATORS.md
 feeds:
   - id: chargy
@@ -41,9 +42,11 @@ feeds:
     tariffs_url: https://open-chargepoints.com/api/ocpi/cpo/2.2.1/tariffs/
     auth: bearer
     env: UK_SHELL_TOKEN
-    limit: 100
+    limit: 1000
+    pause_s: 3.5
     retry_429: 2
-    note: "Verificado 2026-12-16 (Eco-Movement PCPR API, auth bearer): 269 ubicaciones Shell Recharge (1.404 EVSE: 1.231 DC / 173 AC, hasta 400 kW) + 309 tarifas GBP (party_id=TNM)."
+    operators: ["Shell Recharge"]
+    note: "Verificado 2026-12-29: desde el 2026-12-23 esta cuenta devuelve 12.900 ubicaciones (Shell Recharge + Ubitricity, ambas party_id=TNM). Con limit=100 eran 129 paginas y el limite por minuto daba 429 siempre; la API admite limit=1000 (13 paginas). Se conserva solo Shell Recharge para no romper la serie."
   - id: ubitricity
     name: Ubitricity
     enabled: false

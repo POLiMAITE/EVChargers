@@ -28,6 +28,8 @@ Los ficheros viven bajo la raíz del bucket (o `DATA_DIR`).
 
 `status_raw` conserva SIEMPRE el código original; **un cambio de `status_raw` con el mismo `status` también genera evento**.
 Tombstone: cuando un EVSE desaparece del feed se escribe un evento con `status=0` y `status_raw="__MISSING__"` (el estado reconstruido lo elimina). El mapeo por fuente está en `connectors/<fuente>/mapping.yaml`.
+**Operador sin respuesta (`uk_ocpi`, desde 2026-12-29):** `status=0` y `status_raw="__STALE__"` = el operador lleva más de 3 h sin responder y el estado del punto no se conoce. Durante las primeras 3 h se conserva el último estado conocido (`ingestion_runs.error` lo indica). No es un código de la fuente.
+**⚠️ Excluir Shell Recharge del 2026-12-23 08:01 UTC a la primera captura posterior a la corrección:** el estado de sus 1.416 EVSE quedó congelado (no hubo respuesta del operador). Se identifican por `operator = 'Shell Recharge'` en `static/source=uk_ocpi`. Los perfiles diarios de `uk_ocpi` de esos días y el patrón semanal también los incluyen. La corrección se reconoce por el primer `ingestion_runs` de `uk_ocpi/dynamic` sin `shell` en `error`, o por el primer evento `__STALE__`.
 **Suiza:** hasta ~2026-12-18 06:09 UTC (feed OICP) no distinguía "cargando" de "ocupado" (ambos llegaban como `Occupied`); desde la migración a la API OCPI 2.3 del BFE sí distingue `CHARGING` (`status_raw` OCPI: `AVAILABLE`, `CHARGING`, `BLOCKED`→OCCUPIED, `INOPERATIVE`/`OUTOFORDER`→OUT_OF_ORDER...). **Ruptura de serie:** no mezclar `CHARGING` de CH anterior y posterior a esa fecha. Un código nuevo no mapeado pasa a UNKNOWN (nunca se inventa).
 
 ## `dynamic/source=S/country=C/year=Y/month=M/day=D/`
@@ -38,7 +40,7 @@ Tombstone: cuando un EVSE desaparece del feed se escribe un evento con `status=0
 - **Un hueco de eventos solo significa "sin cambios" si `ingestion_runs` muestra una ejecución correcta en esa ventana.**
 
 ## `static/source=S/capture_date=D/static.parquet`
-Se escribe solo cuando el contenido cambia (hash en `state/`). `first_seen`/`last_seen` se derivan comparando capturas.
+Se escribe solo cuando el contenido cambia (hash en `state/`). En `uk_ocpi` (catálogo y tarifas), la columna `capture_date` puede ser anterior a la de la carpeta: son filas de un operador que ese día no respondió. `first_seen`/`last_seen` se derivan comparando capturas.
 Columnas: `source, country, station_id, evse_id, lat, lon, operator, address, postcode, municipality, region,
 max_power_kw, current_type (AC|DC), connector_types, access_24h, tariff_ids, capture_date`.
 **Limpieza aplicada antes de guardar** (se cuenta en `ingestion_runs.n_dups/n_invalid`): `evse_id` duplicado → se conserva la primera fila; `max_power_kw` fuera de (0, 1500] → NULL (probable error de unidades; no se adivina); lat/lon fuera de rango → NULL.
@@ -64,6 +66,7 @@ Perfil horario de un día UTC completo (derivado de los eventos; lo genera `jobs
 ## Contexto (`jobs.context`, diario)
 - `context/price/zone=Z/date=D/data.parquet`: `zone, ts_utc, price_eur_mwh, resolution_min`. Precio mayorista day-ahead (Energy-Charts / SMARD, CC BY 4.0). Zonas: NL, FI, LT, FR, DE-LU, CH. No es el precio al usuario final.
 - `context/weather/location=L/date=D/data.parquet`: `location, country, ts_utc, temp_c, precip_mm, wind_kmh`. Open-Meteo, una ciudad representativa por país (aproximación).
+- Desde 2026-12-29 cada día se fusiona con lo ya guardado y los huecos de los últimos 30 días se vuelven a pedir. Antes, un fallo de más de 2 días dejaba un hueco y una respuesta parcial podía recortar un día.
 
 ## Limitaciones conocidas
 - Alemania (`de_mobidata`): cobertura parcial (solo fuentes con tiempo real de MobiData BW), cadencia 3 h (no 15 min) y puede mezclar operadores de países vecinos.
@@ -74,7 +77,8 @@ Perfil horario de un día UTC completo (derivado de los eventos; lo genera `jobs
 
 ## Notas de la ronda 2026-12-05
 - `meta/daily_profile`: columna `age_min` = minutos entre la hora y la última captura correcta previa. El patrón semanal de la web descarta las celdas con `age_min` > 120.
-- `state/missing_<fuente>.json` (solo `es_reve`, `de_mobidata`): EVSE ausentes en el último barrido, pendientes de confirmar. El tombstone se emite si faltan también en el siguiente (retraso de un barrido); con `FORCE_KEYFRAME=1` se emite al instante.
+- `state/uk_feeds.json` (hora del último barrido correcto de cada operador), `state/uk_owner.json` y `state/uk_tariffs_owner.json` (operador de cada EVSE y tarifa), `state/context_days.json` (días de contexto completos).
+- `state/missing_<fuente>.json` (solo `es_reve`, `de_mobidata`, `kr_ev`, `uk_ocpi`): EVSE ausentes en el último barrido, pendientes de confirmar. El tombstone se emite si faltan también en el siguiente (retraso de un barrido); con `FORCE_KEYFRAME=1` se emite al instante.
 - Un EVSE que desaparece entre dos días no recibe tombstone: simplemente no figura en el keyframe del día nuevo. Para el estado actual use solo el último día de cada fuente.
 
 ## `de_bnetza` (catálogo del registro de la Bundesnetzagentur, desde 2026-12-21)
