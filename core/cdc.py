@@ -81,7 +81,8 @@ def _assert_no_keyframe(storage, prefix):
         raise RuntimeError(f"{prefix}keyframe.parquet aparece en el listado pero no se pudo leer; no se reescribe (se reintenta en el proximo ciclo)")
 
 
-def _force() -> bool:
+def forced() -> bool:
+    """FORCE_KEYFRAME=1: la fuente cambio de verdad y el recuento nuevo es el correcto."""
     return os.getenv("FORCE_KEYFRAME") == "1"
 
 
@@ -110,17 +111,17 @@ def write_cycle(storage, source, country, new, run_id, ts: datetime | None = Non
         _assert_no_keyframe(storage, prefix)
         # el keyframe fija la linea base del dia: tampoco se acepta un feed parcial frente al estado final de ayer
         # FORCE_KEYFRAME=1: la fuente cambio de verdad (purga, nuevo feed) y el nuevo recuento es el correcto
-        yesterday = {} if _force() else load_state(storage, part_prefix(source, country, ts - timedelta(days=1)))
+        yesterday = {} if forced() else load_state(storage, part_prefix(source, country, ts - timedelta(days=1)))
         if yesterday and len(new) < PARTIAL_FEED_RATIO * len(yesterday):
             raise PartialFeedError(f"keyframe parcial: {len(new)} EVSE frente a {len(yesterday)} de ayer; no se escribe (si el cambio es real: FORCE_KEYFRAME=1)")
         storage.put(prefix + "keyframe.parquet", S.to_parquet_bytes(mk((k, v[0], v[1], v[2] if len(v) > 2 else None) for k, v in new.items()), S.EVENTS))
         return len(new)
     kf, ev, keys = _load_rows(storage, prefix)
     prev = _fold(kf + ev)
-    if prev and len(new) < PARTIAL_FEED_RATIO * len(prev) and not _force():
+    if prev and len(new) < PARTIAL_FEED_RATIO * len(prev) and not forced():
         raise PartialFeedError(f"feed parcial: {len(new)} EVSE frente a {len(prev)} activos; no se escribe (si la caida es real: FORCE_KEYFRAME=1)")
     changes = diff(prev, new)
-    if confirm_missing and not _force():  # forzado = el recuento nuevo es el correcto: sin espera de confirmacion
+    if confirm_missing and not forced():  # forzado = el recuento nuevo es el correcto: sin espera de confirmacion
         changes = _confirm_missing(storage, source, changes)
     if changes:
         evs = mk(changes)

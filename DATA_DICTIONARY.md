@@ -70,6 +70,7 @@ Perfil horario de un día UTC completo (derivado de los eventos; lo genera `jobs
 
 ## Limitaciones conocidas
 - Alemania (`de_mobidata`): cobertura parcial (solo fuentes con tiempo real de MobiData BW), cadencia 3 h (no 15 min) y puede mezclar operadores de países vecinos.
+- Alemania, método: hasta el 2026-12-29 cada captura era un barrido completo de 26–97 min con una sola hora (`ts_utc` = final), así que el estado de un punto podía ser hasta ese tiempo anterior. Desde el cambio (fecha exacta en `docs/DATA_EVENTS.md`) solo es completo el de la madrugada; los demás piden los puntos modificados desde el anterior y heredan el resto. Un punto retirado desaparece en el siguiente barrido completo (hasta 24 h después, 48 h como máximo).
 - Cadencia nominal 15 min; GitHub Actions puede retrasarla.
 - No hay medida de kW entregados ni de energía: son estimaciones derivadas de `CHARGING` x potencia (ver calibración en el plan del estudio).
 - Cada fuente tiene su propia definición de "punto": se usa `evse_id` (EVSE), no el conector físico.
@@ -78,6 +79,7 @@ Perfil horario de un día UTC completo (derivado de los eventos; lo genera `jobs
 ## Notas de la ronda 2026-12-05
 - `meta/daily_profile`: columna `age_min` = minutos entre la hora y la última captura correcta previa. El patrón semanal de la web descarta las celdas con `age_min` > 120.
 - `state/uk_feeds.json` (hora del último barrido correcto de cada operador), `state/uk_owner.json` y `state/uk_tariffs_owner.json` (operador de cada EVSE y tarifa), `state/context_days.json` (días de contexto completos).
+- `state/de_mobidata_sync.json` (inicio del último barrido guardado y del último completo) y `state/de_mobidata_dups.json` (puntos que publican varias fuentes alemanas y registro que se usa). Solo se escriben si la captura se guarda bien.
 - `state/missing_<fuente>.json` (solo `es_reve`, `de_mobidata`, `kr_ev`, `uk_ocpi`): EVSE ausentes en el último barrido, pendientes de confirmar. El tombstone se emite si faltan también en el siguiente (retraso de un barrido); con `FORCE_KEYFRAME=1` se emite al instante.
 - Un EVSE que desaparece entre dos días no recibe tombstone: simplemente no figura en el keyframe del día nuevo. Para el estado actual use solo el último día de cada fuente.
 

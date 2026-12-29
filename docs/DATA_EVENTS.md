@@ -2,7 +2,7 @@
 
 Para el estudio y los revisores: **qué cambió en la captura y cuándo**, de modo que ninguna serie se interprete sin su contexto. Cada fila indica su origen:
 `[CHANGELOG]` = entrada fechada de `docs/CHANGELOG.md`; `[medido]` = comprobado con datos reales o logs de GitHub Actions; `[sin determinar]` = se observa pero no se
-ha investigado la causa. **Se mantiene al día en cada cambio que afecte a datos** (regla de `AGENTS.md`). Última revisión: 2026-12-21.
+ha investigado la causa. **Se mantiene al día en cada cambio que afecte a datos** (regla de `AGENTS.md`). Última revisión: 2026-12-29.
 
 Cómo usarlo: la fuente de verdad de la **cobertura** es `meta/ingestion_runs/` (una fila por ejecución y capa: `ok`, `records`, `error`). Un «no evento» en `dynamic/` solo
 significa «sin cambios» si `ingestion_runs` muestra una captura correcta en esa ventana. El panel de calidad de la web (`summary.quality`) resume las últimas 7 jornadas.
@@ -33,12 +33,13 @@ significa «sin cambios» si `ingestion_runs` muestra una captura correcta en es
 | 2026-12-21…22 | CH | El BFE conecta más operadores: catálogo 11,9k → 18,5k EVSE (ubicaciones 4,6k → 10,2k); con estado en vivo ~10k → ~15k | **Salto en `evse_total` por operadores nuevos, no por infraestructura nueva.** Además, 7 de 28 ejecuciones de `dynamic-15min` fallaron en `ch_ichtanke` (75/92 capturas OK en 24 h) hasta el arreglo del 2026-12-22 | [medido] |
 | 2026-12-21 | DE | Nuevo catálogo completo del registro de la Bundesnetzagentur (`de_bnetza`, solo estático, ~214k puntos) | Primera captura en la siguiente ejecución de `static-slow`; solo cubre instalaciones notificadas y se solapa con `de_mobidata` | [CHANGELOG] |
 | 2026-12-19 | web | Patrón semanal en **hora local** del país (antes UTC); hora 00 heredada; antigüedad máxima según cadencia (DE: 270 min); cobertura medida contra el día completo | Los patrones semanales publicados antes de esta fecha no son comparables en hora/cobertura | [CHANGELOG] |
+| 2026-12-29 (al desplegar) | DE | Barrido completo solo de madrugada; el resto de capturas piden los puntos modificados desde la anterior y heredan el resto | Menos huecos de día. Un punto retirado desaparece hasta 24 h después (48 h como máximo). La fecha exacta es la primera ejecución correcta de `dynamic-slow` con este cambio | [medido] en local |
 
 ## 2. Limitaciones permanentes (no son incidentes)
 
 - **España (REVE):** solo `OPERATIONAL`/`OUT_OF_ORDER` (booleano); nunca disponible/cargando/ocupado. Unos 4 de los 48 barridos diarios fallan por 429 reales de la API (no se reintentan, por regla del proyecto; 8 en 48 h medidos el 2026-12-21): cobertura típica ~38–45 de 48.
 - **Lituania:** la unidad es la «ranura» de estado, no el conector (en ~45 % de las estaciones no coincide con el catálogo). ~29 % de las ranuras figuran averiadas en el feed (1.090 de 3.760 estaciones con todas sus ranuras averiadas, medido el 2026-12-19): comprobar antes de interpretarlo como fiabilidad real.
-- **Alemania:** subconjunto con tiempo real (14 fuentes de MobiData BW), captura cada 3 h.
+- **Alemania:** subconjunto con tiempo real (14 fuentes de MobiData BW), captura cada 3 h. **Huecos no aleatorios hasta el arreglo de M2:** del 2026-12-22 al 2026-12-29 fallaron 8 de las 23 ejecuciones iniciadas entre las 9 y las 17 h UTC y ninguna de las 37 restantes, así que esas horas están infrarrepresentadas en el perfil horario.
 - **Suiza (OCPI):** ~1,8k EVSE de operadores sin estado en tiempo real (p. ej. EPO, AVI) están en el catálogo pero no en la capa dinámica. Precios sin IVA (OCPI).
 - **Reino Unido:** parcial (Eco-Movement, GRIDSERVE y Shell); char.gy desactivado (403) y Ubitricity pausado.
 - **España (DGT), Noruega, Suecia:** solo catálogo, sin estado.

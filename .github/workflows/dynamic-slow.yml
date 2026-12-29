@@ -1,12 +1,12 @@
 name: dynamic-slow
-# Fuentes lentas o pesadas (Alemania/MobiData BW: ~50k ubicaciones, 4 s por peticion): una captura cada 3 horas.
+# Fuentes lentas o pesadas (Alemania/MobiData BW): una captura cada 3 horas; barrido completo de madrugada y solo cambios el resto del dia (lo decide el conector).
 on:
   schedule:
     - cron: "20 */3 * * *"
   workflow_dispatch:
     inputs:
       force_keyframe:
-        description: "Aceptar un recuento muy inferior al de antes (la fuente cambio de verdad). Solo si se ha descartado un feed parcial."
+        description: "Aceptar un recuento muy inferior al de antes (la fuente cambio de verdad). Obliga a un barrido completo. Solo si se ha descartado un feed parcial."
         type: boolean
         default: false
 permissions:
@@ -17,7 +17,7 @@ concurrency:
 jobs:
   capture:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 175  # por encima de LIVE_DEADLINE_S (150 min) y por debajo de la cadencia (180)
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5

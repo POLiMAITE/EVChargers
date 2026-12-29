@@ -106,7 +106,8 @@ def run_layer(storage, conn, layer):
             raise ValueError("respuesta vacia")
         if layer == "dynamic":
             rec["events_written"] = cdc.write_cycle(storage, conn.name, conn.country, data, rec["run_id"], ts,
-                                                     confirm_missing=conn.confirm_missing)
+                                                     # un barrido de solo cambios hereda el resto: no dice nada sobre los ausentes (borraria los pendientes de confirmar)
+                                                     confirm_missing=conn.confirm_missing and not f.notes.get("delta"))
         else:
             hkey, ckey, h = f"state/{layer}_hash_{conn.name}.txt", f"state/{layer}_count_{conn.name}.txt", _hash_rows(data, layer)
             old, prev = storage.get(hkey), storage.get(ckey)
@@ -125,6 +126,8 @@ def run_layer(storage, conn, layer):
                 if prev is None:
                     storage.put(ckey, str(n).encode())  # siembra el recuento de referencia (capturas anteriores a la guarda)
                 rec["events_written"] = 0
+        for k, v in f.state.items():
+            storage.put(k, v)
         rec["ok"] = True
         if f.notes.get("warning"):  # exito parcial (p. ej. un feed de uk_ocpi caido): queda en ingestion_runs.error sin poner la ejecucion en rojo
             rec["error"] = str(f.notes["warning"])[:500]

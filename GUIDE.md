@@ -77,7 +77,7 @@ REVE: API externa v1 (`https://www.mapareve.es/api/external/v1`, cabecera `x-api
 - ℹ️ **Ubitricity vuelve a estar disponible**: llega por la cuenta de Shell (12.900 ubicaciones en total, 13 páginas con `limit=1000`). `uk_ubitricity` sigue en pausa: activarla es decisión del propietario.
 
 ## 7. Pendientes / backlog
-**Primero:** Alemania (M2 de `docs/AUDIT_2026-12-29.md`): pierde capturas en las horas centrales del día. **Después**, el resto de hallazgos pendientes: cifras y gráficos de la web (M6–M11), seguridad (S1–S8) y el resto (orden en su sección 8).
+**Primero:** confirmar en producción el arreglo de Alemania (M2 de `docs/AUDIT_2026-12-29.md`): barrido completo de madrugada y solo cambios el resto del día; mirar que las capturas de 9 a 17 h UTC salen bien. **Después**, el resto de hallazgos pendientes: cifras y gráficos de la web (M6–M11), seguridad (S1–S8) y el resto (orden en su sección 8).
 Lista priorizada y con dueño en **`docs/HANDOFF.md` §12**. Resumen: vigilar REVE (429; 8 de 10 fallos en ~48 h son 429 reales de la API, que no se reintentan); presupuesto por (fuente, capa) para REVE/Corea (UK ya lo tiene); normalizar el IVA de las tarifas de Suiza (precios OCPI sin IVA, `vat` en `elements_json`); aislar fallos por feed en el Reino Unido; perfil por estación y ficha por país;
 estimaciones (kW/consumo) siempre marcadas como **estimación, no medida**; más fuentes en vivo; análisis y artículo; migrar la captura a un *runner* propio solo si algún día se quiere el repositorio privado.
 

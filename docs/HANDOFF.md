@@ -50,7 +50,7 @@ fuentes abiertas ──► connectors ──► jobs/run.py ──► core/cdc.p
 |---|---|---|
 | `dynamic.yml` | cron `2,32 * * * *` | **4 ciclos de captura por ejecución** (14 min entre ellos); NL, IE, FI, LT, CH. Una en curso + una en cola = captura casi continua |
 | `reve.yml` | `10 * * * *` y `20 4 * * *` | 2 barridos de estado por ejecución (~30 min entre ellos); catálogo de España a las 04:20 |
-| `dynamic-slow.yml` / `static-slow.yml` | cada 3 h / domingos | Alemania (MobiData BW, pesada: ~40 min/barrido) |
+| `dynamic-slow.yml` / `static-slow.yml` | cada 3 h / domingos | Alemania (MobiData BW): barrido completo de madrugada (~26-64 min) y solo cambios el resto del día |
 | `daily.yml` | 03:30 UTC | estático, tarifas, compactación, perfiles horarios, contexto |
 | `site.yml` | `7,37 * * * *` y push en `site/**` | construye y publica la web; ejecuta `jobs.alerts` y `jobs.check_stale` |
 | `ci.yml` | push / PR | trabajo `test` (unitarios) y `e2e` (navegador). Si e2e falla, deja el resumen como anotación visible |
@@ -71,7 +71,7 @@ fuentes abiertas ──► connectors ──► jobs/run.py ──► core/cdc.p
 | Lituania `lt_vialietuva` | dinámico, estático | ~15 min | estados por «ranura»: no casan con conectores en ~45 % de estaciones |
 | Suiza `ch_ichtanke` | dinámico, estático, tarifas (CHF, sin IVA) | ~15 min | OCPI 2.3 (BFE, desde 2026-12-19): `/locations` + `/status` por cursor; distingue CHARGING (el feed OICP antiguo, solo «Occupied», se retiró el 2026-12-18) |
 | Alemania `de_bnetza` (registro BNetzA) | solo estático | semanal (`static-slow.yml`) | CSV ~60 MB en streaming; una fila por punto de carga; no se muestra en la web (evita duplicar `de_mobidata`), se guarda para el estudio |
-| Alemania `de_mobidata` (parcial) | dinámico, estático | cada 3 h | solo fuentes con tiempo real (~37.000 ubicaciones); 429 si se va deprisa (pausa 8 s) |
+| Alemania `de_mobidata` (parcial) | dinámico, estático | cada 3 h | solo fuentes con tiempo real (~53.700 ubicaciones, ~150.000 puntos); 429 si se va deprisa (pausa 8 s) y más entre las 9 y las 17 h UTC. Barrido completo una vez al día (0–6 h UTC); el resto, solo cambios (`/evses?modified_since`). Sin completo en 48 h, la captura falla a propósito |
 | **España `es_reve`** (Red Eléctrica) | dinámico (booleano operativo), estático | 2 barridos/h (~28/32 al día) | clave personal, **sin uso comercial**, 5 consultas/h por consulta + límite global **no declarado**; ~450 páginas por barrido (~12 min); dos 429 en 24 h; sin reintentos ante 429 (enfriamiento hasta la hora siguiente); umbral de completitud 99,5 %; claves `_2`/`_3` solo como respaldo ante 401 |
 | España `es_nap` (DGT) | estático | diario | el catálogo de REVE lo sustituye en el mapa |
 | Francia `fr_irve` | estático + dinámico | 15 min (catálogo diario) | estado solo en ~2/3 de los puntos; >7 días = `UNKNOWN`; sin «cargando» |

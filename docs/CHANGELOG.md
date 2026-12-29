@@ -1,5 +1,15 @@
 # Changelog (más reciente arriba)
 
+## 2026-12-29 (Alemania: solo cambios de día y barrido completo de madrugada; M2 de la auditoría)
+- **Causa:** cada captura pedía las ~135 páginas de `/locations`. Las descargas suman unos 12 min; el resto eran pausas y esperas por 429, más largas de día, y a los 100 min se descartaba todo (el 29/12 a las 13:26 UTC, con cerca del 95 % ya bajado).
+- **Cambio (`connectors/de_mobidata`):** barrido completo una vez al día entre las 0 y las 6 h UTC; el resto de capturas piden solo los puntos modificados desde el barrido anterior (`/evses?modified_since`, 1.000 por página, ~60 páginas para 3 h) y los aplican sobre el estado guardado.
+- **Protecciones:** sin un barrido completo en 48 h la captura falla en vez de seguir heredando estado; cero cambios o menos del 99,5 % de lo anunciado es un error; si falla el completo de madrugada se guardan los cambios con aviso; el cursor solo avanza si la captura se escribe (`Fetched.state`, nuevo). `FORCE_KEYFRAME=1` obliga a un barrido completo.
+- **Plazo:** 150 min por captura de estado (antes 100) y 175 en `dynamic-slow.yml` (antes 120). El peor día medido (28/12) la API sirvió una página cada 97 s: caben unas 92.
+- **Efecto en los datos:** un punto retirado se detecta en el siguiente barrido completo (hasta 24 h, 48 h como máximo), no a las 3–6 h. La serie no cambia de definición: en los puntos que publican varias fuentes se sigue usando el mismo registro (`state/de_mobidata_dups.json`).
+- **Verificado con la API real en local** (5 operadores, 20.323 puntos): tras dos capturas de cambios encadenadas, el estado coincide con un barrido completo salvo 568 puntos, todos modificados después de empezar la captura; 0 sin explicar. En los tres operadores grandes, los 303 puntos que cambiaron de estado (de 10.796) tenían `modified_at` posterior. Los cambios de 3 h de todos los operadores: 60.193 puntos en 18 min, de noche y con dos clientes a la vez.
+- 12 pruebas unitarias nuevas (255 en total). **Falta comprobarlo en producción de día**, que es cuando la API va más lenta. La primera ejecución tras el despliegue hace un barrido completo sea la hora que sea.
+- Nota: `uk_ubitricity` (en pausa) guarda su cursor antes de que se escriba la captura; pasarlo a `Fetched.state` antes de activarlo.
+
 ## 2026-12-29 (correcciones de datos y alertas de la auditoría)
 - **Datos afectados: Shell Recharge (`uk_ocpi`), del 2026-12-23 08:01 UTC al 2026-12-29 16:10 UTC.** Sus 1.416 EVSE conservaron el último estado sin que nadie respondiera. **Hay que excluirlos del análisis en ese tramo** (ver `DATA_DICTIONARY.md`).
 - Shell, causa y arreglo: su cuenta devuelve desde el 23/12 también Ubitricity (12.900 ubicaciones, 129 páginas) y siempre acababa en 429. Ahora `limit: 1000` (13 páginas) y `operators: ["Shell Recharge"]`, para no romper la serie. Captura real en local: 4.882 EVSE, igual que antes de la caída.

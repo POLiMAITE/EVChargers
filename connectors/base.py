@@ -14,6 +14,7 @@ class Fetched:
     latency_ms: int = 0
     bytes_downloaded: int = 0
     notes: dict = field(default_factory=dict)
+    state: dict = field(default_factory=dict)  # clave en storage -> bytes: jobs.run lo guarda SOLO si la capa se ha escrito bien (cursores de sincronizacion)
 
 
 class Connector:
