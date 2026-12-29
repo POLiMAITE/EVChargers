@@ -1,5 +1,10 @@
 # Changelog (más reciente arriba)
 
+## 2026-12-29 (auditoría integral)
+- Nuevo informe `docs/AUDIT_2026-12-29.md`: datos, workflows, web, gráficos, seguridad y documentación. **Solo diagnóstico: no cambia ningún código.**
+- Lo más importante: un operador británico caído conserva su último estado sin límite; la alerta de `uk_ocpi` se cierra sola tras unos 2 días de avería; un token de Hugging Face sin acceso publicaría una web vacía; el proceso diario se cuelga con los precios; Austria captura el 58 % de lo previsto.
+- Comprobado: 220 pruebas unitarias, 14 de navegador (en CI), `pip-audit` sin vulnerabilidades conocidas, sin claves en el historial y 0 fallos de axe en escritorio.
+
 ## 2026-12-22 (Portugal y Dinamarca)
 - Nuevo conector `pt_mobie` (red MOBI.E, NAP de Portugal, DATEX II, sin clave): ~20.000 puntos, catálogo diario y estado cada 30 min (workflow `pt`). `evse_id` = `<estación>/<punto>` porque el id del punto se repite entre sitios.
 - Nuevo conector `dk_spirii` (feed AFIR de Spirii, sin clave): solo los puntos de Spirii, **no es todo Dinamarca**; se pide operador a operador (tope de 1000 ubicaciones por petición). Workflow `dk`.

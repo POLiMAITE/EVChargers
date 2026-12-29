@@ -72,7 +72,10 @@ REVE: API externa v1 (`https://www.mapareve.es/api/external/v1`, cabecera `x-api
 - ⏳ Pendientes del propietario: ver `docs/HANDOFF.md` §12 (clave de Corea, suscripción Enova Real-time, más operadores RU, disparador externo, licencias NL/FI, DOI, decisiones sobre CSV, licencia y PR de Dependabot).
 - ⚠️ Claves de Cloudflare pegadas en chats antiguos: deben revocarse (ya no se usan). También recordar rotar claves pegadas en chats si procede.
 
+- 🔎 Auditoría integral del 2026-12-29 en `docs/AUDIT_2026-12-29.md`: 7 hallazgos de prioridad alta, **todavía sin corregir**.
+
 ## 7. Pendientes / backlog
+**Primero:** hallazgos A1–A7 de `docs/AUDIT_2026-12-29.md` (orden recomendado en su sección 8).
 Lista priorizada y con dueño en **`docs/HANDOFF.md` §12**. Resumen: vigilar REVE (429; 8 de 10 fallos en ~48 h son 429 reales de la API, que no se reintentan); presupuesto por (fuente, capa) para REVE/Corea (UK ya lo tiene); normalizar el IVA de las tarifas de Suiza (precios OCPI sin IVA, `vat` en `elements_json`); aislar fallos por feed en el Reino Unido; perfil por estación y ficha por país;
 estimaciones (kW/consumo) siempre marcadas como **estimación, no medida**; más fuentes en vivo; análisis y artículo; migrar la captura a un *runner* propio solo si algún día se quiere el repositorio privado.
 

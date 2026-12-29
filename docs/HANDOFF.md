@@ -25,7 +25,7 @@ site/                    la web estática: index.html, metodologia.html, app.js,
 tools/                   utilidades de operación: health.py (salud de la captura), dev_site.py (web local con datos reales), live_axe.py
 probes/                  sondas para descubrir/verificar fuentes (kr_probe.py, uk_probe.py, ...); la salida va a probes/out/ (ignorada)
 tests/                   unitarios (pytest) y tests/e2e (navegador real, Playwright)
-docs/                    CHANGELOG, COUNTRIES, UK_OPERATORS, KOREA_SETUP, EXTERNAL_TRIGGER, EMAILS, AUDIT_2026-12-04, este HANDOFF
+docs/                    CHANGELOG, COUNTRIES, UK_OPERATORS, KOREA_SETUP, EXTERNAL_TRIGGER, EMAILS, AUDIT_2026-12-04, AUDIT_2026-12-29 (hallazgos abiertos), este HANDOFF
 .github/workflows/       la "producción": ver §4
 ```
 
