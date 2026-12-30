@@ -194,6 +194,7 @@ def test_el_plazo_del_conector_vence_antes_que_el_del_workflow():
     for fichero, plazo in (("dynamic-slow", D.LIVE_DEADLINE_S), ("static-slow", D.DEADLINE_S)):
         job = yaml.safe_load(Path(f".github/workflows/{fichero}.yml").read_text(encoding="utf-8"))["jobs"]["capture"]
         assert plazo / 60 + peor_pagina < job["timeout-minutes"] < 180
+    assert 90 * 60 <= D.FULL_DEADLINE_S <= D.LIVE_DEADLINE_S - 45 * 60  # 2026-12-30: un completo de 85 min; y tiempo para los cambios si no llega
 
 
 def test_los_cambios_respetan_el_plazo_total(monkeypatch):

@@ -50,7 +50,7 @@ fuentes abiertas ──► connectors ──► jobs/run.py ──► core/cdc.p
 |---|---|---|
 | `dynamic.yml` | cron `2,32 * * * *` | **4 ciclos de captura por ejecución** (14 min entre ellos); NL, IE, FI, LT, CH. Una en curso + una en cola = captura casi continua |
 | `reve.yml` | `10 * * * *` y `20 4 * * *` | 2 barridos de estado por ejecución (~30 min entre ellos); catálogo de España a las 04:20 |
-| `dynamic-slow.yml` / `static-slow.yml` | cada 3 h / domingos | Alemania (MobiData BW): barrido completo de madrugada (~26-64 min) y solo cambios el resto del día |
+| `dynamic-slow.yml` / `static-slow.yml` | cada 3 h / domingos | Alemania (MobiData BW): barrido completo de madrugada (~26-85 min) y solo cambios el resto del día |
 | `daily.yml` | 03:30 UTC | estático, tarifas, compactación, perfiles horarios, contexto |
 | `site.yml` | `7,37 * * * *` y push en `site/**` | construye y publica la web; ejecuta `jobs.alerts` y `jobs.check_stale` |
 | `ci.yml` | push / PR | trabajo `test` (unitarios) y `e2e` (navegador). Si e2e falla, deja el resumen como anotación visible |

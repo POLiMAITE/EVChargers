@@ -33,7 +33,7 @@ significa «sin cambios» si `ingestion_runs` muestra una captura correcta en es
 | 2026-12-21…22 | CH | El BFE conecta más operadores: catálogo 11,9k → 18,5k EVSE (ubicaciones 4,6k → 10,2k); con estado en vivo ~10k → ~15k | **Salto en `evse_total` por operadores nuevos, no por infraestructura nueva.** Además, 7 de 28 ejecuciones de `dynamic-15min` fallaron en `ch_ichtanke` (75/92 capturas OK en 24 h) hasta el arreglo del 2026-12-22 | [medido] |
 | 2026-12-21 | DE | Nuevo catálogo completo del registro de la Bundesnetzagentur (`de_bnetza`, solo estático, ~214k puntos) | Primera captura en la siguiente ejecución de `static-slow`; solo cubre instalaciones notificadas y se solapa con `de_mobidata` | [CHANGELOG] |
 | 2026-12-19 | web | Patrón semanal en **hora local** del país (antes UTC); hora 00 heredada; antigüedad máxima según cadencia (DE: 270 min); cobertura medida contra el día completo | Los patrones semanales publicados antes de esta fecha no son comparables en hora/cobertura | [CHANGELOG] |
-| 2026-12-29 (al desplegar) | DE | Barrido completo solo de madrugada; el resto de capturas piden los puntos modificados desde la anterior y heredan el resto | Menos huecos de día. Un punto retirado desaparece hasta 24 h después (48 h como máximo). La fecha exacta es la primera ejecución correcta de `dynamic-slow` con este cambio | [medido] en local |
+| 2026-12-30 01:28 | DE | Barrido completo solo de madrugada; el resto de capturas piden los puntos modificados desde la anterior y heredan el resto | Menos huecos de día. Un punto retirado desaparece hasta 24 h después (48 h como máximo). Es la hora de inicio de la primera captura con este cambio (barrido completo, 150.235 puntos) | [medido] |
 
 ## 2. Limitaciones permanentes (no son incidentes)
 

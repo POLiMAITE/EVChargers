@@ -7,7 +7,8 @@
 - **Plazo:** 150 min por captura de estado (antes 100) y 175 en `dynamic-slow.yml` (antes 120). El peor día medido (28/12) la API sirvió una página cada 97 s: caben unas 92.
 - **Efecto en los datos:** un punto retirado se detecta en el siguiente barrido completo (hasta 24 h, 48 h como máximo), no a las 3–6 h. La serie no cambia de definición: en los puntos que publican varias fuentes se sigue usando el mismo registro (`state/de_mobidata_dups.json`).
 - **Verificado con la API real en local** (5 operadores, 20.323 puntos): tras dos capturas de cambios encadenadas, el estado coincide con un barrido completo salvo 568 puntos, todos modificados después de empezar la captura; 0 sin explicar. En los tres operadores grandes, los 303 puntos que cambiaron de estado (de 10.796) tenían `modified_at` posterior. Los cambios de 3 h de todos los operadores: 60.193 puntos en 18 min, de noche y con dos clientes a la vez.
-- 12 pruebas unitarias nuevas (255 en total). **Falta comprobarlo en producción de día**, que es cuando la API va más lenta. La primera ejecución tras el despliegue hace un barrido completo sea la hora que sea.
+- 12 pruebas unitarias nuevas (255 en total). La primera ejecución tras el despliegue hace un barrido completo sea la hora que sea.
+- **En producción (`34a18e3`, CI en verde):** primera captura el 2026-12-30 a las 01:28 UTC, barrido completo correcto con 150.235 puntos en 85 min, más de lo visto hasta entonces de madrugada (26–64). El plazo del barrido completo con alternativa sube por eso de 75 a 100 min. **Faltan por ver las capturas de solo cambios y las de 9 a 17 h UTC.**
 - Nota: `uk_ubitricity` (en pausa) guarda su cursor antes de que se escriba la captura; pasarlo a `Fetched.state` antes de activarlo.
 
 ## 2026-12-29 (correcciones de datos y alertas de la auditoría)

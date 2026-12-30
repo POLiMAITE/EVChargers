@@ -35,7 +35,7 @@ RETRY_TRANSIENT = 3  # reintentos por pagina ante 5xx o errores de red/timeout
 MAX_PAGES_PER_SOURCE = 200  # tope de seguridad (80k ubicaciones por fuente; 200k puntos en /evses)
 DEADLINE_S = 100 * 60  # plazo del catalogo (static-slow.yml: 120 min). GitHub mata el job SIN registrar nada (2026-12-22); fallar antes deja ok=False en ingestion_runs
 LIVE_DEADLINE_S = 150 * 60  # plazo de una captura de estado (dynamic-slow.yml: 175 min, cadencia 180). El peor dia medido (2026-12-28) la API sirvio 1 pagina cada 97 s: caben ~92
-FULL_DEADLINE_S = 75 * 60  # plazo del barrido completo cuando, si no llega, aun se pueden pedir solo los cambios (de madrugada tarda 26-64 min)
+FULL_DEADLINE_S = 100 * 60  # plazo del barrido completo cuando, si no llega, aun se pueden pedir solo los cambios (de madrugada tarda 26-85 min; los cambios, ~20-50)
 FULL_HOURS = range(0, 6)  # horas UTC del barrido completo diario
 MAX_FULL_AGE = timedelta(hours=48)
 OVERLAP = timedelta(minutes=10)  # margen por diferencias de reloj; repetir un punto no crea eventos
