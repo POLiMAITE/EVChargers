@@ -305,3 +305,16 @@ def test_colores_de_series_nuevos_con_contraste_3_a_1():
         for name in ("c8", "c9", "c10", "c11", "c12", "c13"):
             color = re.search(rf"--{name}:(#[0-9a-f]{{6}});", line).group(1)
             assert _contrast(color, surface) >= 3, (name, color, surface)
+
+
+def test_dos_series_nunca_comparten_un_color_parecido_y_el_mismo_trazo():
+    """M8 (2026-12-30): Francia (c10) y Finlandia (c3) eran casi el mismo verde. Distancia OKLab x100 de c10 a todas las demas."""
+    def oklab(h):
+        r, g, b = ((c / 12.92 if c <= .04045 else ((c + .055) / 1.055) ** 2.4) for c in (int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)))
+        x = [(a * r + d * g + e * b) ** (1 / 3) for a, d, e in ((.4122214708, .5363325363, .0514459929), (.2119034982, .6806995451, .1073969566), (.0883024619, .2817188376, .6299787005))]
+        return [sum(m * v for m, v in zip(f, x)) for f in ((.2104542553, .7936177850, -.0040720468), (1.9779984951, -2.4285922050, .4505937099), (.0259040371, .7827717662, -.8086757660))]
+    for block in CSS.split("--c1:")[1:]:
+        col = {int(n): h for n, h in re.findall(r"--c(\d+):(#[0-9a-f]{6});", "--c1:" + block.split("}")[0])}
+        assert len(col) == 13
+        for n, h in col.items():
+            assert n == 10 or 100 * sum((a - b) ** 2 for a, b in zip(oklab(col[10]), oklab(h))) ** .5 >= 15, (n, h)

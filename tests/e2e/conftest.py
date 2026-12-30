@@ -48,12 +48,14 @@ def open_page(browser, base_url):
     """Abre la web (por defecto escritorio, espanol) y devuelve (pagina, errores_de_pagina)."""
     ctxs = []
 
-    def _open(path="index.html", width=1300, height=900, mobile=False, lang="es-ES", permissions=None):
+    def _open(path="index.html", width=1300, height=900, mobile=False, lang="es-ES", permissions=None, routes=None):
         c = browser.new_context(viewport={"width": width, "height": height}, is_mobile=mobile, has_touch=mobile, locale=lang, permissions=permissions)
         ctxs.append(c)
         pg, errs = c.new_page(), []
         pg.on("pageerror", lambda e: errs.append(str(e)))
         pg.route("https://tile.openstreetmap.org/**", lambda r: r.abort())  # sin teselas: las pruebas no dependen del mapa de fondo
+        for patron, fn in (routes or {}).items():  # respuestas a medida (p. ej. otra publicacion de los datos)
+            pg.route(patron, fn)
         pg.goto(f"{base_url}/{path}")
         if path == "index.html":
             pg.wait_for_selector("#kpis .kpi", timeout=20000)

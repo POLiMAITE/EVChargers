@@ -77,7 +77,7 @@ REVE: API externa v1 (`https://www.mapareve.es/api/external/v1`, cabecera `x-api
 - ℹ️ **Ubitricity vuelve a estar disponible**: llega por la cuenta de Shell (12.900 ubicaciones en total, 13 páginas con `limit=1000`). `uk_ubitricity` sigue en pausa: activarla es decisión del propietario.
 
 ## 7. Pendientes / backlog
-Alemania (M2 de `docs/AUDIT_2026-12-29.md`) quedó resuelta y comprobada en producción el 2026-12-30. **Siguiente:** los hallazgos pendientes de esa auditoría: cifras y gráficos de la web (M6–M11), seguridad (S1–S8) y el resto (orden en su sección 8).
+Alemania (M2 de `docs/AUDIT_2026-12-29.md`) quedó resuelta y comprobada en producción el 2026-12-30. Las cifras, el gráfico, los filtros y la carga de la web (M6–M11) se corrigieron el mismo día. **Siguiente:** los hallazgos pendientes de esa auditoría: seguridad (S1–S8), M4, M5, el peso de `points.json` (M12) y los de prioridad baja (orden en su sección 8).
 Lista priorizada y con dueño en **`docs/HANDOFF.md` §12**. Resumen: vigilar REVE (429; 8 de 10 fallos en ~48 h son 429 reales de la API, que no se reintentan); presupuesto por (fuente, capa) para REVE/Corea (UK ya lo tiene); normalizar el IVA de las tarifas de Suiza (precios OCPI sin IVA, `vat` en `elements_json`); aislar fallos por feed en el Reino Unido; perfil por estación y ficha por país;
 estimaciones (kW/consumo) siempre marcadas como **estimación, no medida**; más fuentes en vivo; análisis y artículo; migrar la captura a un *runner* propio solo si algún día se quiere el repositorio privado.
 
@@ -135,7 +135,7 @@ entre operadores; NAP = Punto de Acceso Nacional (reglamento AFIR de la UE); CDC
 
 ## 14. Alertas y pruebas de navegador (2026-12-06)
 - **Alertas:** `jobs/alerts.py` (en `site.yml`) mantiene un issue `alerta-datos`; mira ahí antes que en los logs. Umbral en `MAX_STALE_MIN`.
-- **Pruebas de navegador:** `tests/e2e/` (marcadas `e2e`). En local: `pip install playwright pytest` y `E2E_CHANNEL=chrome python -m pytest tests/e2e` (usa el Chrome instalado); en CI corre el trabajo `e2e`. Si cambias la web y una prueba falla, o la prueba está desfasada o hay una regresión: mira primero cuál. Los datos de ejemplo están en `tests/e2e/fixtures/web_data` (no se puede llamar `data`: `.gitignore` ignora esas carpetas) (copia reducida de los JSON publicados).
+- **Pruebas de navegador:** `tests/e2e/` (marcadas `e2e`). En local: `pip install playwright pytest` (si el entorno se creó con `uv` y no tiene `pip`: `uv pip install --python .venv/Scripts/python.exe playwright`) y `E2E_CHANNEL=chrome python -m pytest tests/e2e` (usa el Chrome instalado); en CI corre el trabajo `e2e`. Si cambias la web y una prueba falla, o la prueba está desfasada o hay una regresión: mira primero cuál. Los datos de ejemplo están en `tests/e2e/fixtures/web_data` (no se puede llamar `data`: `.gitignore` ignora esas carpetas) (copia reducida de los JSON publicados).
 - **Estado en la URL (2026-12-06):** `syncUrl()` / `applyUrlState()` en `app.js`. Si añades un filtro o control que deba compartirse, añade su parámetro en las dos funciones (con validación) y una prueba en `tests/e2e`. Ojo: `syncUrl` reescribe la URL desde el arranque; lo que se lea de la URL (como `URL_VIEW`) debe leerse una sola vez antes.
 
 ## 15. GitHub: configuración y operación (2026-12-07)

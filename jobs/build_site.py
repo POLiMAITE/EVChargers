@@ -341,10 +341,20 @@ def build(storage, out: Path, now: datetime | None = None):
     summary["quality"] = _quality(storage, now)
     summary["generated_utc"] = now.isoformat()
     out.mkdir(parents=True, exist_ok=True)
-    (out / "data").mkdir(exist_ok=True)
-    (out / "data" / "summary.json").write_text(json.dumps(summary, ensure_ascii=False), encoding="utf-8")
-    (out / "data" / "series.json").write_text(json.dumps(series), encoding="utf-8")
-    (out / "data" / "points.json").write_text(json.dumps(points, separators=(",", ":")), encoding="utf-8")
+    data = out / "data"
+    data.mkdir(exist_ok=True)
+    # Cada publicacion nombra SUS ficheros con el hash del contenido y summary.json dice cuales son: la web nunca mezcla dos publicaciones
+    # (los puntos guardan el indice de la fuente) y no vuelve a bajar los que no han cambiado. Se conservan los nombres fijos.
+    summary["files"] = {}
+    for name, txt in (("series", json.dumps(series)), ("points", json.dumps(points, separators=(",", ":")))):
+        for old in data.glob(f"{name}.*.json"):
+            old.unlink()
+        raw = txt.encode("utf-8")
+        fname = f"{name}.{hashlib.sha256(raw).hexdigest()[:10]}.json"
+        for f in (f"{name}.json", fname):
+            (data / f).write_bytes(raw)
+        summary["files"][name] = fname
+    (data / "summary.json").write_text(json.dumps(summary, ensure_ascii=False), encoding="utf-8")
     page = Path(__file__).resolve().parent.parent / "site" / "index.html"
     shutil.copy(page, out / "index.html")
     shutil.copy(page.with_name("metodologia.html"), out / "metodologia.html")

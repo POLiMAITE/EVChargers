@@ -1,5 +1,15 @@
 # Changelog (más reciente arriba)
 
+## 2026-12-30 (web: cifras, gráfico, filtros y carga; M6–M11 de la auditoría)
+- **Las cifras suman (M6):** tarjetas y tabla usan un único reparto (`split()` en `site/app.js`). En las fuentes con ocupación, los puntos «en servicio» sin ocupación conocida cuentan como «Desconocido», con una nota que dice cuántos son (Francia: 572 de 126.970 el 30/12). El CSV rellena `operativos_pct` también en esas fuentes. Los datos guardados y `summary.counts` no cambian.
+- **Recuadro del gráfico (M7):** cada serie enseña su última captura en ese instante (margen de 10 min), nunca una posterior; «—» si aún no hay o si pasó más de 1,5 veces su cadencia; si es de otra hora, la indica («· 08:50»). Decimales con coma en español y francés. En el móvil sale debajo del gráfico: antes lo tapaba la cabecera.
+- **Leyenda (M8):** las muestras repiten el trazo real de la línea. Francia pasa de un verde casi igual al de Finlandia a azul marino (blanco en el tema oscuro).
+- **Filtro de país (M9):** se guarda el `id` de la fuente y no su posición; los filtros se redibujan al actualizar sin perder el foco del teclado y, si la fuente deja de publicarse, vuelve a «Todos».
+- **Carga (M10):** `build_site` escribe además `points.<hash>.json` y `series.<hash>.json`, y `summary.files` dice cuáles son los de esa publicación. La web los pide por ese nombre, reintenta dos veces si han cambiado entre medias y, si algo falla al dibujar, muestra el aviso con el botón de reintentar. Se conservan los nombres fijos para las pestañas ya abiertas.
+- **M12, en parte:** un fichero con el mismo nombre no se vuelve a descargar. El tamaño de `points.json` sigue igual.
+- **Cobertura media (M11):** cada día cuenta como máximo lo esperado. Países Bajos pasa del 99,7 % al 95,3 %.
+- 10 casos de navegador nuevos (24 en total) y 2 unitarias (257). Las nuevas se pasaron también contra la web anterior: fallan 7 de las 8 de M6–M11; la otra cubre un aviso que ya funcionaba. Revisado a mano con los datos publicados, en escritorio y móvil, claro y oscuro.
+
 ## 2026-12-29 (Alemania: solo cambios de día y barrido completo de madrugada; M2 de la auditoría)
 - **Causa:** cada captura pedía las ~135 páginas de `/locations`. Las descargas suman unos 12 min; el resto eran pausas y esperas por 429, más largas de día, y a los 100 min se descartaba todo (el 29/12 a las 13:26 UTC, con cerca del 95 % ya bajado).
 - **Cambio (`connectors/de_mobidata`):** barrido completo una vez al día entre las 0 y las 6 h UTC; el resto de capturas piden solo los puntos modificados desde el barrido anterior (`/evses?modified_since`, 1.000 por página, ~60 páginas para 3 h) y los aplican sobre el estado guardado.

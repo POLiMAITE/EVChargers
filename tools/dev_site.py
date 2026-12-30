@@ -7,6 +7,7 @@ Descarga summary/series/points de la web publicada a una carpeta temporal, copia
 """
 import functools
 import http.server
+import json
 import shutil
 import socketserver
 import sys
@@ -24,9 +25,13 @@ def main(port: int = 8765):
         shutil.copy(ROOT / "site" / f, d / f)
     shutil.copytree(ROOT / "site" / "fonts", d / "fonts")
     (d / "data").mkdir()
-    for n in ("summary", "series", "points"):
-        req = urllib.request.Request(LIVE + n + ".json", headers={"User-Agent": "ev-dev-site"})
-        (d / "data" / f"{n}.json").write_bytes(urllib.request.urlopen(req, timeout=60).read())
+    get = lambda f: urllib.request.urlopen(urllib.request.Request(LIVE + f, headers={"User-Agent": "ev-dev-site"}), timeout=60).read()
+    summary = get("summary.json")
+    (d / "data" / "summary.json").write_bytes(summary)
+    files = json.loads(summary).get("files") or {}
+    for n in ("series", "points"):  # los ficheros de ESA publicacion (nombre con hash), o los de nombre fijo si aun no los tiene
+        f = files.get(n, f"{n}.json")
+        (d / "data" / f).write_bytes(get(f))
     handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(d))
     handler.log_message = lambda *a, **k: None
     print(f"Sirviendo {d} en http://localhost:{port}/index.html  (Ctrl+C para parar)")

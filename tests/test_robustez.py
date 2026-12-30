@@ -69,3 +69,21 @@ def test_build_site_aisla_una_fuente_rota_y_check_stale_lo_senala(tmp_path, monk
     assert "parquet corrupto" in s["build_errors"]["ie_tii"]
     assert (out / "data" / "points.json").exists()
     assert stale(str(out / "data" / "summary.json")) == 1  # la omision nunca es silenciosa
+
+
+def test_cada_publicacion_nombra_sus_ficheros_de_datos(tmp_path):
+    """M10: la web pide los puntos y las series por el nombre que dice summary.json; nunca los de otra publicacion."""
+    import hashlib
+
+    from jobs.build_site import build
+    st, out = LocalStorage(tmp_path / "d"), tmp_path / "o"
+    (out / "data").mkdir(parents=True)
+    (out / "data" / "points.0000000000.json").write_text("[]")  # resto de una generacion anterior
+    build(st, out)
+    files = json.loads((out / "data" / "summary.json").read_text(encoding="utf-8"))["files"]
+    assert set(files) == {"series", "points"}
+    for name, f in files.items():
+        raw = (out / "data" / f).read_bytes()
+        assert f == f"{name}.{hashlib.sha256(raw).hexdigest()[:10]}.json"
+        assert raw == (out / "data" / f"{name}.json").read_bytes()                  # las pestanas abiertas con la version anterior siguen funcionando
+        assert [p.name for p in (out / "data").glob(f"{name}.*.json")] == [f]
